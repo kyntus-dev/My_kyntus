@@ -58,6 +58,14 @@
 
   </Folder>
 
+  <Folder Name="/GlpiService/">
+
+    <Project Path="GlpiService/Glpi.API/Glpi.API.csproj" />
+
+    <Project Path="GlpiService/Glpi.Tests/Glpi.Tests.csproj" />
+
+  </Folder>
+
   <Folder Name="/FormationService/">
 
     <Project Path="FormationService/Conge.API/Conge.API.csproj" />

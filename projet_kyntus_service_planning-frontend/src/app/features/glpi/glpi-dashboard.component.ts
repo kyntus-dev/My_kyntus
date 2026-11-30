@@ -1,0 +1,186 @@
+import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Subscription } from 'rxjs';
+import * as echarts from 'echarts/core';
+import type { EChartsCoreOption } from 'echarts/core';
+import { BarChart, LineChart, PieChart } from 'echarts/charts';
+import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
+import { CanvasRenderer } from 'echarts/renderers';
+import { NgxEchartsDirective, provideEchartsCore } from 'ngx-echarts';
+import { KY_TRAITEMENT } from '../../shared/components/ky-traitement/ky-traitement.components';
+import { kyntusThemeCourant } from '../../core/theme/kyntus-theme.service';
+import { GlpiDashboardService } from './glpi-dashboard.service';
+import type { GlpiEtat, GlpiFiltres, GlpiListe, GlpiTableau } from './glpi-dashboard.models';
+import {
+  PERIODES_RAPIDES, type PeriodeRapide, bornesPeriode, cartesKpi, classementSupport, filtresParDefaut, formatDate,
+  formatNombre, formatPeriode, fraicheur, lienGlpi, nombreFiltres, titreSegment,
+} from './glpi-dashboard.util';
+import {
+  lireTheme, optionsCategories, optionsEtages, optionsEvolution, optionsStatuts, optionsSupport,
+} from './glpi-dashboard.charts';
+
+echarts.use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
+
+/**
+ * Dashboard GLPI — lecture seule. Les chiffres sont calculés par le service GLPI selon les règles
+ * validées ; cet écran ne fait qu'afficher, filtrer et ouvrir la liste des tickets derrière un chiffre.
+ */
+@Component({
+  selector: 'app-glpi-dashboard',
+  standalone: true,
+  imports: [CommonModule, FormsModule, NgxEchartsDirective, ...KY_TRAITEMENT],
+  providers: [provideEchartsCore({ echarts })],
+  templateUrl: './glpi-dashboard.component.html',
+  styleUrl: './glpi-dashboard.component.css',
+})
+export class GlpiDashboardComponent {
+  private readonly api = inject(GlpiDashboardService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly periodes = PERIODES_RAPIDES;
+  readonly chartInit = { renderer: 'canvas' as const };
+  readonly fmt = formatNombre;
+  readonly fmtDate = formatDate;
+  readonly lien = lienGlpi;
+
+  readonly filtres = signal<GlpiFiltres>(filtresParDefaut(new Date()));
+  readonly periodeRapide = signal<PeriodeRapide | null>('30j');
+  readonly tableau = signal<GlpiTableau | null>(null);
+  readonly chargement = signal(false);
+  readonly erreur = signal<string | null>(null);
+  readonly etatIndispo = signal<GlpiEtat | null>(null);
+  readonly modeSupport = signal<'resolus' | 'clos' | 'tous'>('tous');
+  readonly filtresOuverts = signal(false);
+
+  readonly segment = signal<string | null>(null);
+  readonly liste = signal<GlpiListe | null>(null);
+  readonly listeChargement = signal(false);
+  readonly listeErreur = signal<string | null>(null);
+
+  readonly cartes = computed(() => (this.tableau() ? cartesKpi(this.tableau()!) : []));
+  readonly nbFiltres = computed(() => nombreFiltres(this.filtres()));
+  readonly libellePeriode = computed(() => formatPeriode(this.filtres().debut, this.filtres().fin));
+  readonly fraicheurTexte = computed(() => fraicheur(this.tableau()?.etat.luLe ?? null, new Date()));
+  readonly titreListe = computed(() => (this.segment() ? titreSegment(this.segment()!, this.tableau()) : ''));
+  readonly classement = computed(() => classementSupport(this.tableau()?.supportIt ?? [], this.modeSupport()));
+  readonly totalSupport = computed(() => this.classement().reduce((n, m) => n + m[this.modeSupport()], 0));
+
+  private theme = computed(() => {
+    const sombre = kyntusThemeCourant() === 'dark';
+    return lireTheme(sombre);
+  });
+  readonly optEtages = computed<EChartsCoreOption>(() => (this.tableau() ? optionsEtages(this.tableau()!, this.theme()) : {}));
+  readonly optStatuts = computed<EChartsCoreOption>(() => (this.tableau() ? optionsStatuts(this.tableau()!, this.theme()) : {}));
+  readonly optEvolution = computed<EChartsCoreOption>(() => (this.tableau() ? optionsEvolution(this.tableau()!, this.theme()) : {}));
+  readonly optSupport = computed<EChartsCoreOption>(() =>
+    this.tableau() ? optionsSupport(this.tableau()!.supportIt, this.modeSupport(), this.theme()) : {});
+  readonly optCategories = computed<EChartsCoreOption>(() => (this.tableau() ? optionsCategories(this.tableau()!, this.theme()) : {}));
+  readonly hauteurSupport = computed(() => Math.max(220, (this.tableau()?.supportIt.length ?? 0) * (this.modeSupport() === 'tous' ? 46 : 30) + 50));
+
+  private appel?: Subscription;
+  private appelListe?: Subscription;
+
+  constructor() {
+    this.charger();
+  }
+
+  charger(): void {
+    this.appel?.unsubscribe();
+    this.chargement.set(true);
+    this.erreur.set(null);
+    this.appel = this.api.tableau(this.filtres())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (t) => {
+          this.tableau.set(t);
+          this.etatIndispo.set(null);
+          this.chargement.set(false);
+        },
+        error: (e: HttpErrorResponse) => {
+          this.chargement.set(false);
+          if (e.status === 503) {
+            this.etatIndispo.set((e.error?.etat as GlpiEtat) ?? null);
+            this.erreur.set(e.error?.message ?? 'Données GLPI indisponibles.');
+          } else if (e.status === 403) {
+            this.erreur.set('Vous n’avez pas le droit « Dashboard GLPI ».');
+          } else {
+            this.erreur.set(e.error?.message ?? 'Le tableau de bord GLPI n’a pas pu être chargé.');
+          }
+        },
+      });
+  }
+
+  choisirPeriode(cle: PeriodeRapide): void {
+    this.periodeRapide.set(cle);
+    this.filtres.update((f) => ({ ...f, ...bornesPeriode(cle, new Date()) }));
+    this.charger();
+  }
+
+  changerDate(champ: 'debut' | 'fin', valeur: string): void {
+    if (!valeur) return;
+    this.periodeRapide.set(null);
+    this.filtres.update((f) => {
+      const n: GlpiFiltres = champ === 'debut' ? { ...f, debut: valeur } : { ...f, fin: valeur };
+      // Bornes inversées : l'autre borne suit la date choisie.
+      if (n.debut > n.fin) {
+        if (champ === 'debut') n.fin = n.debut;
+        else n.debut = n.fin;
+      }
+      return n;
+    });
+    this.charger();
+  }
+
+  changerFiltre(champ: 'etage' | 'type' | 'statut' | 'categorie' | 'technicien', valeur: string | number | null): void {
+    const v = valeur === '' || valeur === null || valeur === undefined
+      ? null
+      : champ === 'type' || champ === 'categorie' || champ === 'technicien' ? Number(valeur) : String(valeur);
+    this.filtres.update((f) => ({ ...f, [champ]: v }) as GlpiFiltres);
+    this.charger();
+  }
+
+  reinitialiser(): void {
+    this.periodeRapide.set('30j');
+    this.filtres.set(filtresParDefaut(new Date()));
+    this.charger();
+  }
+
+  ouvrir(segment: string | null | undefined): void {
+    if (!segment) return;
+    this.segment.set(segment);
+    this.liste.set(null);
+    this.listeErreur.set(null);
+    this.listeChargement.set(true);
+    this.appelListe?.unsubscribe();
+    this.appelListe = this.api.tickets(this.filtres(), segment)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (l) => {
+          this.liste.set(l);
+          this.listeChargement.set(false);
+        },
+        error: (e: HttpErrorResponse) => {
+          this.listeChargement.set(false);
+          this.listeErreur.set(e.error?.message ?? 'La liste des tickets n’a pas pu être chargée.');
+        },
+      });
+  }
+
+  fermer(): void {
+    this.appelListe?.unsubscribe();
+    this.segment.set(null);
+  }
+
+  /** Clic sur une barre, une part ou un point : ouvre les tickets correspondants. */
+  clicGraphique(e: { data?: unknown }): void {
+    const seg = (e?.data as { segment?: string } | undefined)?.segment;
+    this.ouvrir(seg);
+  }
+
+  tonStatut(cle: string): 'ok' | 'warn' | 'bad' | 'neutre' {
+    return cle === 'resolu' || cle === 'clos' ? 'ok' : cle === 'en-attente' ? 'warn' : cle === 'nouveau' ? 'bad' : 'neutre';
+  }
+}

@@ -484,6 +484,36 @@
       ]
     },
     {
+      "UpstreamPathTemplate": "/api/glpi",
+      "RouteIsCaseSensitive": true,
+      "UpstreamHttpMethod": [
+        "GET"
+      ],
+      "DownstreamPathTemplate": "/api/glpi",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "glpi-backend",
+          "Port": 8080
+        }
+      ]
+    },
+    {
+      "UpstreamPathTemplate": "/api/glpi/{everything}",
+      "RouteIsCaseSensitive": true,
+      "UpstreamHttpMethod": [
+        "GET"
+      ],
+      "DownstreamPathTemplate": "/api/glpi/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "glpi-backend",
+          "Port": 8080
+        }
+      ]
+    },
+    {
       "UpstreamPathTemplate": "/api/contract",
       "UpstreamHttpMethod": [
         "GET",

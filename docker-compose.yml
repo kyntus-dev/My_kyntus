@@ -325,6 +325,30 @@ services:
     networks:
       - microservices-network
 
+  # Dashboard GLPI : service isolé, en LECTURE SEULE sur la base GLPI (MySQL). Il ne touche aucune base
+  # MyKyntus et n'est requis par aucun autre service. Sans KYNTUS_CONN_GLPI, il démarre et l'écran
+  # affiche « connexion non configurée ». Utiliser un compte MySQL qui n'a QUE le droit SELECT.
+  glpi-backend:
+    build:
+      context: .
+      dockerfile: GlpiService/Glpi.API/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Directory__BaseUrl: http://employee-directory-backend:8080/
+      Glpi__ConnectionString: ${KYNTUS_CONN_GLPI:-}
+      Glpi__GroupeSupport: ${KYNTUS_GLPI_GROUPE_SUPPORT:-Groupe IT}
+      Glpi__ActualisationMinutes: ${KYNTUS_GLPI_ACTUALISATION_MINUTES:-5}
+      Glpi__DatesEnUtc: ${KYNTUS_GLPI_DATES_UTC:-false}
+      Glpi__UrlWeb: ${KYNTUS_GLPI_URL_WEB:-}
+      <<: [*kyntus-jwt]
+    depends_on:
+      employee-directory-backend:
+        condition: service_started
+    networks:
+      - microservices-network
+
   # One-shot : crÃ©e prime_db + prime_user si le volume Postgres existait avant lâ€™ajout du bloc PRIME dans init.sql.
   prime-db-bootstrap:
     image: postgres:16-alpine
