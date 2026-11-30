@@ -49,6 +49,16 @@ export const routes: Routes = [
             .then(m => m.PlanningItComponent),
       },
 
+      // Dashboard GLPI (lecture seule) — droit « Dashboard GLPI » (Accès par rôle / par compte).
+      {
+        path: 'support-it/glpi',
+        canActivate: [AuthGuard],
+        data: { capability: 'glpi.dashboard' },
+        loadComponent: () =>
+          import('./features/glpi/glpi-dashboard.component')
+            .then(m => m.GlpiDashboardComponent),
+      },
+
       // Notifications et paramètres — centre unifié plateforme
       {
         path: 'notifications',

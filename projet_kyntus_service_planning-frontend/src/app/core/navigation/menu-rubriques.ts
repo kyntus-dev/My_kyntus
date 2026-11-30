@@ -17,7 +17,7 @@ export const MENU_RUBRIQUES: readonly { id: string; label: string; modules: read
   {
     id: 'pilotage',
     label: 'Pilotage',
-    modules: ['administration', 'audit-conformite', 'organisation-rh', 'perimetre-superviseur', 'perimetre-referent-technique'],
+    modules: ['administration', 'audit-conformite', 'organisation-rh', 'perimetre-superviseur', 'perimetre-referent-technique', 'support-it'],
   },
   { id: 'collaborateurs', label: 'Collaborateurs', modules: ['rh', 'formation', 'parrainage', 'communication'] },
   { id: 'temps', label: 'Temps et paie', modules: ['planning', 'pointage', 'presences', 'conges', 'prime'] },
