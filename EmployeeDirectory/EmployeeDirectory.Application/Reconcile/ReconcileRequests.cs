@@ -30,3 +30,24 @@ public sealed class DeduplicateActiveNodeIncumbentsCommandHandler(IDirectoryWrit
     public Task<int> Handle(DeduplicateActiveNodeIncumbentsCommand request, CancellationToken ct) =>
         write.DeduplicateActiveNodeIncumbentsAsync(request.ChangedBy, ct);
 }
+
+/// <summary>v94 — Responsabilités retirées par la réconciliation, avec leur état actuel (lecture seule).</summary>
+public record ListerRetraitsReconciliationQuery : IRequest<IReadOnlyList<RetraitReconciliationDto>>;
+
+public sealed class ListerRetraitsReconciliationQueryHandler(IDirectoryWriteService write)
+    : IRequestHandler<ListerRetraitsReconciliationQuery, IReadOnlyList<RetraitReconciliationDto>>
+{
+    public Task<IReadOnlyList<RetraitReconciliationDto>> Handle(ListerRetraitsReconciliationQuery request, CancellationToken ct) =>
+        write.ListerRetraitsReconciliationAsync(ct);
+}
+
+/// <summary>v94 — Réinscrit les responsabilités choisies (lignes d'historique du dédoublonnage).</summary>
+public record RestaurerRetraitsReconciliationCommand(IReadOnlyList<Guid> HistoriqueIds, Guid? ChangedBy)
+    : IRequest<RestaurationRetraitsDto>;
+
+public sealed class RestaurerRetraitsReconciliationCommandHandler(IDirectoryWriteService write)
+    : IRequestHandler<RestaurerRetraitsReconciliationCommand, RestaurationRetraitsDto>
+{
+    public Task<RestaurationRetraitsDto> Handle(RestaurerRetraitsReconciliationCommand request, CancellationToken ct) =>
+        write.RestaurerRetraitsReconciliationAsync(request.HistoriqueIds, request.ChangedBy, ct);
+}

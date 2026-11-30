@@ -79,6 +79,16 @@ public interface IDirectoryWriteService
     /// </summary>
     Task<int> DeduplicateActiveNodeIncumbentsAsync(Guid? changedBy = null, CancellationToken ct = default);
 
+    /// <summary>v94 — Responsabilités retirées par « Lancer la réconciliation » (dédoublonnage par nœud), par clic.</summary>
+    Task<IReadOnlyList<RetraitReconciliationDto>> ListerRetraitsReconciliationAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// v94 — Réinscrit exactement les responsabilités retirées par la réconciliation (lignes choisies) :
+    /// la ligne fermée est rouverte telle quelle, rien d'autre n'est retiré à personne.
+    /// </summary>
+    Task<RestaurationRetraitsDto> RestaurerRetraitsReconciliationAsync(
+        IReadOnlyList<Guid> historiqueIds, Guid? changedBy, CancellationToken ct = default);
+
     /// <summary>
     /// Annule les affectations org créées/fermées dans une fenêtre (un import),
     /// sans toucher aux rotations postérieures ni aux nœuds (pôles/cellules/services).
