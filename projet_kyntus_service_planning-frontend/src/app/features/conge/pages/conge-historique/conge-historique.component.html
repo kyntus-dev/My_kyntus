@@ -10,6 +10,10 @@
     </div>
   </app-kyntus-page-header>
 
+  @if (repriseHtel) {
+    <app-import-htel-conges (modifie)="loadData()" />
+  }
+
   <div class="kpi-row">
     <div class="kpi-card ky-card kc-blue">
       <span class="kpi-label">Demandes</span>

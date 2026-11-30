@@ -58,4 +58,6 @@ public static class DemandeCongeDecisionActions
     public const string Annulation = "Annulation";
     /// <summary>v64.2 — dates modifiées par Admin / RH (statut inchangé).</summary>
     public const string Modification = "Modification";
+    /// <summary>v95 — Congé repris de l'historique HTEL.</summary>
+    public const string ImportHtel = "ImportHtel";
 }

@@ -53,6 +53,18 @@ public class SoldeConge
     }
 
     /// <summary>
+    /// v95 — Jours déjà pris (historique HTEL) : déduits même si le solde devient négatif. Un solde négatif
+    /// est un fait à traiter par les RH, pas une raison d'ignorer des congés réellement pris.
+    /// </summary>
+    public void DeduireJoursDejaPris(double nombreJours)
+    {
+        if (nombreJours <= 0)
+            throw new ArgumentException("Le nombre de jours doit être positif.");
+        SoldeUtilise += nombreJours;
+        DerniereModification = DateTime.UtcNow;
+    }
+
+    /// <summary>
     /// Recrédite le solde en cas de refus ou annulation.
     /// </summary>
     public void RestituerSolde(double nombreJours)
