@@ -876,20 +876,13 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
         return weekCode.Replace("-W", "-S", StringComparison.OrdinalIgnoreCase);
     }
 
+    // v92 — mêmes règles que la génération (PlanningService) : semaine précédente exacte
+    // (2027-W01 → 2026-W53) et alternance G1/G2 continue au passage d'année.
     private static string GetPreviousWeekCode(string weekCode)
-    {
-        var parts = weekCode.Split('-');
-        var year = int.Parse(parts[0]);
-        var week = int.Parse(parts[1].Replace("W", "", StringComparison.OrdinalIgnoreCase));
-        if (week == 1) return $"{year - 1}-W52";
-        return $"{year}-W{(week - 1):D2}";
-    }
+        => AlternanceSamedi.SemainePrecedente(weekCode);
 
     private static int GetSaturdayGroupForWeek(DateOnly weekStart)
-    {
-        var weekNumber = ISOWeek.GetWeekOfYear(weekStart.ToDateTime(TimeOnly.MinValue));
-        return weekNumber % 2 == 0 ? 1 : 2;
-    }
+        => AlternanceSamedi.GroupePourSemaine(weekStart);
 
     private static int ResolveEffectiveSaturdayWorkMode(User employee)
     {

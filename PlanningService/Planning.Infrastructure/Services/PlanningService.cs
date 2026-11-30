@@ -826,9 +826,8 @@ public partial class PlanningService : IPlanningService
 
         await AutoAssignSaturdayGroupsAsync(planning.SubServiceId);
 
-        var weekNumber = System.Globalization.ISOWeek.GetWeekOfYear(
-            planning.WeekStartDate.ToDateTime(TimeOnly.MinValue));
-        planning.SaturdayGroupId = weekNumber % 2 == 0 ? 1 : 2;
+        // v92 — alternance G1/G2 continue (pas de double samedi au passage S53 → S01).
+        planning.SaturdayGroupId = GetSaturdayGroupForWeek(planning.WeekStartDate);
 
         var userIds = employees.Select(e => e.Id).ToList();
 
@@ -3379,9 +3378,12 @@ public partial class PlanningService : IPlanningService
         if (orderedConfigs.Count == 0)
             return Task.FromResult<ShiftAssignment?>(null);
 
-        var weekNumber = System.Globalization.ISOWeek.GetWeekOfYear(
-            planning.WeekStartDate.ToDateTime(TimeOnly.MinValue));
-        var shiftIndex = (employeeIndex + weekNumber) % orderedConfigs.Count;
+        // v92 — Un agent à temps plein travaille un samedi sur deux : avec « + numéro de semaine », le
+        // rang ne changeait jamais d'un de ses samedis à l'autre (même horaire, donc la même fin de service
+        // à chaque fois). Le rang avance maintenant d'un cran à chaque samedi travaillé, sans rupture en fin
+        // d'année. L'équilibrage d'après l'historique des samedis (RotationSamedi) affine ensuite.
+        var shiftIndex = AlternanceSamedi.RangHoraireSamedi(
+            employeeIndex, planning.WeekStartDate, orderedConfigs.Count);
 
         var fridayId = ShiftDispersionSelector.YesterdayShiftId(weekShiftHistoryByUser, employee.Id);
         var chosen = ShiftDispersionSelector.SelectSaturday(
@@ -3555,17 +3557,9 @@ public partial class PlanningService : IPlanningService
         return result;
     }
 
+    // v92 — « 2027-W01 » → « 2026-W53 » (l'ancien calcul renvoyait toujours W52).
     private static string GetPreviousWeekCode(string weekCode)
-    {
-        var parts = weekCode.Split('-');
-        var year = int.Parse(parts[0]);
-        var week = int.Parse(parts[1].Replace("W", ""));
-
-        if (week == 1)
-            return $"{year - 1}-W52";
-
-        return $"{year}-W{(week - 1):D2}";
-    }
+        => AlternanceSamedi.SemainePrecedente(weekCode);
 
     /// <summary>
     /// OBSOLETE — ne plus appeler. Les quotas prod (RequiredCount) sont figés ;
@@ -4638,12 +4632,10 @@ public partial class PlanningService : IPlanningService
                 $"L'effectif ne peut pas d�passer {employeeCount} (employ�s actifs du service).");
     }
 
+    // v92 — compteur de semaines continu : identique à la parité ISO jusqu'à 2026-S53 incluse,
+    // puis l'alternance continue sans double samedi au passage d'année.
     private static int GetSaturdayGroupForWeek(DateOnly weekStart)
-    {
-        var weekNumber = System.Globalization.ISOWeek.GetWeekOfYear(
-            weekStart.ToDateTime(TimeOnly.MinValue));
-        return weekNumber % 2 == 0 ? 1 : 2;
-    }
+        => AlternanceSamedi.GroupePourSemaine(weekStart);
 
     /// <summary>
     /// G1 = samedi de la semaine ISO dont la parité correspond au groupe 1 ;
@@ -4767,6 +4759,9 @@ public partial class PlanningService : IPlanningService
 
     /// <summary>
     /// v64 — Rotation équitable des fins de journée : charge historique (8 semaines) puis échanges.
+    /// v92 — Le samedi est d'abord équilibré à son tour (26 semaines d'historique de samedis), puis la
+    /// semaine tient compte de la fin de service du samedi, et aucun agent ne cumule deux fins de service
+    /// de plus qu'un collègue du même niveau quand un échange permis peut l'éviter.
     /// </summary>
     private async Task EquilibrerFinsDeJourneeAsync(
         WeeklyPlanning planning,
@@ -4777,10 +4772,72 @@ public partial class PlanningService : IPlanningService
         DateOnly? depuis)
     {
         var configs = shiftConfigs.GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.First());
+        if (configs.Count < 2) return;
+
+        var semaine = assignments.Concat(figees.Where(f => !assignments.Any(a => a.UserId == f.UserId && a.AssignedDate == f.AssignedDate))).ToList();
+        var parMode = configs.Values.Any(c => c.ShiftModeProfileId != null)
+            ? configs.Values.GroupBy(c => c.ShiftModeProfileId ?? 0).Select(g => g.ToDictionary(c => c.Id)).ToList()
+            : new List<Dictionary<int, SubServiceShiftConfig>> { configs };
+
+        // ── 1. Samedi (v92) ──────────────────────────────────────────────────────────────────
+        var samedisATraiter = assignments.Where(a => a.IsSaturday && !RotationSamedi.Figee(a)).ToList();
+        if (samedisATraiter.Count > 1)
+        {
+            var idsSamedi = samedisATraiter.Select(a => a.UserId).Distinct().ToList();
+            var debutSamedis = planning.WeekStartDate.AddDays(-182);
+            var samedisPasses = await _context.ShiftAssignments.AsNoTracking()
+                .Where(a => idsSamedi.Contains(a.UserId)
+                            && a.AssignedDate >= debutSamedis
+                            && a.AssignedDate < planning.WeekStartDate
+                            && a.IsSaturday && !a.IsOnLeave && !a.IsHoliday && !a.IsHalfDaySaturday
+                            && a.SubServiceShiftConfigId != null)
+                .Select(a => new
+                {
+                    a.UserId,
+                    a.WeeklyPlanningId,
+                    a.AssignedDate,
+                    a.SubServiceShiftConfig!.StartTime,
+                    a.SubServiceShiftConfig.WorkHours,
+                    a.SubServiceShiftConfig.BreakDurationMinutes,
+                })
+                .ToListAsync();
+            var (historiqueSamedi, dernierSamedi) = RotationSamedi.Charges(samedisPasses.Select(p =>
+                new RotationSamedi.SamediPasse(
+                    p.UserId, p.WeeklyPlanningId, p.AssignedDate,
+                    p.StartTime.Hour * 60 + p.StartTime.Minute + p.WorkHours * 60 + Math.Max(0, p.BreakDurationMinutes))));
+
+            foreach (var modeConfigs in parMode)
+            {
+                var configsSamedi = ShiftConfigScope.Saturday(modeConfigs.Values).ToDictionary(c => c.Id);
+                RotationSamedi.Equilibrer(
+                    samedisATraiter.Where(a => a.SubServiceShiftConfigId is int id && configsSamedi.ContainsKey(id)).ToList(),
+                    semaine, configsSamedi, usersById, historiqueSamedi, dernierSamedi);
+            }
+        }
+
+        // Fin de service du samedi de cette semaine (régénéré ou figé), pour la semaine qui suit.
+        var chargeSamedi = new Dictionary<int, double>();
+        var finsSamedi = new Dictionary<int, int>();
+        foreach (var modeConfigs in parMode)
+        {
+            var configsSamedi = ShiftConfigScope.Saturday(modeConfigs.Values);
+            var poidsSamedi = RotationFinJournee.Poids(configsSamedi);
+            var finsDuSamedi = RotationFinJournee.HorairesDeFin(configsSamedi);
+            foreach (var a in semaine.Where(x => x.IsSaturday && !x.IsOnLeave && !x.IsHoliday && !x.IsHalfDaySaturday
+                                                 && x.SubServiceShiftConfigId is int id && poidsSamedi.ContainsKey(id)))
+            {
+                var id = a.SubServiceShiftConfigId!.Value;
+                chargeSamedi[a.UserId] = chargeSamedi.GetValueOrDefault(a.UserId) + poidsSamedi[id];
+                if (finsDuSamedi.Contains(id))
+                    finsSamedi[a.UserId] = finsSamedi.GetValueOrDefault(a.UserId) + 1;
+            }
+        }
+
+        // ── 2. Lundi → vendredi ──────────────────────────────────────────────────────────────
         var aTraiter = assignments
             .Where(a => !a.IsSaturday && (depuis is null || a.AssignedDate >= depuis.Value))
             .ToList();
-        if (aTraiter.Count == 0 || configs.Count < 2) return;
+        if (aTraiter.Count == 0) return;
 
         var ids = aTraiter.Select(a => a.UserId).Distinct().ToList();
         var debutHistorique = planning.WeekStartDate.AddDays(-56);
@@ -4812,20 +4869,11 @@ public partial class PlanningService : IPlanningService
                                        + (Fin(p.StartTime, p.WorkHours, p.BreakDurationMinutes) - moyenne) / 60.0;
         }
 
-        var semaine = assignments.Concat(figees.Where(f => !assignments.Any(a => a.UserId == f.UserId && a.AssignedDate == f.AssignedDate))).ToList();
-        if (configs.Values.Any(c => c.ShiftModeProfileId != null))
+        foreach (var modeConfigs in parMode)
         {
-            foreach (var mode in configs.Values.GroupBy(c => c.ShiftModeProfileId ?? 0))
-            {
-                var modeConfigs = mode.ToDictionary(c => c.Id);
-                RotationFinJournee.Equilibrer(
-                    aTraiter.Where(a => a.SubServiceShiftConfigId is int id && modeConfigs.ContainsKey(id)).ToList(),
-                    semaine, modeConfigs, usersById, historique);
-            }
-        }
-        else
-        {
-            RotationFinJournee.Equilibrer(aTraiter, semaine, configs, usersById, historique);
+            var duMode = aTraiter.Where(a => a.SubServiceShiftConfigId is int id && modeConfigs.ContainsKey(id)).ToList();
+            RotationFinJournee.Equilibrer(duMode, semaine, modeConfigs, usersById, historique, chargeSamedi);
+            RotationFinJournee.LisserFinsDeService(duMode, semaine, modeConfigs, usersById, finsSamedi);
         }
     }
 
