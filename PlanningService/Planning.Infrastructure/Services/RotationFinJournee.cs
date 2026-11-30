@@ -46,14 +46,18 @@ public static class RotationFinJournee
     /// <summary>
     /// Équilibre les fins de journée des <paramref name="aTraiter"/> (journées régénérées, lundi-vendredi).
     /// <paramref name="semaine"/> : toutes les journées de la semaine (régénérées et figées) pour les règles
-    /// d'alternance ; <paramref name="historique"/> : charge passée par agent. Retourne le nombre d'échanges.
+    /// d'alternance ; <paramref name="historique"/> : charge passée par agent ;
+    /// <paramref name="chargeSamedi"/> (v92) : fin tardive du samedi de cette même semaine, ajoutée à la
+    /// charge, pour qu'un agent qui ferme le samedi ne cumule pas en plus les fins tardives de la semaine.
+    /// Retourne le nombre d'échanges.
     /// </summary>
     public static int Equilibrer(
         IReadOnlyList<ShiftAssignment> aTraiter,
         IReadOnlyList<ShiftAssignment> semaine,
         IReadOnlyDictionary<int, SubServiceShiftConfig> configs,
         IReadOnlyDictionary<int, User> agents,
-        IReadOnlyDictionary<int, double> historique)
+        IReadOnlyDictionary<int, double> historique,
+        IReadOnlyDictionary<int, double>? chargeSamedi = null)
     {
         var poids = Poids(configs.Values.Where(c => !c.AppliesToSaturday));
         if (poids.Count < 2) return 0;
@@ -67,9 +71,14 @@ public static class RotationFinJournee
             charge[a.UserId] = charge.GetValueOrDefault(a.UserId) + W(a);
         foreach (var (uid, h) in historique)
             charge[uid] = charge.GetValueOrDefault(uid) + h;
+        if (chargeSamedi != null)
+            foreach (var (uid, h) in chargeSamedi)
+                charge[uid] = charge.GetValueOrDefault(uid) + h;
 
+        // v92 : le samedi compte comme voisin du vendredi. Sans effet quand le samedi a ses propres
+        // horaires ; quand il reprend ceux de la semaine, un échange ne met plus le vendredi sur le même
+        // horaire que le samedi (même règle qu'à la génération du samedi).
         var parAgentJour = semaine
-            .Where(x => !x.IsSaturday)
             .GroupBy(x => (x.UserId, x.AssignedDate))
             .ToDictionary(g => g.Key, g => g.First());
         var shiftsParMode = configs.Values
@@ -145,6 +154,163 @@ public static class RotationFinJournee
                         charge[meilleur.UserId] = charge.GetValueOrDefault(meilleur.UserId) + dx;
                         echanges++;
                     }
+                }
+            }
+            if (echanges == avant) break;
+        }
+        return echanges;
+    }
+
+    /// <summary>
+    /// v92 — Horaires de « fin de service » d'un ensemble d'horaires (un mode, ou le samedi) : ceux
+    /// typés « Fermeture » s'il y en a ; sinon le ou les horaires qui finissent le plus tard, à condition
+    /// qu'ils finissent après les autres. Ensemble vide si tous les horaires finissent à la même heure.
+    /// </summary>
+    public static HashSet<int> HorairesDeFin(IEnumerable<SubServiceShiftConfig> configs)
+    {
+        var liste = configs.ToList();
+        var fermetures = liste.Where(c => c.ShiftKind == ShiftKind.Closing).Select(c => c.Id).ToHashSet();
+        if (fermetures.Count > 0 || liste.Count < 2) return fermetures;
+        var finMax = liste.Max(FinMinutes);
+        var plusTard = liste.Where(c => Math.Abs(FinMinutes(c) - finMax) < 0.5).Select(c => c.Id).ToHashSet();
+        return plusTard.Count < liste.Count ? plusTard : new HashSet<int>();
+    }
+
+    /// <summary>
+    /// v92 — Répartit les fins de service de la semaine entre agents.
+    /// <para>
+    /// L'équilibrage par heures (ci-dessus) compense une fin tardive par une arrivée matinale : un agent
+    /// avec deux fermetures et deux ouvertures paraît « équilibré », alors qu'il vit trois fins de service
+    /// s'il ferme aussi le samedi. Ici on compte les fins de service de la semaine, samedi compris : tant
+    /// qu'un agent en a au moins deux de plus qu'un collègue du même mode et du même niveau, ils échangent
+    /// leurs horaires d'un jour (ou, si la règle des jours qui se suivent l'empêche, de deux jours qui se
+    /// suivent) pour qu'il lui cède une fermeture. Mêmes garde-fous que l'équilibrage : quotas et niveaux
+    /// de chaque jour inchangés, pas deux jours de suite sur le même horaire, pas plus que le maximum d'un
+    /// même horaire, aucune journée figée, jamais d'ouverture / fermeture pour un agent en formation
+    /// plateau. Chaque échange réduit l'écart (somme des carrés), ce qui garantit l'arrêt.
+    /// </para>
+    /// <paramref name="finsSamedi"/> : nombre de fins de service du samedi de la semaine, par agent.
+    /// Retourne le nombre d'échanges.
+    /// </summary>
+    public static int LisserFinsDeService(
+        IReadOnlyList<ShiftAssignment> aTraiter,
+        IReadOnlyList<ShiftAssignment> semaine,
+        IReadOnlyDictionary<int, SubServiceShiftConfig> configs,
+        IReadOnlyDictionary<int, User> agents,
+        IReadOnlyDictionary<int, int>? finsSamedi = null)
+    {
+        var jourOuvre = configs.Values.Where(c => !c.AppliesToSaturday).ToList();
+        var fins = HorairesDeFin(jourOuvre);
+        if (fins.Count == 0 || fins.Count == jourOuvre.Count) return 0;
+        var poids = Poids(jourOuvre);
+        double W(int? id) => id is int i && poids.TryGetValue(i, out var w) ? w : 0;
+        bool EstFin(ShiftAssignment a) => a.SubServiceShiftConfigId is int id && fins.Contains(id);
+
+        bool Travaille(ShiftAssignment x) =>
+            !x.IsSaturday && !x.IsOnLeave && !x.IsHoliday && x.SubServiceShiftConfigId != null;
+
+        var nbFins = new Dictionary<int, int>();
+        foreach (var a in semaine.Where(x => Travaille(x) && EstFin(x)))
+            nbFins[a.UserId] = nbFins.GetValueOrDefault(a.UserId) + 1;
+        if (finsSamedi != null)
+            foreach (var (uid, n) in finsSamedi)
+                nbFins[uid] = nbFins.GetValueOrDefault(uid) + n;
+        double Tardif(int userId) => semaine.Where(x => x.UserId == userId && Travaille(x)).Sum(x => W(x.SubServiceShiftConfigId));
+
+        var parAgentJour = semaine
+            .GroupBy(x => (x.UserId, x.AssignedDate))
+            .ToDictionary(g => g.Key, g => g.First());
+        var shiftsParMode = jourOuvre
+            .GroupBy(c => c.ShiftModeProfileId ?? 0)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        // Règles vérifiées sur une journée modifiée (après l'échange) : voisins et maximum d'un horaire.
+        bool Valide(ShiftAssignment a)
+        {
+            var cfg = a.SubServiceShiftConfigId!.Value;
+            foreach (var voisin in new[] { a.AssignedDate.AddDays(-1), a.AssignedDate.AddDays(1) })
+            {
+                if (parAgentJour.TryGetValue((a.UserId, voisin), out var v) && v.SubServiceShiftConfigId == cfg
+                    && !v.IsOnLeave && !v.IsHoliday)
+                    return false;
+            }
+            var siens = semaine.Where(x => x.UserId == a.UserId && Travaille(x)).ToList();
+            var meme = siens.Count(x => x.SubServiceShiftConfigId == cfg);
+            var horairesDuMode = shiftsParMode.TryGetValue(a.ShiftModeProfileId ?? 0, out var n) ? n : jourOuvre.Count;
+            if (meme > ShiftDispersionSelector.EffectiveMaxSame(horairesDuMode, siens.Count))
+                return false;
+            return !(agents.TryGetValue(a.UserId, out var u) && u.IsPlateauTraining
+                     && configs.TryGetValue(cfg, out var c) && c.ShiftKind is ShiftKind.Opening or ShiftKind.Closing);
+        }
+
+        bool Modifiable(ShiftAssignment? a) =>
+            a is not null && !Figee(a) && a.SubServiceShiftConfigId is int id && configs.ContainsKey(id);
+        var modifiables = aTraiter.Where(Modifiable).ToHashSet();
+
+        // Échange les horaires de x et y sur les journées données ; annule si une règle n'est plus tenue.
+        bool Echanger(IReadOnlyList<(ShiftAssignment X, ShiftAssignment Y)> paires)
+        {
+            foreach (var (x, y) in paires)
+                (x.SubServiceShiftConfigId, y.SubServiceShiftConfigId) = (y.SubServiceShiftConfigId, x.SubServiceShiftConfigId);
+            if (paires.All(p => Valide(p.X) && Valide(p.Y))) return true;
+            foreach (var (x, y) in paires)
+                (x.SubServiceShiftConfigId, y.SubServiceShiftConfigId) = (y.SubServiceShiftConfigId, x.SubServiceShiftConfigId);
+            return false;
+        }
+
+        int Cedees(IEnumerable<(ShiftAssignment X, ShiftAssignment Y)> paires) =>
+            paires.Sum(p => (EstFin(p.X) ? 1 : 0) - (EstFin(p.Y) ? 1 : 0));
+
+        var echanges = 0;
+        for (var passe = 0; passe < PassesMax; passe++)
+        {
+            var avant = echanges;
+            var candidats = modifiables.Where(EstFin)
+                .OrderByDescending(a => nbFins.GetValueOrDefault(a.UserId))
+                .ThenByDescending(a => Tardif(a.UserId))
+                .ThenBy(a => a.AssignedDate).ThenBy(a => a.UserId)
+                .ToList();
+            foreach (var x in candidats)
+            {
+                if (!EstFin(x)) continue;
+                var nx = nbFins.GetValueOrDefault(x.UserId);
+                var niveau = agents.TryGetValue(x.UserId, out var ux) ? ux.Level : 0;
+                var partenaires = modifiables
+                    .Where(y => y.AssignedDate == x.AssignedDate && y.UserId != x.UserId && !EstFin(y)
+                                && (y.ShiftModeProfileId ?? 0) == (x.ShiftModeProfileId ?? 0)
+                                && (agents.TryGetValue(y.UserId, out var uy) ? uy.Level : 0) == niveau
+                                && nx - nbFins.GetValueOrDefault(y.UserId) >= 2)
+                    .OrderBy(y => nbFins.GetValueOrDefault(y.UserId))
+                    .ThenBy(y => Tardif(y.UserId))
+                    .ThenBy(y => y.UserId)
+                    .ToList();
+                foreach (var y in partenaires)
+                {
+                    var ecart = nx - nbFins.GetValueOrDefault(y.UserId);
+                    List<(ShiftAssignment, ShiftAssignment)>? retenu = null;
+                    if (Echanger([(x, y)]))
+                        retenu = [(x, y)];
+                    else
+                    {
+                        // La règle des jours qui se suivent bloque : échanger aussi la veille ou le lendemain.
+                        foreach (var autre in new[] { x.AssignedDate.AddDays(-1), x.AssignedDate.AddDays(1) })
+                        {
+                            parAgentJour.TryGetValue((x.UserId, autre), out var x2);
+                            parAgentJour.TryGetValue((y.UserId, autre), out var y2);
+                            if (x2 is null || y2 is null || !modifiables.Contains(x2) || !modifiables.Contains(y2)) continue;
+                            if (x2.SubServiceShiftConfigId == y2.SubServiceShiftConfigId) continue;
+                            var paires = new List<(ShiftAssignment, ShiftAssignment)> { (x, y), (x2, y2) };
+                            var t = Cedees(paires);
+                            if (t < 1 || t >= ecart) continue; // doit réduire l'écart
+                            if (Echanger(paires)) { retenu = paires; break; }
+                        }
+                    }
+                    if (retenu is null) continue;
+                    var cedees = retenu.Sum(p => (EstFin(p.Item2) ? 1 : 0) - (EstFin(p.Item1) ? 1 : 0));
+                    nbFins[x.UserId] = nx - cedees;
+                    nbFins[y.UserId] = nbFins.GetValueOrDefault(y.UserId) + cedees;
+                    echanges++;
+                    break;
                 }
             }
             if (echanges == avant) break;
