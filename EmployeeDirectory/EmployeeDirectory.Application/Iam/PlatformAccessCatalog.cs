@@ -145,6 +145,10 @@ public static class PlatformAccessCatalog
         // « Configurer » = corriger les horaires de n'importe quel membre.
         S("planning-it", "Planning IT", "Planification", View: ["Admin", .. EquipeIt], Act: EquipeIt, Configure: Admin),
 
+        // Dashboard GLPI (lecture seule) : réservé à l'Admin par défaut ; à accorder ensuite à un rôle
+        // (« Accès par rôle ») ou à un compte (« Accès par compte »). Aucune action d'écriture.
+        S("glpi.dashboard", "Dashboard GLPI", "Support IT", View: Admin),
+
         S("pointage.self", "Mon suivi de pointage", "Pointage", View: Self),
         S("pointage.equipe", "Pointages de l'équipe / prévu-réalisé", "Pointage", View: TeamLead),
         S("pointage.regimes", "Régimes horaires", "Pointage", View: AdminRh, Configure: Admin),
