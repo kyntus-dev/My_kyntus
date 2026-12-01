@@ -213,14 +213,14 @@
         <div class="form-row">
           <div class="form-group">
             <label for="modif-debut">Date de début <span class="req">*</span></label>
-            <input id="modif-debut" class="ky-input" type="date" [(ngModel)]="editDebut" [disabled]="editSaving" />
+            <input id="modif-debut" class="ky-input" type="date" [ngModel]="editDebut" (ngModelChange)="editDebut = $event; rafraichirDecompte()" [disabled]="editSaving" />
           </div>
           <div class="form-group">
             <label for="modif-fin">Date de fin <span class="req">*</span></label>
             @if (editExceptionnel) {
               <input id="modif-fin" class="ky-input" type="date" [value]="editApercu?.fin ?? ''" disabled />
             } @else {
-              <input id="modif-fin" class="ky-input" type="date" [(ngModel)]="editFin" [disabled]="editSaving" />
+              <input id="modif-fin" class="ky-input" type="date" [ngModel]="editFin" (ngModelChange)="editFin = $event; rafraichirDecompte()" [disabled]="editSaving" />
             }
           </div>
         </div>
@@ -232,10 +232,17 @@
         @if (editApercu; as p) {
           @if (!editControle) {
             <div class="days-preview">
-              Nouvelle période : du {{ formatDate(p.debut) }} au {{ formatDate(p.fin) }} —
-              <strong>{{ p.jours }} jour(s)</strong>
-              @if (p.jours !== d.nombreJours) {
-                ({{ p.jours > d.nombreJours ? '+' : '' }}{{ p.jours - d.nombreJours }} j)
+              Nouvelle période : du {{ formatDate(p.debut) }} au {{ formatDate(p.fin) }}
+              @if (editExceptionnel) {
+                — <strong>{{ p.jours }} jour(s)</strong>
+              } @else if (editDecompte; as dc) {
+                — <strong>{{ nombreJours(dc.jours) }} jour(s) décompté(s)</strong>
+                @if (dc.jours !== d.nombreJours) {
+                  ({{ dc.jours > d.nombreJours ? '+' : '' }}{{ nombreJours(dc.jours - d.nombreJours) }} j)
+                }
+                <div class="form-hint">{{ resumeDecompte(dc) }}</div>
+              } @else {
+                — décompte en cours de calcul…
               }
             </div>
           } @else {

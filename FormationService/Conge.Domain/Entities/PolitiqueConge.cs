@@ -59,8 +59,44 @@ public class PolitiqueConge
     }
 
     /// <summary>
-    /// Compte les jours ouvrables (hors weekends) entre deux dates.
-    /// Les jours fériés marocains ne sont pas décomptés du congé (art. 243).
+    /// v99 — Jours décomptés d'un congé annuel, bornes comprises :
+    /// <list type="bullet">
+    /// <item>le dimanche n'est jamais décompté ;</item>
+    /// <item>le samedi ne l'est que si l'agent le travaille (selon son calendrier Planning) : 1 pour
+    /// une journée, 0,5 pour une demi-journée ; un samedi « off » n'est pas décompté ;</item>
+    /// <item>un jour férié (calendrier français) n'est jamais décompté ;</item>
+    /// <item>du lundi au vendredi, chaque jour compte 1.</item>
+    /// </list>
+    /// Sans calendrier (<paramref name="samedis"/> null), aucun samedi n'est décompté, comme avant la v99.
+    /// </summary>
+    public static DecompteConge DecompterJours(DateTime debut, DateTime fin, CalendrierSamedis? samedis = null)
+    {
+        samedis ??= CalendrierSamedis.Aucun();
+        double jours = 0, samedisDecomptes = 0;
+        int calendaires = 0, dimanches = 0, samedisOff = 0;
+        var feries = new List<(DateOnly, string)>();
+        for (var d = DateOnly.FromDateTime(debut.Date); d <= DateOnly.FromDateTime(fin.Date); d = d.AddDays(1))
+        {
+            calendaires++;
+            if (d.DayOfWeek == DayOfWeek.Sunday) { dimanches++; continue; }
+            if (JoursFeriesFrance.Nom(d) is { } nom) { feries.Add((d, nom)); continue; }
+            if (d.DayOfWeek == DayOfWeek.Saturday)
+            {
+                var part = samedis.Fraction(d);
+                if (part <= 0) { samedisOff++; continue; }
+                jours += part;
+                samedisDecomptes += part;
+                continue;
+            }
+            jours++;
+        }
+        return new DecompteConge(jours, calendaires, dimanches, samedisOff, samedisDecomptes, feries,
+            samedis.Verifie, samedis.Regle);
+    }
+
+    /// <summary>
+    /// Ancien décompte : jours du lundi au vendredi, fériés compris. Conservé pour compatibilité ;
+    /// depuis la v99, les congés annuels sont décomptés par <see cref="DecompterJours"/>.
     /// </summary>
     public static int CompterJoursOuvrables(DateTime debut, DateTime fin)
     {

@@ -24,6 +24,12 @@ public record CongeValideMessage
     public bool Modification { get; init; }
     public DateTime? AncienneDateDebut { get; init; }
     public DateTime? AncienneDateFin { get; init; }
+
+    /// <summary>
+    /// v96 — congé repris d'un historique (HTEL) : période déjà passée. Planning enregistre l'absence
+    /// pour le tableau de paie, mais ne régénère aucun planning déjà publié, et personne n'est notifié.
+    /// </summary>
+    public bool HistoriqueImporte { get; init; }
 }
 
 /// <summary>
@@ -48,4 +54,7 @@ public record CongeRefuseMessage
     public string Motif { get; init; } = string.Empty;
     public Guid? ValidateurId { get; init; }
     public string? ValidateurNom { get; init; }
+
+    /// <summary>v96 — retrait d'un congé repris de l'historique : silencieux, personne n'est notifié.</summary>
+    public bool HistoriqueImporte { get; init; }
 }

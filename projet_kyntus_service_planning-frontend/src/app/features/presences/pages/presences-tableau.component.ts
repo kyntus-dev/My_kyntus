@@ -38,9 +38,10 @@ import { PresencesNavComponent } from '../components/presences-nav.component';
 import { KyntusToastService } from '../../../shared/components/ui/kyntus-toast.service';
 import {
   FILTRES_VIDES,
+  ROLES_PRESENCE,
+  correspondRolePresence,
   TYPES_CONTRAT,
   estEncadrement as estEncadrementRole,
-  estEncadrementNonPlace,
   estReferentTechnique,
   estSuperviseur,
   type FiltresPresence,
@@ -178,7 +179,9 @@ export class PresencesTableauComponent implements OnInit {
   readonly data = signal<PresenceGrilleDto | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
-  readonly filtres = signal<FiltresPresence>({ ...FILTRES_VIDES });
+  /** v101 : comme l'export de paie, le tableau n'affiche que les pilotes par défaut (filtre « Rôle »). */
+  readonly filtres = signal<FiltresPresence>({ ...FILTRES_VIDES, role: 'pilote' });
+  readonly rolesPresence = ROLES_PRESENCE;
   readonly activites = signal<Activite[]>([]);
   /** v48.1 : pôles et cellules déclarés dans l'organisation (filtres même sans agent présent). */
   readonly structure = signal<ActiviteStructure[]>([]);
@@ -263,15 +266,25 @@ export class PresencesTableauComponent implements OnInit {
   readonly agents = computed(() =>
     // v67 : tri choisi dans la liste déroulante (durée du retard, du plus long au plus court…).
     trierAgents(
-      filtrerAgents(this.data()?.agents ?? [], this.filtres(), this.activiteDuPole, this.estChefDeProjet(),
+      // v98 : le tableau principal ne contient que des agents. Superviseurs et référents techniques
+      // ne sont plus mêlés à eux pour personne (auparavant seul le chef de projet en était préservé) :
+      // ils restent consultables par les listes « Superviseurs » et « Référents techniques ».
+      filtrerAgents(this.data()?.agents ?? [], this.filtres(), this.activiteDuPole, true,
         this.data()?.toutesActivites === true),
       this.filtres().tri));
   readonly tris = TRIS_PRESENCE;
-  /** v62 : total du tableau principal (sans les superviseurs / référents ajoutés pour leurs tableaux dédiés). */
+  /**
+   * v62 : total du tableau principal (sans les superviseurs / référents ajoutés pour leurs tableaux dédiés).
+   * v98 : l'encadrement n'est plus compté du tout — l'effectif annoncé est celui des agents, comme le tableau.
+   */
   readonly totalAgents = computed(() => {
     const d = this.data();
     if (!d) return 0;
-    return d.toutesActivites ? d.agents.filter((a) => !estEncadrementNonPlace(a)).length : d.agents.length;
+    // v101 : effectif du rôle choisi (pilotes par défaut), comme le tableau.
+    const role = this.filtres().role;
+    return role !== undefined
+      ? d.agents.filter((a) => correspondRolePresence(role, a.role)).length
+      : d.agents.filter((a) => !estEncadrementRole(a.role)).length;
   });
   /** v63.3 : agents affichés dont le compte n'est relié à aucune pointeuse (journées vides). */
   readonly nbSansPointeuse = computed(() => this.agents().filter((a) => a.pointeuseReliee === false).length);
@@ -409,7 +422,7 @@ export class PresencesTableauComponent implements OnInit {
   }
 
   reinitialiser(): void {
-    this.filtres.set({ ...FILTRES_VIDES });
+    this.filtres.set({ ...FILTRES_VIDES, role: 'pilote' });
   }
 
   jourDe(a: PresenceAgentDto, jour: string): PresenceJourDto | undefined {

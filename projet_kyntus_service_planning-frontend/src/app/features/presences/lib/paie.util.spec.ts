@@ -91,7 +91,7 @@ describe('export paie', () => {
     expect(l.totalEvp).toBe(300);
     expect(l.alertes).toContain('EVP à valoriser');
     expect(valeursPaie(l)).toHaveLength(entetesPaie(du, au).length);
-    const avecPenalite = lignePaie(a, evp, du, au, { montant: 250, details: [], origine: 'R01 ×1', disciplinaires: 0, alertes: [] });
+    const avecPenalite = lignePaie(a, evp, du, au, { montant: 250, details: [], origine: 'R01 ×1', disciplinaires: 0, alertes: [], occurrences: [] });
     expect(avecPenalite.penalite).toBe(-250);
     expect(avecPenalite.originePenalite).toBe('R01 ×1');
   });

@@ -1,0 +1,431 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import { PlanningEncadrementService } from '../../core/services/planning-encadrement.service';
+import type {
+  CandidatEncadrementDto,
+  HoraireEncadrementDto,
+  MembreEncadrementDto,
+  PoleEncadrementDto,
+  SemaineEncadrementDto,
+} from '../../core/models/planning-encadrement.models';
+import { KyntusToastService } from '../../shared/components/ui/kyntus-toast.service';
+import { libelleSemaine, semaineIso } from '../../shared/utils/semaine-iso';
+import { enteteJour, lundiDe } from '../planning-it/planning-it.util';
+import {
+  AUTO,
+  alerteDe,
+  couleursActivites,
+  effectifs,
+  erreurHeures,
+  erreurHoraires,
+  groupePourNouveau,
+  libelleHoraire,
+  libelleRole,
+  repartitionGroupes,
+  nomFichierManagerial,
+  requeteCase,
+  requeteHeures,
+  tableauManagerial,
+  telechargerPlanningManagerial,
+  texteCase,
+  valeurCase,
+} from './planning-encadrement.util';
+
+/** v101 — Valeur de la liste d'une case qui ouvre la saisie des heures. */
+const SAISIR_HEURES = '__heures';
+
+/** v101 — Case dont on saisit les heures à la main. */
+interface EditionHeures {
+  userId: number;
+  jour: string;
+  horaireId: number | null;
+  debut: string;
+  fin: string;
+}
+
+type Onglet = 'planning' | 'horaires' | 'membres';
+
+/** v102 — Un seul planning managérial commun (n° 0 côté serveur) : plus de liste de pôles. */
+const PLANNING_COMMUN = 0;
+
+const messageErreur = (err: unknown, defaut: string): string =>
+  (err as { error?: { message?: string } })?.error?.message ?? defaut;
+
+/**
+ * v100 — Planning managérial (planning de l'encadrement) d'un pôle : RP, superviseurs, référents
+ * techniques, formateurs, qualiticiens. Horaires et minimums propres, un samedi sur deux (groupes G1 /
+ * G2), corrections à la main, publication. v101 : pôles « Contrat › Pôle », une couleur par activité,
+ * heures saisies à la main, export Excel. v103 : rotation au jour le jour comme les agents, couleurs renforcées.
+ */
+@Component({
+  selector: 'app-planning-encadrement',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './planning-encadrement.component.html',
+  styleUrls: ['./planning-encadrement.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PlanningEncadrementComponent implements OnInit {
+  private readonly svc = inject(PlanningEncadrementService);
+  private readonly toast = inject(KyntusToastService);
+
+  readonly enteteJour = enteteJour;
+  readonly libelleHoraire = libelleHoraire;
+  readonly libelleRole = libelleRole;
+  readonly valeurCase = valeurCase;
+  readonly AUTO = AUTO;
+  readonly SAISIR_HEURES = SAISIR_HEURES;
+
+  readonly poles = signal<PoleEncadrementDto[]>([]);
+  readonly poleId = signal<number | null>(PLANNING_COMMUN);
+  readonly peutModifier = signal(false);
+  readonly peutConfigurer = signal(false);
+  readonly onglet = signal<Onglet>('planning');
+  readonly decalage = signal(0);
+  readonly semaine = signal<SemaineEncadrementDto | null>(null);
+  readonly chargement = signal(false);
+  readonly erreur = signal<string | null>(null);
+  readonly occupe = signal(false);
+  readonly caseEnCours = signal<string | null>(null);
+  /** v101 — Case dont les heures sont en cours de saisie. */
+  readonly edition = signal<EditionHeures | null>(null);
+
+  // Configuration (copies modifiables, enregistrées d'un bloc).
+  readonly horaires = signal<HoraireEncadrementDto[]>([]);
+  readonly membres = signal<MembreEncadrementDto[]>([]);
+  readonly candidats = signal<CandidatEncadrementDto[]>([]);
+  readonly filtreCandidats = signal('');
+  readonly configModifiee = signal(false);
+
+  readonly lundi = computed(() => lundiDe(this.decalage()));
+  readonly libelleSemaine = computed(() => libelleSemaine(this.lundi()));
+  readonly aujourdhui = new Date().toLocaleDateString('sv-SE');
+  readonly horairesParId = computed(() => new Map((this.semaine()?.horaires ?? []).map((h) => [h.id ?? 0, h])));
+  readonly effectifs = computed(() => (this.semaine() ? effectifs(this.semaine()!) : new Map<string, number>()));
+  readonly feries = computed(() => new Map((this.semaine()?.feries ?? []).map((f) => [f.jour, f.nom])));
+  readonly generee = computed(() => !!this.semaine()?.statut);
+  readonly publiee = computed(() => this.semaine()?.statut === 'Publie');
+  readonly modifiable = computed(() => this.peutModifier() && this.generee());
+  readonly groupes = computed(() => repartitionGroupes(this.membres()));
+  /** v101 — Pôle choisi, libellé « Contrat › Pôle ». */
+  /** v102 — Planning commun : pas de pôle dans le titre de l'export. */
+  readonly poleLibelle = computed(() => '');
+  /** v101 — Une couleur par activité (cellule) : celles de la semaine et des membres. */
+  readonly couleurs = computed(() => couleursActivites([
+    ...(this.semaine()?.lignes ?? []).map((l) => l.activite),
+    ...this.membres().map((m) => m.activite),
+  ]));
+  /** v102 — Fond d'une case travaillée : la couleur de l'activité de la personne. */
+  fondCase(l: SemaineEncadrementDto['lignes'][number], c: SemaineEncadrementDto['lignes'][number]['cases'][number]): string | null {
+    return c.statut === 'Travail' ? this.couleur(l.activite) : null;
+  }
+
+  readonly activitesLegende = computed(() => {
+    const presentes = new Set((this.semaine()?.lignes ?? []).map((l) => (l.activite ?? '').trim()));
+    return [...this.couleurs()].filter(([nom]) => presentes.has(nom));
+  });
+  readonly candidatsFiltres = computed(() => {
+    const f = this.filtreCandidats().trim().toLocaleLowerCase('fr');
+    const deja = new Set(this.membres().map((m) => m.userId));
+    return this.candidats()
+      .filter((c) => !deja.has(c.userId))
+      .filter((c) => !f || `${c.nom} ${c.role ?? ''} ${c.rattachement}`.toLocaleLowerCase('fr').includes(f));
+  });
+
+  ngOnInit(): void {
+    void this.chargerPoles();
+  }
+
+  async chargerPoles(): Promise<void> {
+    this.chargement.set(true);
+    this.erreur.set(null);
+    try {
+      const r = await firstValueFrom(this.svc.poles());
+      this.poles.set(r.poles);
+      this.peutModifier.set(r.peutModifier);
+      this.peutConfigurer.set(r.peutConfigurer);
+      this.poleId.set(PLANNING_COMMUN);
+      await this.toutCharger();
+    } catch (err) {
+      this.erreur.set(messageErreur(err, 'Impossible de charger le planning managérial.'));
+    } finally {
+      this.chargement.set(false);
+    }
+  }
+
+  async changerSemaine(pas: number): Promise<void> {
+    this.decalage.set(pas === 0 ? 0 : this.decalage() + pas);
+    await this.chargerSemaine();
+  }
+
+  async changerOnglet(o: Onglet): Promise<void> {
+    this.onglet.set(o);
+    if (o === 'membres' && this.peutConfigurer()) await this.chargerCandidats();
+  }
+
+  private async toutCharger(): Promise<void> {
+    await Promise.all([this.chargerSemaine(), this.chargerConfig()]);
+    if (this.onglet() === 'membres' && this.peutConfigurer()) await this.chargerCandidats();
+  }
+
+  async chargerSemaine(): Promise<void> {
+    const pole = this.poleId();
+    if (pole == null) return;
+    this.chargement.set(true);
+    try {
+      this.semaine.set(await firstValueFrom(this.svc.semaine(pole, this.lundi())));
+      this.erreur.set(null);
+    } catch (err) {
+      this.erreur.set(messageErreur(err, 'Impossible de charger la semaine.'));
+    } finally {
+      this.chargement.set(false);
+    }
+  }
+
+  private async chargerConfig(): Promise<void> {
+    const pole = this.poleId();
+    if (pole == null) return;
+    try {
+      const c = await firstValueFrom(this.svc.config(pole));
+      this.horaires.set(c.horaires.map((h) => ({ ...h })));
+      this.membres.set(c.membres.map((m) => ({ ...m })));
+      this.configModifiee.set(false);
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Configuration du pôle indisponible.'));
+    }
+  }
+
+  private async chargerCandidats(): Promise<void> {
+    const pole = this.poleId();
+    if (pole == null) return;
+    try {
+      this.candidats.set(await firstValueFrom(this.svc.candidats(pole)));
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Liste des personnes indisponible.'));
+    }
+  }
+
+  // ───────────── Semaine ─────────────
+
+  async generer(): Promise<void> {
+    const pole = this.poleId();
+    if (pole == null || this.occupe()) return;
+    if (this.generee() && !confirm('Régénérer la semaine ? Les cases corrigées à la main sont gardées, les autres sont recalculées.')) return;
+    this.occupe.set(true);
+    try {
+      this.semaine.set(await firstValueFrom(this.svc.generer(pole, this.lundi())));
+      const n = this.semaine()?.alertes.length ?? 0;
+      this.toast.success(n ? `Semaine générée — ${n} minimum(s) non atteint(s), voir le tableau.` : 'Semaine générée : tous les minimums sont tenus.');
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Génération impossible.'));
+    } finally {
+      this.occupe.set(false);
+    }
+  }
+
+  async publier(publier: boolean): Promise<void> {
+    const pole = this.poleId();
+    if (pole == null || this.occupe()) return;
+    this.occupe.set(true);
+    try {
+      this.semaine.set(await firstValueFrom(this.svc.publier(pole, this.lundi(), publier)));
+      this.toast.success(publier ? 'Semaine publiée : l’encadrement du pôle la voit.' : 'Semaine repassée en brouillon.');
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Action impossible.'));
+    } finally {
+      this.occupe.set(false);
+    }
+  }
+
+  async modifierCase(userId: number, jour: string, valeur: string): Promise<void> {
+    const pole = this.poleId();
+    if (pole == null) return;
+    if (valeur === SAISIR_HEURES) { this.ouvrirHeures(userId, jour); return; }
+    const cle = `${userId}|${jour}`;
+    this.caseEnCours.set(cle);
+    try {
+      await firstValueFrom(this.svc.modifierCase(requeteCase(pole, this.lundi(), userId, jour, valeur)));
+      await this.chargerSemaine();
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Case non enregistrée.'));
+      await this.chargerSemaine();
+    } finally {
+      this.caseEnCours.set(null);
+    }
+  }
+
+  // ───────────── v101 : heures saisies à la main ─────────────
+
+  ouvrirHeures(userId: number, jour: string): void {
+    const c = this.semaine()?.lignes.find((l) => l.userId === userId)?.cases.find((x) => x.jour === jour);
+    const h = c?.horaireId != null ? this.horairesParId().get(c.horaireId) : undefined;
+    this.edition.set({
+      userId, jour,
+      horaireId: c?.statut === 'Travail' ? c.horaireId ?? null : null,
+      debut: c?.debut ?? h?.debut ?? '09:00',
+      fin: c?.fin ?? h?.fin ?? '17:00',
+    });
+  }
+
+  majEdition(patch: Partial<EditionHeures>): void {
+    const e = this.edition();
+    if (e) this.edition.set({ ...e, ...patch, horaireId: patch.horaireId === undefined ? e.horaireId : (patch.horaireId == null ? null : Number(patch.horaireId)) });
+  }
+
+  enEdition(userId: number, jour: string): boolean {
+    const e = this.edition();
+    return !!e && e.userId === userId && e.jour === jour;
+  }
+
+  async validerHeures(): Promise<void> {
+    const e = this.edition();
+    const pole = this.poleId();
+    if (!e || pole == null) return;
+    const probleme = erreurHeures(e.debut, e.fin);
+    if (probleme) { this.toast.error(probleme); return; }
+    this.caseEnCours.set(`${e.userId}|${e.jour}`);
+    try {
+      await firstValueFrom(this.svc.modifierCase(requeteHeures(pole, this.lundi(), e.userId, e.jour, e.horaireId, e.debut, e.fin)));
+      this.edition.set(null);
+      await this.chargerSemaine();
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Heures non enregistrées.'));
+    } finally {
+      this.caseEnCours.set(null);
+    }
+  }
+
+  annulerHeures(): void {
+    this.edition.set(null);
+    // La liste de la case revient à sa valeur enregistrée.
+    const s = this.semaine();
+    if (s) this.semaine.set({ ...s });
+  }
+
+  // ───────────── v101 : couleurs, export ─────────────
+
+  couleur(activite: string | null | undefined): string | null {
+    return this.couleurs().get((activite ?? '').trim()) ?? null;
+  }
+
+  async exporter(): Promise<void> {
+    const s = this.semaine();
+    if (!s) return;
+    try {
+      await telechargerPlanningManagerial(
+        tableauManagerial(s, this.poleLibelle(), this.libelleSemaine()),
+        nomFichierManagerial(this.poleLibelle(), this.libelleSemaine(), semaineIso(s.lundi).annee));
+    } catch {
+      this.toast.error('Export Excel impossible.');
+    }
+  }
+
+  texte(c: SemaineEncadrementDto['lignes'][number]['cases'][number]): string {
+    return texteCase(c, this.horairesParId());
+  }
+
+  effectif(jour: string, horaireId: number | null): number {
+    return this.effectifs().get(`${jour}|${horaireId}`) ?? 0;
+  }
+
+  minimum(jour: string, h: HoraireEncadrementDto): number {
+    return new Date(`${jour}T12:00:00`).getDay() === 6 ? h.minSamedi : h.minSemaine;
+  }
+
+  enAlerte(jour: string, horaireId: number | null): boolean {
+    const s = this.semaine();
+    return !!s && !!alerteDe(s, jour, horaireId);
+  }
+
+  // ───────────── Horaires ─────────────
+
+  ajouterHoraire(): void {
+    const liste = this.horaires();
+    const dernier = liste[liste.length - 1];
+    this.horaires.set([...liste, {
+      id: null, libelle: '', debut: dernier?.fin ?? '08:00', fin: '17:00', minSemaine: 1, minSamedi: 1, ordre: liste.length,
+    }]);
+    this.configModifiee.set(true);
+  }
+
+  modifierHoraire(i: number, champ: keyof HoraireEncadrementDto, valeur: string | number): void {
+    const liste = this.horaires().map((h) => ({ ...h }));
+    (liste[i] as unknown as Record<string, unknown>)[champ] =
+      champ === 'minSemaine' || champ === 'minSamedi' ? Number(valeur) : valeur;
+    this.horaires.set(liste);
+    this.configModifiee.set(true);
+  }
+
+  deplacerHoraire(i: number, pas: number): void {
+    const liste = [...this.horaires()];
+    const j = i + pas;
+    if (j < 0 || j >= liste.length) return;
+    [liste[i], liste[j]] = [liste[j], liste[i]];
+    this.horaires.set(liste.map((h, k) => ({ ...h, ordre: k })));
+    this.configModifiee.set(true);
+  }
+
+  retirerHoraire(i: number): void {
+    this.horaires.set(this.horaires().filter((_, k) => k !== i).map((h, k) => ({ ...h, ordre: k })));
+    this.configModifiee.set(true);
+  }
+
+  async enregistrerHoraires(): Promise<void> {
+    const pole = this.poleId();
+    if (pole == null || this.occupe()) return;
+    const probleme = erreurHoraires(this.horaires());
+    if (probleme) { this.toast.error(probleme); return; }
+    this.occupe.set(true);
+    try {
+      const c = await firstValueFrom(this.svc.enregistrerHoraires(pole, this.horaires().map((h, k) => ({ ...h, libelle: h.libelle.trim(), ordre: k }))));
+      this.horaires.set(c.horaires.map((h) => ({ ...h })));
+      this.configModifiee.set(false);
+      this.toast.success('Horaires enregistrés. Régénérez les semaines en brouillon pour les appliquer.');
+      await this.chargerSemaine();
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Horaires non enregistrés.'));
+    } finally {
+      this.occupe.set(false);
+    }
+  }
+
+  // ───────────── Membres ─────────────
+
+  ajouterMembre(c: CandidatEncadrementDto): void {
+    this.membres.set([...this.membres(), { userId: c.userId, nom: c.nom, role: c.role, groupeSamedi: groupePourNouveau(this.membres()) }]);
+    this.configModifiee.set(true);
+  }
+
+  changerGroupe(userId: number, groupe: number): void {
+    this.membres.set(this.membres().map((m) => (m.userId === userId ? { ...m, groupeSamedi: Number(groupe) } : m)));
+    this.configModifiee.set(true);
+  }
+
+  retirerMembre(userId: number): void {
+    this.membres.set(this.membres().filter((m) => m.userId !== userId));
+    this.configModifiee.set(true);
+  }
+
+  async enregistrerMembres(): Promise<void> {
+    const pole = this.poleId();
+    if (pole == null || this.occupe()) return;
+    this.occupe.set(true);
+    try {
+      const c = await firstValueFrom(this.svc.enregistrerMembres(pole, this.membres()));
+      this.membres.set(c.membres.map((m) => ({ ...m })));
+      this.configModifiee.set(false);
+      this.toast.success('Membres enregistrés.');
+      await Promise.all([this.chargerSemaine(), this.chargerCandidats()]);
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Membres non enregistrés.'));
+    } finally {
+      this.occupe.set(false);
+    }
+  }
+
+  async annulerConfig(): Promise<void> {
+    await this.chargerConfig();
+  }
+}

@@ -49,6 +49,16 @@ export const routes: Routes = [
             .then(m => m.PlanningItComponent),
       },
 
+      // v100 — Planning de l'encadrement (un par pôle) — droits dans « Accès par rôle / par compte ».
+      {
+        path: 'planning-encadrement',
+        canActivate: [AuthGuard],
+        data: { capability: 'planning-encadrement' },
+        loadComponent: () =>
+          import('./features/planning-encadrement/planning-encadrement.component')
+            .then(m => m.PlanningEncadrementComponent),
+      },
+
       // Notifications et paramètres — centre unifié plateforme
       {
         path: 'notifications',

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Conge.Application.Abstractions;
+using Conge.Application.Contracts;
 using Conge.Domain.Entities;
 using Conge.Domain.Enums;
 using Conge.Infrastructure.Persistence;
@@ -61,6 +62,13 @@ public sealed record ImportHtelRapport(
 public sealed record AnnulationImportHtelRapport(int CongesRetires, double JoursRendus, int DejaAnnules);
 
 /// <summary>
+/// v96 — Envoi des congés repris de HTEL vers le tableau de paie (absences Planning).
+/// <paramref name="Envoyes"/> absences posées, <paramref name="SansAgent"/> congés dont l'agent n'a plus
+/// de fiche, <paramref name="Echecs"/> envois refusés (file de messages indisponible).
+/// </summary>
+public sealed record PaieHtelRapport(int CongesRepris, int Envoyes, int SansAgent, int Echecs);
+
+/// <summary>
 /// v95 — Reprise de l'historique des congés depuis HTEL (v2_api_conges.php), pour la période d'avant MyKyntus.
 /// <list type="bullet">
 /// <item>Chaque période HTEL commencée avant la date choisie devient un congé annuel « Validée » : visible dans
@@ -79,9 +87,19 @@ public sealed class ImportCongesHtelService(
     IHttpClientFactory httpFactory,
     IConfiguration configuration,
     IEmployeSnapshotEnsure snapshotEnsure,
+    ICongeEventPublisher publisher,
     ILogger<ImportCongesHtelService> logger)
 {
     public const string Motif = "Historique HTEL (calendrier de présence)";
+
+    /// <summary>
+    /// v96 — Nature portée au tableau de paie pour un congé repris de HTEL : congé payé (code « CP »).
+    /// L'API HTEL des congés ne distingue aucune nature — ses périodes n'ont que des dates, un nombre de
+    /// jours et un état (pris / à venir / en cours). Les arrêts maladie et les absences viendront d'une
+    /// autre source : il suffira alors de publier « Maladie » ou le type voulu, que Planning sait déjà
+    /// traduire en code paie (AM, AT, ABS…).
+    /// </summary>
+    public const string TypeCongePaie = "Annuel";
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, NumberHandling = JsonNumberHandling.AllowReadingFromString };
 
     // Lignes lues en SQL (types hors modèle EF) : propriétés à setter, noms = colonnes.
@@ -274,13 +292,45 @@ public sealed class ImportCongesHtelService(
             await tx.CommitAsync(ct);
             logger.LogInformation("Import HTEL {Annee} : {N} congé(s), {J} jour(s), par {Acteur}.",
                 annee, _liens.Count, importees.Sum(i => i.Jours), acteurNom);
+
+            // v96 — Le tableau de paie lit les absences Planning : chaque congé repris y est envoyé.
+            // Période passée : Planning enregistre l'absence sans régénérer les plannings publiés et
+            // sans prévenir l'agent. Un échec d'envoi ne remet pas en cause l'import déjà validé :
+            // « Envoyer au tableau de paie » le rejoue sans rien dupliquer.
+            foreach (var (demandeId, x) in _liens)
+            {
+                try
+                {
+                    await publisher.PublishCongeHistoriqueAsync(
+                        x.EmployeId, demandeId, x.Debut, x.Au, x.Jours, TypeCongePaie, acteurId, acteurNom, ct);
+                }
+                catch (Exception ex)
+                {
+                    erreurs.Add($"{x.Nom} : absence non transmise au tableau de paie ({x.Du:dd/MM/yyyy} → {x.Au:dd/MM/yyyy}).");
+                    logger.LogWarning(ex, "Import HTEL : absence non transmise pour la demande {DemandeId}.", demandeId);
+                }
+            }
         }
 
-        var negatifs = appliquer
-            ? parAgentAnnee.Where(kv => kv.Value.SoldeRestant < 0)
-                .Select(kv => new ImportHtelSoldeNegatif(kv.Key.Item1, importees.First(i => i.EmployeId == kv.Key.Item1).Nom, kv.Key.Item2, Math.Round(kv.Value.SoldeRestant, 2)))
-            : projection.Where(kv => kv.Value < 0)
-                .Select(kv => new ImportHtelSoldeNegatif(kv.Key.Item1, importees.First(i => i.EmployeId == kv.Key.Item1).Nom, kv.Key.Item2, Math.Round(kv.Value, 2)));
+        // v105.1 : une année dont l'API HTEL renvoie des congés ouvre (ou recule) le départ du compteur au
+        // 1er janvier une fois appliquée, même si toutes ses périodes étaient déjà reprises : l'historique
+        // de cette année est connu. Une année sans aucune période dans HTEL ne compte pas.
+        var anneeLue = periodes > 0;
+        if (appliquer && anneeLue)
+            await CompteurCongesParametres.FixerDebutAsync(db, annee, ct);
+        if (anneeLue) _anneesLues.Add(annee);
+
+        _importees.AddRange(importees.Select(i => (i.EmployeId, i.Nom, i.Debut.Year, i.Jours, appliquer)));
+        var negatifs = await CompteurActifAsync(anneeLue ? annee : null, ct) is { } debutCompteur
+            // v105 : compteur cumulé — restant = acquis depuis le départ − tous les jours pris depuis.
+            ? await NegatifsCumulesAsync(importees.Select(i => (i.EmployeId, i.Nom)), debutCompteur, appliquer ? Enumerable.Empty<(Guid, int, double)>() : importees.Select(i => (i.EmployeId, i.Debut.Year, i.Jours)), ct)
+            : appliquer
+                ? parAgentAnnee.Where(kv => kv.Value.SoldeRestant < 0)
+                    .Select(kv => new ImportHtelSoldeNegatif(kv.Key.Item1, importees.First(i => i.EmployeId == kv.Key.Item1).Nom, kv.Key.Item2, Math.Round(kv.Value.SoldeRestant, 2)))
+                    .ToList()
+                : projection.Where(kv => kv.Value < 0)
+                    .Select(kv => new ImportHtelSoldeNegatif(kv.Key.Item1, importees.First(i => i.EmployeId == kv.Key.Item1).Nom, kv.Key.Item2, Math.Round(kv.Value, 2)))
+                    .ToList();
 
         return new ImportHtelRapport(
             annee, avant.Date, appliquer && importees.Count > 0,
@@ -295,10 +345,140 @@ public sealed class ImportCongesHtelService(
 
     private readonly List<(Guid DemandeId, AImporter Periode)> _liens = [];
 
+    /// <summary>v105 — Périodes reprises (ou prévues, en aperçu) par les appels de cette instance.</summary>
+    private readonly List<(Guid EmployeId, string Nom, int Annee, double Jours, bool Appliquee)> _importees = [];
+
+    /// <summary>v105.1 — Années effectivement lues dans l'API HTEL par cette instance.</summary>
+    private readonly List<int> _anneesLues = [];
+
+    /// <summary>
+    /// v105 — Départ du compteur cumulé : celui déjà ouvert, reculé au 1er janvier de
+    /// <paramref name="anneeReprise"/> si des congés de cette année sont repris ; null si aucun.
+    /// </summary>
+    private async Task<DateOnly?> CompteurActifAsync(int? anneeReprise, CancellationToken ct)
+    {
+        var debut = await CompteurCongesParametres.LireDebutAsync(db, ct);
+        if (anneeReprise is { } a)
+        {
+            var d = new DateOnly(a, 1, 1);
+            if (debut is null || d < debut) debut = d;
+        }
+        return debut;
+    }
+
+    /// <summary>
+    /// v105 — Agents dont le compteur cumulé serait (aperçu) ou est (import fait) négatif : jours acquis
+    /// depuis le départ moins les jours pris enregistrés, moins les jours encore à reprendre en aperçu.
+    /// </summary>
+    private async Task<List<ImportHtelSoldeNegatif>> NegatifsCumulesAsync(
+        IEnumerable<(Guid EmployeId, string Nom)> agents, DateOnly debutCompteur,
+        IEnumerable<(Guid EmployeId, int Annee, double Jours)> aReprendre, CancellationToken ct)
+    {
+        var noms = agents.GroupBy(a => a.EmployeId).ToDictionary(g => g.Key, g => g.First().Nom);
+        if (noms.Count == 0) return [];
+        var ids = noms.Keys.ToList();
+        var snaps = await db.EmployeSnapshots.AsNoTracking()
+            .Where(e => ids.Contains(e.EmployeId))
+            .Select(e => new { e.EmployeId, e.DateEmbauche, e.EstMineur })
+            .ToListAsync(ct);
+        var utilises = await db.SoldeConges.AsNoTracking()
+            .Where(s => ids.Contains(s.EmployeId))
+            .Select(s => new { s.EmployeId, s.Annee, s.SoldeUtilise })
+            .ToListAsync(ct);
+        var enPlus = aReprendre.ToList();
+        var aujourdhui = DateOnly.FromDateTime(DateTime.Today);
+        var res = new List<ImportHtelSoldeNegatif>();
+        foreach (var e in snaps)
+        {
+            var anciennete = DateOnly.FromDateTime(e.DateEmbauche);
+            var depart = CompteurConges.Depart(anciennete, debutCompteur);
+            var pris = utilises.Where(u => u.EmployeId == e.EmployeId && u.Annee >= depart.Year).Sum(u => u.SoldeUtilise)
+                       + enPlus.Where(x => x.EmployeId == e.EmployeId && x.Annee >= depart.Year).Sum(x => x.Jours);
+            var restant = CompteurConges.Acquis(anciennete, debutCompteur, aujourdhui, e.EstMineur) - pris;
+            if (restant < 0)
+                res.Add(new ImportHtelSoldeNegatif(e.EmployeId, noms[e.EmployeId], aujourdhui.Year, Math.Round(restant, 2)));
+        }
+        return res;
+    }
+
+    /// <summary>
+    /// v105 — Reprise de plusieurs années d'un coup (de la plus ancienne à <paramref name="annee"/>) :
+    /// chaque année passée est reprise en entier, l'année demandée jusqu'à <paramref name="avant"/>. Le
+    /// compteur cumulé part ensuite du 1er janvier de la plus ancienne année reprise.
+    /// </summary>
+    public async Task<ImportHtelRapport> ExecuterPlusieursAsync(
+        int depuis, int annee, DateTime avant, bool appliquer, Guid acteurId, string? acteurNom, CancellationToken ct)
+    {
+        _importees.Clear();
+        _anneesLues.Clear();
+        var rapports = new List<ImportHtelRapport>();
+        for (var y = depuis; y <= annee; y++)
+            rapports.Add(await ExecuterAsync(y, y < annee ? new DateTime(y + 1, 1, 1) : avant, appliquer, acteurId, acteurNom, ct));
+
+        var premiere = _anneesLues.Count > 0 ? _anneesLues.Min() : (int?)null;
+        var negatifs = await CompteurActifAsync(premiere, ct) is { } debut
+            ? await NegatifsCumulesAsync(_importees.Select(i => (i.EmployeId, i.Nom)), debut,
+                _importees.Where(i => !i.Appliquee).Select(i => (i.EmployeId, i.Annee, i.Jours)), ct)
+            : rapports.SelectMany(r => r.SoldesNegatifs).ToList();
+        var dernier = rapports[^1];
+        return new ImportHtelRapport(
+            annee, dernier.Avant, rapports.Any(r => r.Applique),
+            rapports.Max(r => r.FichesHtel), rapports.Sum(r => r.PeriodesHtel), rapports.Sum(r => r.PeriodesApresDate),
+            rapports.Max(r => r.FichesRattacheesParLiaison), rapports.Max(r => r.FichesRattacheesParNom),
+            rapports.Sum(r => r.Importees), rapports.Sum(r => r.JoursImportes), _importees.Select(i => i.EmployeId).Distinct().Count(),
+            rapports.Sum(r => r.DejaImportees), rapports.Sum(r => r.DejaDansMyKyntus),
+            rapports.SelectMany(r => r.NonRattachees).GroupBy(n => n.HtelId)
+                .Select(g => g.First() with { Periodes = g.Sum(x => x.Periodes) }).OrderBy(n => n.Nom).ToList(),
+            negatifs.OrderBy(n => n.SoldeRestant).ToList(),
+            rapports.SelectMany(r => r.Recouvrements).OrderBy(r => r.Nom).ThenBy(r => r.Du).ToList(),
+            rapports.SelectMany(r => r.Erreurs.Select(e => $"{r.Annee} — {e}")).ToList());
+    }
+
     /// <summary>
     /// Retire exactement les congés repris de HTEL (et rend leurs jours au solde). Un congé importé puis annulé
     /// dans MyKyntus a déjà rendu ses jours : il est retiré sans nouvelle restitution.
     /// </summary>
+    /// <summary>
+    /// v96 — Envoie au tableau de paie les congés déjà repris de HTEL (rattrapage de la v95, qui ne
+    /// posait aucune absence). Relançable : Planning reconnaît chaque absence à l'identifiant de sa
+    /// demande, donc rien n'est dupliqué. Aucun planning publié n'est régénéré, aucun agent prévenu.
+    /// </summary>
+    public async Task<PaieHtelRapport> EnvoyerAuTableauDePaieAsync(Guid acteurId, string? acteurNom, CancellationToken ct)
+    {
+        var liens = await db.Database
+            .SqlQuery<Guid>($"""SELECT "DemandeId" AS "Value" FROM conges_htel_importes""")
+            .ToListAsync(ct);
+        if (liens.Count == 0)
+            return new(0, 0, 0, 0);
+
+        var demandes = await db.DemandeConges.AsNoTracking()
+            .Where(d => liens.Contains(d.Id))
+            .Select(d => new { d.Id, d.EmployeId, d.DateDebut, d.DateFin, d.NombreJours })
+            .ToListAsync(ct);
+
+        int envoyes = 0, echecs = 0;
+        foreach (var d in demandes)
+        {
+            try
+            {
+                await publisher.PublishCongeHistoriqueAsync(
+                    d.EmployeId, d.Id, d.DateDebut, d.DateFin, d.NombreJours, TypeCongePaie, acteurId, acteurNom, ct);
+                envoyes++;
+            }
+            catch (Exception ex)
+            {
+                echecs++;
+                logger.LogWarning(ex, "Envoi au tableau de paie refusé pour la demande {DemandeId}.", d.Id);
+            }
+        }
+
+        var sansAgent = liens.Count - demandes.Count;
+        logger.LogInformation(
+            "Tableau de paie : {N} absence(s) envoyée(s) sur {T} congé(s) repris ({S} sans demande, {E} échec(s)), par {Acteur}.",
+            envoyes, liens.Count, sansAgent, echecs, acteurNom);
+        return new(liens.Count, envoyes, sansAgent, echecs);
+    }
+
     public async Task<AnnulationImportHtelRapport> AnnulerAsync(CancellationToken ct)
     {
         var liens = await db.Database.SqlQuery<LienDemande>($"""SELECT "DemandeId", "Jours" FROM conges_htel_importes""").ToListAsync(ct);
@@ -333,7 +513,23 @@ public sealed class ImportCongesHtelService(
         await db.Database.ExecuteSqlInterpolatedAsync($"""DELETE FROM demande_conge_decisions WHERE "DemandeId" = ANY({ids.ToArray()})""", ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"""DELETE FROM demandes_conge WHERE "Id" = ANY({ids.ToArray()})""", ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"""DELETE FROM conges_htel_importes WHERE "DemandeId" = ANY({ids.ToArray()})""", ct);
+        // v105 : plus d'historique repris → compteur cumulé refermé (solde annuel d'avant).
+        await CompteurCongesParametres.RetirerDebutAsync(db, ct);
         await tx.CommitAsync(ct);
+
+        // v96 — les absences correspondantes sont retirées du tableau de paie, silencieusement.
+        foreach (var d in demandes)
+        {
+            try
+            {
+                await publisher.PublishCongeHistoriqueRetireAsync(d.EmployeId, d.Id, ct: ct);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Annulation HTEL : absence non retirée du tableau de paie pour la demande {DemandeId}.", d.Id);
+            }
+        }
+
         logger.LogInformation("Import HTEL annulé : {N} congé(s) retiré(s), {J} jour(s) rendu(s).", demandes.Count, rendus);
         return new(demandes.Count, rendus, dejaAnnules);
     }

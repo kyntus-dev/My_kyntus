@@ -1,0 +1,733 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using Planning.Application.Pointage;
+using Planning.Domain.Entities;
+using Planning.Domain.Enums;
+using Planning.Infrastructure.Helpers;
+using Planning.Infrastructure.Persistence;
+using G = Planning.Infrastructure.Services.Encadrement.GenerateurEncadrement;
+
+namespace Planning.Infrastructure.Services.Encadrement;
+
+// ───────────── Échanges avec l'écran ─────────────
+
+/// <summary>v101 — <see cref="Libelle"/> : « Contrat › Pôle » (le pôle seul si le contrat est inconnu).</summary>
+public sealed record PoleEncadrementDto(int Id, string Nom, string? Contrat, string Libelle);
+
+public sealed record HoraireEncadrementDto(int? Id, string Libelle, string Debut, string Fin, int MinSemaine, int MinSamedi, int Ordre);
+
+/// <summary>v101 — <see cref="Activite"/> : cellule(s) de la personne dans le pôle (sa couleur dans le tableau).</summary>
+public sealed record MembreEncadrementDto(int UserId, string Nom, string? Role, int GroupeSamedi, string? Activite = null);
+
+/// <summary>Personne d'encadrement qu'on peut ajouter au pôle ; <see cref="DuPole"/> si elle y est rattachée.</summary>
+public sealed record CandidatEncadrementDto(int UserId, string Nom, string? Role, string Rattachement, bool DuPole, string? Activite = null);
+
+public sealed record ConfigEncadrementDto(int PoleId, IReadOnlyList<HoraireEncadrementDto> Horaires, IReadOnlyList<MembreEncadrementDto> Membres);
+
+/// <summary>v101 — <see cref="Debut"/> / <see cref="Fin"/> : heures saisies à la main (sinon celles de l'horaire).</summary>
+public sealed record CaseEncadrementDto(string Jour, int? HoraireId, string Statut, bool Manuel, string? Debut = null, string? Fin = null);
+
+/// <summary>
+/// v101 — <see cref="HoraireSemaineId"/> : horaire tenu cette semaine (rotation hebdomadaire) ;
+/// <see cref="HorairePrecedentId"/> : celui de la dernière semaine travaillée.
+/// </summary>
+public sealed record LigneEncadrementDto(
+    int UserId, string Nom, string? Role, int GroupeSamedi, IReadOnlyList<CaseEncadrementDto> Cases, int Ouvertures, int FinsDeService,
+    string? Activite = null, int? HoraireSemaineId = null, int? HorairePrecedentId = null);
+
+public sealed record AlerteEncadrementDto(string Jour, int HoraireId, int Minimum, int Effectif);
+
+public sealed record FerieEncadrementDto(string Jour, string Nom);
+
+public sealed record SemaineEncadrementDto(
+    int PoleId,
+    string Lundi,
+    // « Brouillon », « Publie », ou null si la semaine n'a pas encore été générée.
+    string? Statut,
+    IReadOnlyList<string> Jours,
+    IReadOnlyList<HoraireEncadrementDto> Horaires,
+    IReadOnlyList<LigneEncadrementDto> Lignes,
+    IReadOnlyList<AlerteEncadrementDto> Alertes,
+    IReadOnlyList<FerieEncadrementDto> Feries,
+    int? OuvertureId,
+    int? FinDeServiceId,
+    // Faux quand un brouillon existe mais que le lecteur ne peut voir que le publié.
+    bool Visible);
+
+/// <summary>v101 — <see cref="Debut"/> / <see cref="Fin"/> (« HH:mm ») : heures saisies à la main, avec ou sans horaire.</summary>
+public sealed record CaseEncadrementRequest(int PoleId, string Lundi, int UserId, string Jour, int? HoraireId, string Statut, string? Debut = null, string? Fin = null);
+
+/// <summary>Erreur de saisie à montrer telle quelle (400).</summary>
+public sealed class EncadrementException(string message) : Exception(message);
+
+/// <summary>
+/// v100 — Planning de l'encadrement d'un pôle : horaires et minimums, membres (avec leur groupe du samedi),
+/// génération d'une semaine, corrections à la main, publication. Module séparé du planning des agents :
+/// il ne lit ni n'écrit aucune de ses tables (seulement les congés validés, en lecture).
+/// </summary>
+public sealed class PlanningEncadrementService(
+    AppDbContext db, IPlanningPerimeterResolver perimetre, IDirectoryOrgWriteClient? annuaire = null)
+{
+    /// <summary>Statut spécial d'une case : rendre la case à la génération (« Auto »).</summary>
+    public const string StatutAuto = "Auto";
+
+    /// <summary>
+    /// v102 — Planning managérial commun : un seul planning pour tout l'encadrement (horaires, minimums,
+    /// membres, semaines), rangé sous ce numéro à la place d'un pôle. Les activités se distinguent par
+    /// leurs couleurs.
+    /// </summary>
+    public const int Commun = 0;
+
+    // ───────────── Pôles visibles ─────────────
+
+    /// <summary>
+    /// Pôles que le lecteur peut voir : tous pour l'Admin, les RH et l'Audit ; sinon ceux de son
+    /// rattachement, de son périmètre (sous-services gérés) et des plannings d'encadrement dont il est membre.
+    /// </summary>
+    public async Task<HashSet<int>> PolesVisiblesAsync(int? moiId, string? role, CancellationToken ct)
+    {
+        if (EncadrementRegles.VoitTousLesPoles(role))
+            return (await db.Floors.AsNoTracking().Where(f => !f.IsArchived).Select(f => f.Id).ToListAsync(ct)).ToHashSet();
+        if (moiId is not { } id) return [];
+        var moi = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (moi is null) return [];
+
+        var sousServices = new HashSet<int>(await perimetre.GetManagedSubServiceIdsAsync(moi, ct));
+        if (moi.SubServiceId is { } propre) sousServices.Add(propre);
+        var sousServicesListe = sousServices.ToList();
+        var poles = await db.SubServices.AsNoTracking()
+            .Where(ss => sousServicesListe.Contains(ss.Id))
+            .Select(ss => ss.Service.FloorId)
+            .ToListAsync(ct);
+        var membre = await db.EncadrementMembres.AsNoTracking().Where(m => m.UserId == moi.Id).Select(m => m.FloorId).ToListAsync(ct);
+        return poles.Concat(membre).ToHashSet();
+    }
+
+    /// <summary>
+    /// v101 — Pôles proposés : parmi les pôles visibles, ceux où sont rattachés des RP, superviseurs,
+    /// référents techniques, formateurs ou qualiticiens (ou qui ont déjà des membres), libellés
+    /// « Contrat › Pôle » d'après les contrats (activités opérationnelles) de l'annuaire.
+    /// </summary>
+    public async Task<IReadOnlyList<PoleEncadrementDto>> PolesAsync(HashSet<int> visibles, CancellationToken ct)
+    {
+        var liste = visibles.ToList();
+        var floors = await db.Floors.AsNoTracking()
+            .Where(f => !f.IsArchived && liste.Contains(f.Id))
+            .Select(f => new { f.Id, f.Name, f.FloorNumber, f.PrimePoleId })
+            .ToListAsync(ct);
+        if (floors.Count == 0) return [];
+
+        var avecEncadrement = await PolesAvecEncadrementAsync(ct);
+        var contrats = await ContratsParPoleAsync(ct);
+        return floors
+            .Where(f => avecEncadrement.Contains(f.Id))
+            .Select(f =>
+            {
+                var contrat = f.PrimePoleId is { Length: > 0 } pp && contrats.TryGetValue(pp.Trim(), out var c) ? c : null;
+                return (f.FloorNumber, Dto: new PoleEncadrementDto(f.Id, f.Name, contrat, contrat is null ? f.Name : $"{contrat} › {f.Name}"));
+            })
+            .OrderBy(x => x.Dto.Contrat is null ? 1 : 0)
+            .ThenBy(x => x.Dto.Contrat, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(x => x.FloorNumber)
+            .ThenBy(x => x.Dto.Nom, StringComparer.CurrentCultureIgnoreCase)
+            .Select(x => x.Dto)
+            .ToList();
+    }
+
+    /// <summary>Pôles où travaille au moins une personne d'encadrement active, ou qui ont déjà des membres.</summary>
+    private async Task<HashSet<int>> PolesAvecEncadrementAsync(CancellationToken ct)
+    {
+        var encadrants = (await db.Users.AsNoTracking()
+                .Where(u => u.IsActive)
+                .Select(u => new
+                {
+                    u.Id,
+                    Role = u.Role != null ? u.Role.Name : null,
+                    Pole = u.SubService != null ? (int?)u.SubService.Service.FloorId : null,
+                })
+                .ToListAsync(ct))
+            .Where(u => EncadrementRegles.EstEncadrement(u.Role))
+            .ToList();
+        var ids = encadrants.Select(u => u.Id).ToList();
+        var parSousService = await db.UserSubServices.AsNoTracking()
+            .Where(l => ids.Contains(l.UserId)).Select(l => l.SubService.Service.FloorId).ToListAsync(ct);
+        var parService = await db.UserManagedServices.AsNoTracking()
+            .Where(l => ids.Contains(l.UserId)).Select(l => l.Service.FloorId).ToListAsync(ct);
+        var membres = await db.EncadrementMembres.AsNoTracking().Select(m => m.FloorId).ToListAsync(ct);
+        return encadrants.Where(u => u.Pole is not null).Select(u => u.Pole!.Value)
+            .Concat(parSousService).Concat(parService).Concat(membres)
+            .ToHashSet();
+    }
+
+    /// <summary>
+    /// Contrat de chaque pôle (identifiant Prime du pôle → nom du contrat), lu dans l'annuaire. Annuaire
+    /// injoignable ou lent : dictionnaire vide, les pôles s'affichent alors sans leur contrat.
+    /// </summary>
+    private async Task<Dictionary<string, string>> ContratsParPoleAsync(CancellationToken ct)
+    {
+        var res = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (annuaire is null) return res;
+        try
+        {
+            using var delai = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            delai.CancelAfter(TimeSpan.FromSeconds(5));
+            foreach (var d in await annuaire.GetOperationalDepartmentsAsync(delai.Token))
+            {
+                var nom = (d.Name ?? string.Empty).Trim() is { Length: > 0 } n ? n : (d.Code ?? string.Empty).Trim();
+                if (nom.Length == 0) continue;
+                foreach (var pole in d.PoleIds ?? [])
+                    if (!string.IsNullOrWhiteSpace(pole)) res[pole.Trim()] = nom;
+            }
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            // Libellés sans contrat : rien d'autre ne dépend de l'annuaire ici.
+        }
+        return res;
+    }
+
+    // ───────────── Configuration : horaires et membres ─────────────
+
+    public async Task<ConfigEncadrementDto> ConfigAsync(int pole, CancellationToken ct) =>
+        new(pole, await HorairesDtoAsync(pole, ct), await MembresDtoAsync(pole, ct));
+
+    /// <summary>
+    /// Remplace les horaires du pôle. Un horaire retiré reste en base, inactif : les semaines passées
+    /// gardent leur libellé.
+    /// </summary>
+    public async Task EnregistrerHorairesAsync(int pole, IReadOnlyList<HoraireEncadrementDto> horaires, CancellationToken ct)
+    {
+        await PoleExisteAsync(pole, ct);
+        if (horaires.Count > 12) throw new EncadrementException("12 horaires au plus par pôle.");
+        var existants = await db.EncadrementHoraires.Where(h => h.FloorId == pole).ToListAsync(ct);
+        var gardes = new HashSet<int>();
+        var ordre = 0;
+        foreach (var dto in horaires)
+        {
+            var libelle = (dto.Libelle ?? string.Empty).Trim();
+            if (libelle.Length is 0 or > 60) throw new EncadrementException("Chaque horaire a un libellé (60 caractères au plus).");
+            if (!TimeOnly.TryParseExact(dto.Debut, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var debut)
+                || !TimeOnly.TryParseExact(dto.Fin, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fin))
+                throw new EncadrementException($"« {libelle} » : heures au format HH:mm.");
+            if (fin <= debut) throw new EncadrementException($"« {libelle} » : la fin doit suivre le début.");
+            if (dto.MinSemaine is < 0 or > 50 || dto.MinSamedi is < 0 or > 50)
+                throw new EncadrementException($"« {libelle} » : minimum entre 0 et 50.");
+
+            var h = dto.Id is { } id ? existants.FirstOrDefault(x => x.Id == id) : null;
+            if (h is null)
+            {
+                h = new EncadrementHoraire { FloorId = pole };
+                db.EncadrementHoraires.Add(h);
+            }
+            else gardes.Add(h.Id);
+            h.Libelle = libelle;
+            h.Debut = debut;
+            h.Fin = fin;
+            h.MinSemaine = dto.MinSemaine;
+            h.MinSamedi = dto.MinSamedi;
+            h.Ordre = ordre++;
+            h.Actif = true;
+        }
+        foreach (var h in existants.Where(x => !gardes.Contains(x.Id))) h.Actif = false;
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Personnes d'encadrement actives qu'on peut ajouter au pôle : celles qui y sont rattachées
+    /// (service, sous-service géré, service géré) d'abord, puis les autres — un formateur sans
+    /// rattachement s'ajoute ainsi à la main.
+    /// </summary>
+    public async Task<IReadOnlyList<CandidatEncadrementDto>> CandidatsAsync(int pole, CancellationToken ct)
+    {
+        await PoleExisteAsync(pole, ct);
+        var deja = (await db.EncadrementMembres.AsNoTracking().Where(m => m.FloorId == pole).Select(m => m.UserId).ToListAsync(ct)).ToHashSet();
+        var gens = await db.Users.AsNoTracking()
+            .Where(u => u.IsActive)
+            .Select(u => new
+            {
+                u.Id,
+                u.FirstName,
+                u.LastName,
+                Role = u.Role != null ? u.Role.Name : null,
+                PoleService = u.SubService != null ? (int?)u.SubService.Service.FloorId : null,
+                NomPole = u.SubService != null ? u.SubService.Service.Floor.Name : null,
+            })
+            .ToListAsync(ct);
+        var candidats = gens.Where(g => EncadrementRegles.EstEncadrement(g.Role) && !deja.Contains(g.Id)).ToList();
+        if (candidats.Count == 0) return [];
+
+        var ids = candidats.Select(c => c.Id).ToList();
+        var parSousService = await db.UserSubServices.AsNoTracking()
+            .Where(l => ids.Contains(l.UserId))
+            .Select(l => new { l.UserId, l.SubService.Service.FloorId })
+            .ToListAsync(ct);
+        var parService = await db.UserManagedServices.AsNoTracking()
+            .Where(l => ids.Contains(l.UserId))
+            .Select(l => new { l.UserId, l.Service.FloorId })
+            .ToListAsync(ct);
+        var gerePole = parSousService.Select(x => (x.UserId, x.FloorId)).Concat(parService.Select(x => (x.UserId, x.FloorId)))
+            .Where(x => x.FloorId == pole).Select(x => x.UserId).ToHashSet();
+
+        var activites = await ActivitesAsync(pole, ids, ct);
+        return candidats
+            .Select(c =>
+            {
+                var duPole = c.PoleService == pole || gerePole.Contains(c.Id);
+                var rattachement = duPole ? "du pôle" : c.NomPole is { Length: > 0 } p ? p : "sans rattachement";
+                return new CandidatEncadrementDto(c.Id, UserDisplayName.Format(c.FirstName, c.LastName), c.Role, rattachement, duPole,
+                    activites.GetValueOrDefault(c.Id));
+            })
+            .OrderByDescending(c => c.DuPole).ThenBy(c => c.Nom, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Remplace les membres du pôle. Un membre sans groupe du samedi valide reçoit celui qui équilibre
+    /// les deux samedis.
+    /// </summary>
+    public async Task EnregistrerMembresAsync(int pole, IReadOnlyList<MembreEncadrementDto> membres, int? acteurId, CancellationToken ct)
+    {
+        await PoleExisteAsync(pole, ct);
+        var ids = membres.Select(m => m.UserId).Distinct().ToList();
+        var roles = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id) && u.IsActive)
+            .Select(u => new { u.Id, Role = u.Role != null ? u.Role.Name : null }).ToListAsync(ct);
+        var inconnus = ids.Except(roles.Select(r => r.Id)).ToList();
+        if (inconnus.Count > 0) throw new EncadrementException("Une des personnes choisies n'existe plus ou est désactivée.");
+        var horsEncadrement = roles.Where(r => !EncadrementRegles.EstEncadrement(r.Role)).ToList();
+        if (horsEncadrement.Count > 0)
+            throw new EncadrementException("Seuls les RP, superviseurs, référents techniques, formateurs et qualiticiens font partie de ce planning.");
+
+        var existants = await db.EncadrementMembres.Where(m => m.FloorId == pole).ToListAsync(ct);
+        db.EncadrementMembres.RemoveRange(existants.Where(e => !ids.Contains(e.UserId)));
+        var groupes = new List<int>();
+        foreach (var dto in membres.DistinctBy(m => m.UserId))
+        {
+            var e = existants.FirstOrDefault(x => x.UserId == dto.UserId);
+            var groupe = dto.GroupeSamedi is 1 or 2 ? dto.GroupeSamedi : G.GroupePourNouveau(groupes);
+            if (e is null)
+                db.EncadrementMembres.Add(new EncadrementMembre { FloorId = pole, UserId = dto.UserId, GroupeSamedi = groupe, AjoutePar = acteurId });
+            else
+                e.GroupeSamedi = groupe;
+            groupes.Add(groupe);
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    // ───────────── Semaine ─────────────
+
+    public async Task<SemaineEncadrementDto> SemaineAsync(int pole, DateOnly lundi, bool voirBrouillon, CancellationToken ct)
+    {
+        await PoleExisteAsync(pole, ct);
+        lundi = EncadrementRegles.LundiDe(lundi);
+        var horaires = await HorairesAsync(pole, ct);
+        var membres = await MembresDtoAsync(pole, ct);
+        var planning = await db.EncadrementPlannings.AsNoTracking().FirstOrDefaultAsync(p => p.FloorId == pole && p.Lundi == lundi, ct);
+        var visible = planning is not null && (planning.Statut == EncadrementPlanningStatuts.Publie || voirBrouillon);
+
+        var cases = new List<G.Case>();
+        var heures = new Dictionary<(int, DateOnly), (TimeOnly? Debut, TimeOnly? Fin)>();
+        var precedents = new Dictionary<int, int?>();
+        if (visible)
+        {
+            var ids = membres.Select(m => m.UserId).ToList();
+            var lignes = await db.EncadrementAffectations.AsNoTracking()
+                .Where(a => a.PlanningId == planning!.Id && ids.Contains(a.UserId))
+                .Select(a => new { a.UserId, a.Jour, a.HoraireId, a.Statut, a.Manuel, a.Debut, a.Fin })
+                .ToListAsync(ct);
+            cases = lignes.Select(a => new G.Case(a.UserId, a.Jour, a.HoraireId, a.Statut, a.Manuel)).ToList();
+            foreach (var a in lignes.Where(a => a.Debut is not null || a.Fin is not null)) heures[(a.UserId, a.Jour)] = (a.Debut, a.Fin);
+            precedents = (await HistoriqueAsync(pole, lundi, horaires, ids, ct)).ToDictionary(h => h.UserId, h => h.HorairePrecedent);
+        }
+        return Composer(pole, lundi, planning?.Statut, horaires, await HorairesDtoAsync(pole, ct), membres, cases, heures, precedents,
+            visible || planning is null);
+    }
+
+    /// <summary>
+    /// Génère (ou régénère) le brouillon de la semaine : les cases corrigées à la main sont gardées, les
+    /// autres recalculées. Une semaine publiée doit d'abord être dépubliée.
+    /// </summary>
+    public async Task<SemaineEncadrementDto> GenererAsync(int pole, DateOnly lundi, int? acteurId, CancellationToken ct)
+    {
+        await PoleExisteAsync(pole, ct);
+        lundi = EncadrementRegles.LundiDe(lundi);
+        var horaires = await HorairesAsync(pole, ct);
+        var membres = await MembresDtoAsync(pole, ct);
+        if (membres.Count == 0) throw new EncadrementException("Ajoutez d'abord les membres du planning (onglet Membres).");
+
+        var planning = await db.EncadrementPlannings.FirstOrDefaultAsync(p => p.FloorId == pole && p.Lundi == lundi, ct);
+        if (planning?.Statut == EncadrementPlanningStatuts.Publie)
+            throw new EncadrementException("Cette semaine est publiée : dépubliez-la avant de la régénérer.");
+        if (planning is null)
+        {
+            planning = new EncadrementPlanning { FloorId = pole, Lundi = lundi };
+            db.EncadrementPlannings.Add(planning);
+            await db.SaveChangesAsync(ct);
+        }
+
+        var ids = membres.Select(m => m.UserId).ToList();
+        var samedi = lundi.AddDays(5);
+        var lignes = await db.EncadrementAffectations.Where(a => a.PlanningId == planning.Id).ToListAsync(ct);
+        var figees = lignes.Where(a => a.Manuel && ids.Contains(a.UserId))
+            .Select(a => new G.CaseFigee(a.UserId, a.Jour, a.HoraireId, a.Statut)).ToList();
+
+        var conges = (await db.Conges.AsNoTracking()
+                .Where(c => ids.Contains(c.UserId) && c.Status == CongeStatus.Approved && c.StartDate <= samedi && c.EndDate >= lundi)
+                .Select(c => new { c.UserId, c.StartDate, c.EndDate })
+                .ToListAsync(ct))
+            .SelectMany(c => G.Jours(lundi).Where(j => j >= c.StartDate && j <= c.EndDate).Select(j => (c.UserId, j)))
+            .ToHashSet();
+
+        var historique = await HistoriqueAsync(pole, lundi, horaires, ids, ct);
+        var resultat = G.Generer(
+            lundi,
+            membres.Select(m => new G.Membre(m.UserId, m.GroupeSamedi)).ToList(),
+            horaires,
+            conges,
+            figees,
+            historique);
+
+        // Les cases recalculées sont réécrites sur place (pas de suppression puis réinsertion de la même clé) ;
+        // les cases manuelles des membres restent ; les lignes des anciens membres disparaissent.
+        var maintenant = DateTime.UtcNow;
+        var reutilisables = lignes.Where(a => !a.Manuel && ids.Contains(a.UserId)).ToDictionary(a => (a.UserId, a.Jour));
+        foreach (var c in resultat.Cases.Where(c => !c.Manuel))
+        {
+            if (!reutilisables.Remove((c.UserId, c.Jour), out var ligne))
+            {
+                ligne = new EncadrementAffectation { PlanningId = planning.Id, UserId = c.UserId, Jour = c.Jour };
+                db.EncadrementAffectations.Add(ligne);
+            }
+            ligne.HoraireId = c.HoraireId;
+            ligne.Statut = c.Statut;
+            ligne.Debut = null;
+            ligne.Fin = null;
+            ligne.Manuel = false;
+            ligne.UpdatedAt = maintenant;
+            ligne.UpdatedBy = acteurId;
+        }
+        db.EncadrementAffectations.RemoveRange(reutilisables.Values.Concat(lignes.Where(a => !ids.Contains(a.UserId))));
+        planning.GenereLe = maintenant;
+        planning.GenerePar = acteurId;
+        await db.SaveChangesAsync(ct);
+
+        var heures = lignes.Where(a => a.Manuel && ids.Contains(a.UserId) && (a.Debut is not null || a.Fin is not null))
+            .ToDictionary(a => (a.UserId, a.Jour), a => (a.Debut, a.Fin));
+        return Composer(pole, lundi, planning.Statut, horaires, await HorairesDtoAsync(pole, ct), membres, resultat.Cases, heures,
+            historique.ToDictionary(h => h.UserId, h => h.HorairePrecedent), true);
+    }
+
+    /// <summary>Correction d'une case (gardée par les générations suivantes), ou « Auto » pour la rendre à la génération.</summary>
+    public async Task ModifierCaseAsync(CaseEncadrementRequest r, int? acteurId, CancellationToken ct)
+    {
+        await PoleExisteAsync(r.PoleId, ct);
+        if (!DateOnly.TryParseExact(r.Lundi, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lundi)
+            || !DateOnly.TryParseExact(r.Jour, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var jour))
+            throw new EncadrementException("Dates au format aaaa-mm-jj.");
+        lundi = EncadrementRegles.LundiDe(lundi);
+        if (jour < lundi || jour > lundi.AddDays(5)) throw new EncadrementException("Ce jour n'appartient pas à la semaine (lundi → samedi).");
+        if (!await db.EncadrementMembres.AnyAsync(m => m.FloorId == r.PoleId && m.UserId == r.UserId, ct))
+            throw new EncadrementException("Cette personne ne fait pas partie du planning managérial.");
+
+        var auto = r.Statut == StatutAuto;
+        if (!auto && !EncadrementStatuts.EstValide(r.Statut)) throw new EncadrementException("Statut inconnu.");
+        int? horaire = null;
+        TimeOnly? debut = null, fin = null;
+        if (!auto && r.Statut == EncadrementStatuts.Travail)
+        {
+            // v101 : heures saisies à la main — sur un horaire (ajusté) ou sans horaire (horaire libre).
+            var saisie = !string.IsNullOrWhiteSpace(r.Debut) || !string.IsNullOrWhiteSpace(r.Fin);
+            if (saisie)
+            {
+                if (!TimeOnly.TryParseExact(r.Debut?.Trim(), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+                    || !TimeOnly.TryParseExact(r.Fin?.Trim(), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var f))
+                    throw new EncadrementException("Heures au format HH:mm (début et fin).");
+                if (f <= d) throw new EncadrementException("L'heure de fin doit suivre l'heure de début.");
+                (debut, fin) = (d, f);
+            }
+            if (r.HoraireId is { } hid)
+            {
+                if (!await db.EncadrementHoraires.AnyAsync(h => h.Id == hid && h.FloorId == r.PoleId && h.Actif, ct))
+                    throw new EncadrementException("Choisissez un horaire du planning.");
+                horaire = hid;
+            }
+            else if (!saisie)
+                throw new EncadrementException("Choisissez un horaire du planning, ou saisissez les heures.");
+        }
+
+        var planning = await db.EncadrementPlannings.FirstOrDefaultAsync(p => p.FloorId == r.PoleId && p.Lundi == lundi, ct);
+        if (planning is null)
+        {
+            if (auto) return;
+            planning = new EncadrementPlanning { FloorId = r.PoleId, Lundi = lundi };
+            db.EncadrementPlannings.Add(planning);
+            await db.SaveChangesAsync(ct);
+        }
+
+        var ligne = await db.EncadrementAffectations.FirstOrDefaultAsync(a => a.PlanningId == planning.Id && a.UserId == r.UserId && a.Jour == jour, ct);
+        if (auto)
+        {
+            if (ligne is not null) { ligne.Manuel = false; ligne.Debut = null; ligne.Fin = null; ligne.UpdatedAt = DateTime.UtcNow; ligne.UpdatedBy = acteurId; }
+        }
+        else
+        {
+            if (ligne is null)
+            {
+                ligne = new EncadrementAffectation { PlanningId = planning.Id, UserId = r.UserId, Jour = jour };
+                db.EncadrementAffectations.Add(ligne);
+            }
+            ligne.HoraireId = horaire;
+            ligne.Statut = r.Statut;
+            ligne.Debut = debut;
+            ligne.Fin = fin;
+            ligne.Manuel = true;
+            ligne.UpdatedAt = DateTime.UtcNow;
+            ligne.UpdatedBy = acteurId;
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task PublierAsync(int pole, DateOnly lundi, bool publier, int? acteurId, CancellationToken ct)
+    {
+        await PoleExisteAsync(pole, ct);
+        lundi = EncadrementRegles.LundiDe(lundi);
+        var planning = await db.EncadrementPlannings.FirstOrDefaultAsync(p => p.FloorId == pole && p.Lundi == lundi, ct)
+            ?? throw new EncadrementException("Générez d'abord la semaine.");
+        if (publier)
+        {
+            planning.Statut = EncadrementPlanningStatuts.Publie;
+            planning.PublieLe = DateTime.UtcNow;
+            planning.PubliePar = acteurId;
+        }
+        else
+        {
+            planning.Statut = EncadrementPlanningStatuts.Brouillon;
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    // ───────────── Interne ─────────────
+
+    private async Task PoleExisteAsync(int pole, CancellationToken ct)
+    {
+        if (pole == Commun) return;
+        if (!await db.Floors.AnyAsync(f => f.Id == pole && !f.IsArchived, ct))
+            throw new EncadrementException("Pôle introuvable.");
+    }
+
+    private async Task<List<G.Horaire>> HorairesAsync(int pole, CancellationToken ct) =>
+        (await db.EncadrementHoraires.AsNoTracking()
+            .Where(h => h.FloorId == pole && h.Actif)
+            .OrderBy(h => h.Ordre).ThenBy(h => h.Id)
+            .ToListAsync(ct))
+        .Select(h => new G.Horaire(h.Id, h.Debut, h.Fin, h.MinSemaine, h.MinSamedi, h.Ordre))
+        .ToList();
+
+    private async Task<IReadOnlyList<HoraireEncadrementDto>> HorairesDtoAsync(int pole, CancellationToken ct) =>
+        (await db.EncadrementHoraires.AsNoTracking()
+            .Where(h => h.FloorId == pole && h.Actif)
+            .OrderBy(h => h.Ordre).ThenBy(h => h.Id)
+            .ToListAsync(ct))
+        .Select(VersDto)
+        .ToList();
+
+    private static HoraireEncadrementDto VersDto(EncadrementHoraire h) => new(
+        h.Id, h.Libelle, h.Debut.ToString("HH:mm", CultureInfo.InvariantCulture), h.Fin.ToString("HH:mm", CultureInfo.InvariantCulture),
+        h.MinSemaine, h.MinSamedi, h.Ordre);
+
+    private async Task<List<MembreEncadrementDto>> MembresDtoAsync(int pole, CancellationToken ct)
+    {
+        var membres = await db.EncadrementMembres.AsNoTracking()
+            .Where(m => m.FloorId == pole)
+            .Select(m => new { m.UserId, m.GroupeSamedi })
+            .ToListAsync(ct);
+        var ids = membres.Select(m => m.UserId).ToList();
+        var gens = (await db.Users.AsNoTracking()
+                .Where(u => ids.Contains(u.Id))
+                .Select(u => new { u.Id, u.FirstName, u.LastName, Role = u.Role != null ? u.Role.Name : null })
+                .ToListAsync(ct))
+            .ToDictionary(u => u.Id);
+        var activites = await ActivitesAsync(pole, ids, ct);
+        return membres
+            .Where(m => gens.ContainsKey(m.UserId))
+            .Select(m =>
+            {
+                var u = gens[m.UserId];
+                return new MembreEncadrementDto(m.UserId, UserDisplayName.Format(u.FirstName, u.LastName), u.Role, m.GroupeSamedi,
+                    activites.GetValueOrDefault(m.UserId));
+            })
+            .OrderBy(m => m.Nom, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// v101 — Activité de chaque personne dans le pôle : la ou les cellules qu'elle y occupe ou encadre
+    /// (son service, ses sous-services et services gérés). À défaut, sa cellule dans un autre pôle, puis
+    /// une activité tirée de son rôle (Formation, Qualité, Pilotage du pôle).
+    /// </summary>
+    private async Task<Dictionary<int, string>> ActivitesAsync(int pole, IReadOnlyCollection<int> ids, CancellationToken ct)
+    {
+        var liste = ids.Distinct().ToList();
+        if (liste.Count == 0) return [];
+        if (pole == Commun) return await ActivitesCommunesAsync(liste, ct);
+        var propres = await db.Users.AsNoTracking()
+            .Where(u => liste.Contains(u.Id))
+            .Select(u => new
+            {
+                u.Id,
+                Role = u.Role != null ? u.Role.Name : null,
+                Cellule = u.SubService != null ? u.SubService.Service.Name : null,
+                Pole = u.SubService != null ? (int?)u.SubService.Service.FloorId : null,
+            })
+            .ToListAsync(ct);
+        var sousServices = await db.UserSubServices.AsNoTracking()
+            .Where(l => liste.Contains(l.UserId))
+            .Select(l => new { l.UserId, Cellule = l.SubService.Service.Name, l.SubService.Service.FloorId })
+            .ToListAsync(ct);
+        var services = await db.UserManagedServices.AsNoTracking()
+            .Where(l => liste.Contains(l.UserId))
+            .Select(l => new { l.UserId, Cellule = l.Service.Name, l.Service.FloorId })
+            .ToListAsync(ct);
+
+        var dansLePole = propres.Where(p => p.Pole == pole && p.Cellule is not null).Select(p => (p.Id, Cellule: p.Cellule!))
+            .Concat(sousServices.Where(x => x.FloorId == pole).Select(x => (Id: x.UserId, x.Cellule)))
+            .Concat(services.Where(x => x.FloorId == pole).Select(x => (Id: x.UserId, x.Cellule)))
+            .Where(x => !string.IsNullOrWhiteSpace(x.Cellule))
+            .GroupBy(x => x.Id)
+            .ToDictionary(
+                g => g.Key,
+                g => string.Join(" + ", g.Select(x => x.Cellule.Trim()).Distinct(StringComparer.CurrentCultureIgnoreCase)
+                    .OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)));
+
+        var res = new Dictionary<int, string>();
+        foreach (var p in propres)
+        {
+            res[p.Id] = dansLePole.TryGetValue(p.Id, out var a) ? a
+                : !string.IsNullOrWhiteSpace(p.Cellule) ? p.Cellule.Trim()
+                : EncadrementRegles.ActiviteParRole(p.Role);
+        }
+        return res;
+    }
+
+    /// <summary>
+    /// v102 — Activité dans le planning commun : la cellule de la personne ; à défaut la cellule qu'elle
+    /// encadre, ou, si elle en encadre plusieurs (RP), le ou les pôles concernés ; sinon une activité
+    /// tirée de son rôle (Formation, Qualité…).
+    /// </summary>
+    private async Task<Dictionary<int, string>> ActivitesCommunesAsync(List<int> liste, CancellationToken ct)
+    {
+        var propres = await db.Users.AsNoTracking()
+            .Where(u => liste.Contains(u.Id))
+            .Select(u => new { u.Id, Role = u.Role != null ? u.Role.Name : null, Cellule = u.SubService != null ? u.SubService.Service.Name : null })
+            .ToListAsync(ct);
+        var parSousService = await db.UserSubServices.AsNoTracking()
+            .Where(l => liste.Contains(l.UserId))
+            .Select(l => new { l.UserId, Cellule = l.SubService.Service.Name, Pole = l.SubService.Service.Floor.Name })
+            .ToListAsync(ct);
+        var parService = await db.UserManagedServices.AsNoTracking()
+            .Where(l => liste.Contains(l.UserId))
+            .Select(l => new { l.UserId, Cellule = l.Service.Name, Pole = l.Service.Floor.Name })
+            .ToListAsync(ct);
+        var encadrees = parSousService.Concat(parService)
+            .Where(x => !string.IsNullOrWhiteSpace(x.Cellule))
+            .GroupBy(x => x.UserId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        static List<string> Distincts(IEnumerable<string?> noms) => noms
+            .Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim())
+            .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+        var res = new Dictionary<int, string>();
+        foreach (var p in propres)
+        {
+            if (!string.IsNullOrWhiteSpace(p.Cellule)) { res[p.Id] = p.Cellule.Trim(); continue; }
+            if (encadrees.TryGetValue(p.Id, out var e))
+            {
+                var cellules = Distincts(e.Select(x => x.Cellule));
+                var poles = Distincts(e.Select(x => x.Pole));
+                res[p.Id] = cellules.Count == 1 || poles.Count == 0 ? string.Join(" + ", cellules) : string.Join(" + ", poles);
+                continue;
+            }
+            res[p.Id] = EncadrementRegles.ActiviteParRole(p.Role);
+        }
+        return res;
+    }
+
+    /// <summary>
+    /// Ouvertures et fins de service des 8 semaines précédentes (horaires actuels du pôle) et, v101,
+    /// horaire principal de la dernière semaine travaillée : point de départ de la rotation hebdomadaire.
+    /// </summary>
+    private async Task<List<G.Historique>> HistoriqueAsync(
+        int pole, DateOnly lundi, IReadOnlyList<G.Horaire> horaires, IReadOnlyList<int> ids, CancellationToken ct)
+    {
+        if (horaires.Count == 0 || ids.Count == 0) return [];
+        var (ouverture, fin) = G.Extremes(horaires);
+        var debut = lundi.AddDays(-56);
+        var passees = await db.EncadrementAffectations.AsNoTracking()
+            .Where(a => ids.Contains(a.UserId)
+                && a.Statut == EncadrementStatuts.Travail
+                && a.HoraireId != null
+                && a.Jour >= debut && a.Jour < lundi
+                && db.EncadrementPlannings.Any(p => p.Id == a.PlanningId && p.FloorId == pole))
+            .Select(a => new { a.UserId, a.Jour, a.HoraireId, a.Statut })
+            .ToListAsync(ct);
+        var actifs = horaires.Select(h => h.Id).ToHashSet();
+        return passees.GroupBy(a => a.UserId)
+            .Select(g =>
+            {
+                var precedent = g.Where(a => actifs.Contains(a.HoraireId!.Value))
+                    .GroupBy(a => EncadrementRegles.LundiDe(a.Jour))
+                    .OrderByDescending(w => w.Key)
+                    .Select(w => EncadrementRegles.HoraireDeLaSemaine(w.Select(a => (a.Jour, a.HoraireId, a.Statut))))
+                    .FirstOrDefault(h => h is not null);
+                return new G.Historique(
+                    g.Key,
+                    ouverture is null ? 0 : g.Count(a => a.HoraireId == ouverture),
+                    fin is null ? 0 : g.Count(a => a.HoraireId == fin),
+                    precedent);
+            })
+            .ToList();
+    }
+
+    private static SemaineEncadrementDto Composer(
+        int pole, DateOnly lundi, string? statut, IReadOnlyList<G.Horaire> horaires, IReadOnlyList<HoraireEncadrementDto> horairesDto,
+        IReadOnlyList<MembreEncadrementDto> membres, IReadOnlyList<G.Case> cases,
+        IReadOnlyDictionary<(int, DateOnly), (TimeOnly? Debut, TimeOnly? Fin)> heures,
+        IReadOnlyDictionary<int, int?> precedents, bool visible)
+    {
+        var jours = G.Jours(lundi);
+        var bilan = EncadrementRegles.Controler(lundi, horaires, cases);
+        var (ouverture, fin) = G.Extremes(horaires);
+        var parCle = cases.GroupBy(c => (c.UserId, c.Jour)).ToDictionary(g => g.Key, g => g.Last());
+        string F(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        static string? H(TimeOnly? t) => t?.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+        var lignes = membres.Select(m => new LigneEncadrementDto(
+                m.UserId, m.Nom, m.Role, m.GroupeSamedi,
+                jours.Select(j =>
+                    {
+                        if (!parCle.TryGetValue((m.UserId, j), out var c)) return new CaseEncadrementDto(F(j), null, string.Empty, false);
+                        var (debut, fin) = heures.TryGetValue((m.UserId, j), out var hh) && c.Statut == EncadrementStatuts.Travail ? hh : (null, null);
+                        return new CaseEncadrementDto(F(j), c.HoraireId, c.Statut, c.Manuel, H(debut), H(fin));
+                    })
+                    .ToList(),
+                bilan.Ouvertures.GetValueOrDefault(m.UserId),
+                bilan.FinsDeService.GetValueOrDefault(m.UserId),
+                m.Activite,
+                EncadrementRegles.HoraireDeLaSemaine(cases.Where(c => c.UserId == m.UserId).Select(c => (c.Jour, c.HoraireId, c.Statut))),
+                precedents.GetValueOrDefault(m.UserId)))
+            .ToList();
+
+        return new SemaineEncadrementDto(
+            pole,
+            F(lundi),
+            statut,
+            jours.Select(F).ToList(),
+            horairesDto,
+            lignes,
+            cases.Count == 0 ? [] : bilan.Alertes.Select(a => new AlerteEncadrementDto(F(a.Jour), a.HoraireId, a.Minimum, a.Effectif)).ToList(),
+            jours.Where(j => JoursFeries.Nom(j) is not null).Select(j => new FerieEncadrementDto(F(j), JoursFeries.Nom(j)!)).ToList(),
+            ouverture,
+            fin,
+            visible);
+    }
+}

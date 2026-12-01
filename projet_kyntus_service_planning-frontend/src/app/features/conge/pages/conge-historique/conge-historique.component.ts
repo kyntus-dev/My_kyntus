@@ -21,11 +21,14 @@ import {
   apercuModification,
   controlerModification,
   estModifiable,
+  nombreJours,
+  resumeDecompte,
 } from '../../lib/conge-modification.util';
 import type { User } from '../../../users/users-module';
 import type { Department } from '../../../prime/models';
 import type { OperationalDepartmentNode, OrgPoleNode } from '../../../prime/models/org-tree.types';
 import {
+  DecompteCongeDto,
   DemandeCongeDto,
   StatutDemande,
   StatutDemandeLabels,
@@ -308,8 +311,36 @@ export class CongeHistoriqueComponent implements OnInit {
     this.editCommentaire = '';
     this.editErreur = null;
     this.editSaving = false;
+    this.rafraichirDecompte();
     this.cdr.detectChanges();
   }
+
+  /**
+   * v99 — Décompte exact de la nouvelle période, demandé au serveur (samedis travaillés de l'agent,
+   * jours fériés) : c'est lui qui est affiché, plus l'estimation lundi → vendredi.
+   */
+  editDecompte: DecompteCongeDto | null = null;
+  private editDecompteDemande = 0;
+
+  rafraichirDecompte(): void {
+    const n = ++this.editDecompteDemande;
+    this.editDecompte = null;
+    const d = this.editDemande;
+    if (!d || this.editExceptionnel) return;
+    const p = apercuModification(d, this.editDebut, this.editFin);
+    if (!p || p.fin < p.debut) return;
+    this.congeService.getDecompte(d.employeId, p.debut, p.fin).subscribe({
+      next: (r) => {
+        if (n !== this.editDecompteDemande) return;
+        this.editDecompte = r;
+        this.cdr.detectChanges();
+      },
+      error: () => { /* le serveur décomptera à l'enregistrement */ },
+    });
+  }
+
+  readonly resumeDecompte = resumeDecompte;
+  readonly nombreJours = nombreJours;
 
   fermerModification(): void {
     if (this.editSaving) return;
@@ -356,7 +387,7 @@ export class CongeHistoriqueComponent implements OnInit {
         const suite = d.statut === StatutDemande.Validee
           ? ' Solde et planning mis à jour, employé notifié.'
           : '';
-        this.toast.success(`Congé modifié : du ${this.formatDate(r.dateDebut)} au ${this.formatDate(r.dateFin)} (${r.nombreJours} j).${suite}`);
+        this.toast.success(`Congé modifié : du ${this.formatDate(r.dateDebut)} au ${this.formatDate(r.dateFin)} (${nombreJours(r.nombreJours)} j).${suite}`);
         this.loadData();
       },
       error: (err) => {

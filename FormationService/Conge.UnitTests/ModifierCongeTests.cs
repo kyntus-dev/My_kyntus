@@ -22,7 +22,7 @@ public class ModifierCongeTests
         Guid.NewGuid(), Guid.NewGuid(), "Service test",
         DateTime.UtcNow.AddYears(-3));
 
-    /// <summary>Lundi 2 → vendredi 6 novembre de l'année de test, validé (5 jours ouvrables débités).</summary>
+    /// <summary>Lundi → vendredi d'une semaine de novembre sans jour férié, validé (5 jours débités).</summary>
     private static (DemandeConge Demande, SoldeConge Solde) CongeValide(EmployeSnapshot emp, double soldeAnnuel = 18)
     {
         var solde = SoldeConge.Initialiser(emp.EmployeId, soldeAnnuel, An);
@@ -33,9 +33,14 @@ public class ModifierCongeTests
         return (demande, solde);
     }
 
+    /// <summary>
+    /// Premier lundi à partir du 15 novembre. v99 : les jours fériés ne sont plus décomptés ; le début de
+    /// novembre contient la Toussaint (1er) et l'Armistice (11), qui fausseraient les durées attendues.
+    /// Du 15 novembre au 24 décembre, il n'y a aucun jour férié, quelle que soit l'année.
+    /// </summary>
     private static DateTime LundiDeNovembre()
     {
-        var d = new DateTime(An, 11, 1);
+        var d = new DateTime(An, 11, 15);
         while (d.DayOfWeek != DayOfWeek.Monday) d = d.AddDays(1);
         return d;
     }

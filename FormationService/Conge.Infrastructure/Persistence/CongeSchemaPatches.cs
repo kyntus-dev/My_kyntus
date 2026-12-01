@@ -1,6 +1,7 @@
 using Conge.Domain.Entities;
 using Conge.Domain.Interfaces;
 using Conge.Infrastructure.Persistence;
+using Conge.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -168,6 +169,17 @@ public static class CongeSchemaPatches
         catch (Exception ex)
         {
             logger.LogWarning(ex, "CongeSchemaPatches : table conges_htel_importes non créée.");
+        }
+        // v105 — Compteur cumulé des congés : début de l'historique repris de l'API HTEL (table ajoutée,
+        // aucune table existante modifiée). Première fois : la plus ancienne année déjà reprise.
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(Conge.Infrastructure.Services.CompteurCongesParametres.CreerTable, ct);
+            await db.Database.ExecuteSqlRawAsync(Conge.Infrastructure.Services.CompteurCongesParametres.InitialiserDepuisHistorique, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "CongeSchemaPatches : table conges_parametres non créée.");
         }
     }
 

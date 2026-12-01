@@ -84,6 +84,8 @@ export const COLONNES_FIN = [
 export interface LignePaie {
   userId: number;
   type: string;
+  /** v97 — rôle de l'agent, pour filtrer l'export (pilotes par défaut). */
+  role: string;
   affectation: string;
   pilote: string;
   pole: string;
@@ -403,6 +405,7 @@ export function lignePaie(
   return {
     userId: agent.userId,
     type: typePaie(agent.type),
+    role: agent.role ?? '',
     affectation: (agent.cellule ?? agent.service ?? '').toUpperCase(),
     pilote: agent.pilote ?? agent.nom,
     pole: agent.pole ?? '',

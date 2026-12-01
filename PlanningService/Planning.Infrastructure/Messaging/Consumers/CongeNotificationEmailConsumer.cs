@@ -40,6 +40,9 @@ public sealed class CongeNotificationEmailConsumer(AppDbContext db, INotificatio
         var msg = context.Message;
         if (msg.EmployeId == Guid.Empty || msg.DemandeId == Guid.Empty)
             return;
+        // v96 — congé repris d'un historique : période passée, l'agent n'est pas prévenu.
+        if (msg.HistoriqueImporte)
+            return;
         var by = string.IsNullOrWhiteSpace(msg.ValidateurNom) ? string.Empty : $" par {msg.ValidateurNom.Trim()}";
         if (msg.Modification)
         {
@@ -84,6 +87,9 @@ public sealed class CongeNotificationEmailConsumer(AppDbContext db, INotificatio
     {
         var msg = context.Message;
         if (msg.EmployeId == Guid.Empty || msg.DemandeId == Guid.Empty)
+            return;
+        // v96 — retrait d'un congé repris d'un historique : silencieux.
+        if (msg.HistoriqueImporte)
             return;
         var motif = msg.Motif?.Trim() ?? string.Empty;
         var cancelled = motif.StartsWith("Annulation", StringComparison.OrdinalIgnoreCase);

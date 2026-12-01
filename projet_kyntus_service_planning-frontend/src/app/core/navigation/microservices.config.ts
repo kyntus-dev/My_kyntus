@@ -270,6 +270,7 @@ export const MICROSERVICES: Microservice[] = [
       { label: 'Mes demandes exceptionnelles', route: '/mes-demandes-exceptionnelles', roles: PLANNING_SELF_SERVICE_ROLES, hat: 'self', ouvertureIam: 'planning.self' },
       { label: 'Mes renforts samedi', route: '/mes-renforts', roles: PLANNING_SELF_SERVICE_ROLES, hat: 'self', ouvertureIam: 'planning.renforts-self' },
       { label: 'Planning IT', route: '/planning-it', roles: ROLE_SETS.planningIt, hat: 'both', capability: 'planning-it' },
+      { label: 'Planning managérial', route: '/planning-encadrement', roles: ROLE_SETS.planningEncadrement, hat: 'both', capability: 'planning-encadrement' },
       { label: 'Membres de mon équipe', route: '/mon-equipe', roles: ROLE_SETS.congesEquipe.filter((r) => r !== 'Admin' && r !== 'RH'), hat: 'team', ouvertureIam: 'planning.equipe' },
       { label: 'Planning de l’équipe', route: '/planning/equipe', roles: ['Manager', 'Coach', 'Référent technique', 'Superviseur'], hat: 'team', ouvertureIam: 'planning.equipe' },
       { label: 'Traiter les changements', route: '/planning/change-requests', roles: [...ADMIN_RH, 'Superviseur', 'Manager', 'Référent technique', 'Coach', 'Chef de projet', 'RP'], hat: 'team', ouvertureIam: 'planning.change-requests' },

@@ -41,13 +41,21 @@ public record DemandeCongeDto(
     IReadOnlyList<DemandeCongeDecisionDto>? Decisions = null
 );
 
+/// <summary>
+/// Solde de congés. v105 — Avec le compteur cumulé (<see cref="Cumule"/>) : <see cref="SoldeInitial"/> =
+/// jours acquis depuis <see cref="DepartCompteur"/> (1,5 j par mois complet), <see cref="SoldeUtilise"/> =
+/// jours pris depuis, <see cref="SoldeRestant"/> = la différence ; <see cref="MoisAcquis"/> = mois complets.
+/// </summary>
 public record SoldeCongeDto(
     Guid EmployeId,
     int Annee,
     double SoldeInitial,
     double SoldeUtilise,
     double SoldeRestant,
-    DateTime? DateEligibilite = null
+    DateTime? DateEligibilite = null,
+    bool Cumule = false,
+    DateTime? DepartCompteur = null,
+    int? MoisAcquis = null
 );
 
 public record EmployeSnapshotDto(

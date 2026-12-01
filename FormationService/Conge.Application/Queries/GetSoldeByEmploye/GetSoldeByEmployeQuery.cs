@@ -62,6 +62,20 @@ public class GetSoldeByEmployeHandler : IRequestHandler<GetSoldeByEmployeQuery, 
         }
 
         var snapshot = await _employeRepo.GetByEmployeIdAsync(solde.EmployeId, ct);
+
+        // v105 — Compteur cumulé (1,5 j par mois depuis l'ancienneté, moins tous les congés pris depuis).
+        if (annee >= DateTime.Today.Year && await _repo.GetCompteurAsync(solde.EmployeId, ct) is { } c)
+            return new SoldeCongeDto(
+                solde.EmployeId,
+                annee,
+                c.Acquis,
+                c.Pris,
+                c.Restant,
+                snapshot?.DateEligibiliteCongeAnnuel(),
+                Cumule: true,
+                DepartCompteur: DateTime.SpecifyKind(c.Depart.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc),
+                MoisAcquis: c.Mois);
+
         return new SoldeCongeDto(
             solde.EmployeId,
             solde.Annee,

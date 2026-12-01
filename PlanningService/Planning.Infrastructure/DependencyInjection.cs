@@ -92,6 +92,8 @@ public static class DependencyInjection
         services.AddScoped<IPointageQueryService, PointageQueryService>();
         services.AddScoped<IRegimeHoraireService, RegimeHoraireService>();
         services.AddScoped<Planning.Application.PlanningIt.IPlanningItService, Planning.Infrastructure.Services.PlanningIt.PlanningItService>();
+        // v100 : planning de l'encadrement (RP, superviseurs, référents techniques, formation, qualité), un par pôle.
+        services.AddScoped<Planning.Infrastructure.Services.Encadrement.PlanningEncadrementService>();
         services.AddMemoryCache();
         services.AddScoped<Planning.Application.Presence.IPresenceService, Planning.Infrastructure.Services.Presence.PresenceService>();
         services.AddScoped<Planning.Application.Presence.IPresenceSuiviService, Planning.Infrastructure.Services.Presence.PresenceSuiviService>();

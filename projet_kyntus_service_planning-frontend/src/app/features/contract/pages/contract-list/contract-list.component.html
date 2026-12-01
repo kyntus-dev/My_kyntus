@@ -52,6 +52,7 @@
         <option value="CDD">CDD</option>
         <option value="Stage">Stage</option>
         <option value="ANAPEC">ANAPEC</option>
+        <option value="ContratService">Contrat de service (auto-entrepreneur)</option>
       </select>
 
       <select class="filter-ctl ky-input" [(ngModel)]="filterStatus" (change)="applyFilters()">
@@ -159,7 +160,7 @@
                 <td class="td-org">
                   <span class="org-line">{{ orgPerimeterSummary(userPerimeter(c.userId)) }}</span>
                 </td>
-                <td><span class="badge-type" [ngClass]="typeBadge(c.type)">{{ c.type }}</span></td>
+                <td><span class="badge-type" [ngClass]="typeBadge(c.type)">{{ libelleTypeContrat(c.type) }}</span></td>
                 <td><span class="badge-status" [ngClass]="statusBadge(c.status)">{{ c.status }}</span></td>
                 <td class="td-date">{{ c.startDate | date:'dd/MM/yyyy' }}</td>
                 <td class="td-date">{{ c.endDate ? (c.endDate | date:'dd/MM/yyyy') : '—' }}</td>

@@ -88,9 +88,9 @@
       </section>
       @if (solde(); as s) {
         <section class="ku-kpi">
-          <span class="ku-kpi-label">Solde de congés {{ s.annee }}</span>
+          <span class="ku-kpi-label">Solde de congés {{ s.cumule ? '' : s.annee }}</span>
           <span class="ku-kpi-value">{{ s.soldeRestant }} j</span>
-          <span class="ku-kpi-sub">{{ s.soldeUtilise }} jour(s) pris sur {{ s.soldeInitial }}</span>
+          <span class="ku-kpi-sub">{{ s.soldeUtilise }} jour(s) pris sur {{ s.soldeInitial }}{{ s.cumule ? ' acquis' : '' }}</span>
           <a class="ku-kpi-foot pt-link" routerLink="/mes-conges">Mes congés</a>
         </section>
       }

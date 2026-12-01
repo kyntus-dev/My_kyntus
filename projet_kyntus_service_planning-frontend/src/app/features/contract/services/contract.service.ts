@@ -5,7 +5,8 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
-export type ContractType   = 'CDI' | 'CDD' | 'Stage' | 'ANAPEC';
+/** v104 : 'ContratService' = contrat de service d'un auto-entrepreneur (sous-traitant). */
+export type ContractType   = 'CDI' | 'CDD' | 'Stage' | 'ANAPEC' | 'ContratService';
 export type ContractStatus = "En période d'essai" | 'Actif' | 'Expiré' | 'Résilié';
 
 export interface ContractResponse {
@@ -38,6 +39,8 @@ export interface CreateContractDto {
 
 export interface UpdateContractDto {
   type?: ContractType;
+  /** v104 : date de début corrigée à la main (« aaaa-mm-jj »). */
+  startDate?: string;
   status?: number;
   endDate?: string;
   probationDays?: number;

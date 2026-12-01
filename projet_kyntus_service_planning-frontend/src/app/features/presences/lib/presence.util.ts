@@ -112,7 +112,23 @@ export interface FiltresPresence {
   referents: string;
   /** v67 — Ordre des agents : '' ordre habituel ; sinon tri par durée de retard (voir TRIS_PRESENCE). */
   tri?: TriPresence;
+  /**
+   * v101 — Rôle affiché dans le tableau principal, comme le filtre de l'export de paie : 'pilote' par
+   * défaut à l'écran, '' tous les rôles. Absent : règle d'avant (tout sauf superviseurs et référents).
+   */
+  role?: RolePresence;
 }
+
+/** v101 — Rôles du filtre du tableau des présences (mêmes choix que l'export de paie). */
+export type RolePresence = '' | 'pilote' | 'rp' | 'superviseur' | 'referent';
+
+export const ROLES_PRESENCE: readonly { valeur: RolePresence; libelle: string }[] = [
+  { valeur: 'pilote', libelle: 'Pilotes' },
+  { valeur: 'rp', libelle: 'RP' },
+  { valeur: 'superviseur', libelle: 'Superviseurs' },
+  { valeur: 'referent', libelle: 'Référents techniques' },
+  { valeur: '', libelle: 'Tous les rôles' },
+];
 
 /** v67 — Tris proposés dans la liste déroulante « Trier ». */
 export type TriPresence = '' | 'retard-desc' | 'retard-total-desc' | 'retard-asc';
@@ -154,6 +170,27 @@ export const estReferentTechnique = (role?: string | null) => {
   return r === 'referenttechnique' || r === 'coach';
 };
 export const estEncadrement = (role?: string | null) => estSuperviseur(role) || estReferentTechnique(role);
+/** v97 : RP (responsable de pôle), appelé « chef de projet » dans certaines bases. */
+export const estRp = (role?: string | null) => {
+  const r = sansAccent(role ?? '').replace(/[_\s]/g, '');
+  return r === 'rp' || r === 'chefdeprojet';
+};
+/** v97 : pilote (agent de production). « Employee » est l'ancien nom du même rôle. */
+export const estPilote = (role?: string | null) => {
+  const r = sansAccent(role ?? '').replace(/[_\s]/g, '');
+  return r === 'pilote' || r === 'employee';
+};
+/** v101 — Le rôle d'une personne correspond-il au filtre « Rôle » du tableau ('' = tous) ? */
+export function correspondRolePresence(filtre: RolePresence, role?: string | null): boolean {
+  switch (filtre) {
+    case 'pilote': return estPilote(role);
+    case 'rp': return estRp(role);
+    case 'superviseur': return estSuperviseur(role);
+    case 'referent': return estReferentTechnique(role);
+    default: return true;
+  }
+}
+
 /** v62 : superviseur ou référent sans cellule (vu uniquement dans les tableaux dédiés). */
 export const estEncadrementNonPlace = (a: Pick<PresenceAgentDto, 'role' | 'cellule' | 'celluleId'>) =>
   estEncadrement(a.role) && !a.cellule && !a.celluleId;
@@ -203,7 +240,7 @@ export function filtrerAgents(
       && (!q || a.nom.toLowerCase().includes(q)));
   }
   return agents.filter((a) =>
-    (!encadrementSurDemande || !estEncadrement(a.role))
+    (f.role !== undefined ? correspondRolePresence(f.role, a.role) : (!encadrementSurDemande || !estEncadrement(a.role)))
     && (!masquerEncadrementNonPlace || !estEncadrementNonPlace(a))
     && (!q || a.nom.toLowerCase().includes(q))
     && (!f.activite || activiteDuPole(a.poleId, a) === f.activite)

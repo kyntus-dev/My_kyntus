@@ -884,15 +884,9 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
     private static int GetSaturdayGroupForWeek(DateOnly weekStart)
         => AlternanceSamedi.GroupePourSemaine(weekStart);
 
-    private static int ResolveEffectiveSaturdayWorkMode(User employee)
-    {
-        if (employee.SaturdayWorkMode is (int)SaturdayWorkMode.EveryHalfDay
-            or (int)SaturdayWorkMode.AlternatingFullDay)
-            return employee.SaturdayWorkMode.Value;
-        return employee.Level == 1
-            ? (int)SaturdayWorkMode.EveryHalfDay
-            : (int)SaturdayWorkMode.AlternatingFullDay;
-    }
+    // v99 : même règle que la génération et le décompte des congés (CalendrierSamediAgent).
+    private static int ResolveEffectiveSaturdayWorkMode(User employee) =>
+        CalendrierSamediAgent.ModeEffectif(employee.SaturdayWorkMode, employee.Level);
 
     private static bool IsEveryHalfDaySaturday(User employee) =>
         ResolveEffectiveSaturdayWorkMode(employee) == (int)SaturdayWorkMode.EveryHalfDay;

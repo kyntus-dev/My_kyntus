@@ -304,6 +304,11 @@ textarea.ky-input {
 .type-card--cdd.selected .type-icon { color: var(--warning); }
 .type-card--stage.selected .type-icon { color: var(--electric-blue); }
 .type-card--anapec.selected .type-icon { color: var(--info); }
+.type-card--service.selected {
+  border-color: var(--success, #16a34a);
+  background: color-mix(in srgb, var(--success, #16a34a) 10%, var(--bg-card));
+}
+.type-card--service.selected .type-icon { color: var(--success, #16a34a); }
 
 .type-label {
   font-size: 0.95rem;

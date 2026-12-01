@@ -23,7 +23,7 @@ import {
   telechargerExportPaie,
 } from '../lib/paie.util';
 import { type ContextePenalites, type PeriodeAgents, penalitesAgent } from '../lib/manquements.util';
-import { ActiviteStructure, enteteJour, estEncadrementNonPlace, familleCode, optionsPerimetre, periodePaie, ymd } from '../lib/presence.util';
+import { ActiviteStructure, enteteJour, estEncadrementNonPlace, estPilote, estReferentTechnique, estRp, estSuperviseur, familleCode, optionsPerimetre, periodePaie, ymd } from '../lib/presence.util';
 import { DirectoryFacadeService } from '../../../core/directory/directory-facade.service';
 import { dateFr, messageErreur, montantFr, sansAccents } from '../lib/suivi.util';
 import { normaliserTypeFormation } from '../../../core/hr/type-formation.util';
@@ -99,6 +99,12 @@ export class PresencesExportComponent implements OnInit {
   readonly pole = signal('');
   readonly cellule = signal('');
   readonly contrat = signal('');
+  /**
+   * v97 — L'export de paie ne porte que sur les pilotes : ce sont eux qui sont planifiés en
+   * production. L'encadrement (RP, superviseurs, référents techniques) reste consultable en
+   * changeant ce filtre, mais n'est plus mêlé aux agents par défaut.
+   */
+  readonly roleFiltre = signal<'pilote' | 'rp' | 'superviseur' | 'referent' | ''>('pilote');
   readonly alertesSeulement = signal(false);
   /** v37 : '' tous ; 'formation' = en formation ou intégrés ; sinon un état précis. */
   // v48 : « contractuel » / « non-contractuel » = type de formation choisi sur la fiche.
@@ -189,6 +195,7 @@ export class PresencesExportComponent implements OnInit {
       && (!this.pole() || l.pole === this.pole())
       && (!this.cellule() || l.cellule === this.cellule())
       && (!this.contrat() || l.type === this.contrat())
+      && this.correspondRole(l)
       && (!this.alertesSeulement() || l.alertes.length > 0)
       && this.correspondFormation(l));
     const cmp: Record<Tri, (a: LignePaie, b: LignePaie) => number> = {
@@ -200,6 +207,17 @@ export class PresencesExportComponent implements OnInit {
     };
     return filtrees.sort(cmp[this.tri()]);
   });
+
+  /** v97 — Filtre de rôle de l'export de paie ; « pilote » par défaut. */
+  private correspondRole(l: LignePaie): boolean {
+    switch (this.roleFiltre()) {
+      case 'pilote': return estPilote(l.role);
+      case 'rp': return estRp(l.role);
+      case 'superviseur': return estSuperviseur(l.role);
+      case 'referent': return estReferentTechnique(l.role);
+      default: return true;
+    }
+  }
 
   private correspondFormation(l: LignePaie): boolean {
     const f = this.formation();

@@ -3443,16 +3443,9 @@ public partial class PlanningService : IPlanningService
     /// <summary>
     /// Mode effectif : override superviseur, sinon défaut Niveau (1 → 4h tous, sinon alternance).
     /// </summary>
-    private static int ResolveEffectiveSaturdayWorkMode(User employee)
-    {
-        if (employee.SaturdayWorkMode == (int)SaturdayWorkMode.EveryHalfDay
-            || employee.SaturdayWorkMode == (int)SaturdayWorkMode.AlternatingFullDay)
-            return employee.SaturdayWorkMode.Value;
-
-        return employee.Level == 1
-            ? (int)SaturdayWorkMode.EveryHalfDay
-            : (int)SaturdayWorkMode.AlternatingFullDay;
-    }
+    // v99 : règle partagée avec le décompte des congés (CalendrierSamediAgent), pour qu'elles ne divergent jamais.
+    private static int ResolveEffectiveSaturdayWorkMode(User employee) =>
+        CalendrierSamediAgent.ModeEffectif(employee.SaturdayWorkMode, employee.Level);
 
     private static bool IsEveryHalfDaySaturday(User employee) =>
         ResolveEffectiveSaturdayWorkMode(employee) == (int)SaturdayWorkMode.EveryHalfDay;

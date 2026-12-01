@@ -3,12 +3,15 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideIconComponent } from '../../lucide-icon.component';
 import type { IconNode } from 'lucide';
-import { ClipboardList, Calendar, GraduationCap, RefreshCw, FileText } from 'lucide';
+import { ClipboardList, Calendar, GraduationCap, RefreshCw, FileText, Briefcase } from 'lucide';
 import type { ContractType } from '../../../features/contract/services/contract.service';
 import {
   CONTRACT_STATUS_OPTIONS,
   DEFAULT_PROBATION_DAYS,
   defaultContractStatus,
+  finContratObligatoire,
+  libelleTypeContrat,
+  sansPeriodeEssai,
   type ContractFieldsModel,
 } from './contract-fields.model';
 
@@ -23,7 +26,7 @@ export class ContractFieldsComponent {
   @Input({ required: true }) model!: ContractFieldsModel;
   @Output() modelChange = new EventEmitter<ContractFieldsModel>();
 
-  /** create: startDate editable ; edit: startDate read-only */
+  /** create / edit — v104 : la date de début se corrige aussi en modification. */
   @Input() mode: 'create' | 'edit' = 'create';
 
   /** Show status select (create + edit) */
@@ -43,14 +46,20 @@ export class ContractFieldsComponent {
     { value: 'CDD', label: 'CDD', icon: Calendar, desc: 'Durée déterminée', cssClass: 'type-card--cdd' },
     { value: 'Stage', label: 'Stage', icon: GraduationCap, desc: 'Stage de formation', cssClass: 'type-card--stage' },
     { value: 'ANAPEC', label: 'ANAPEC', icon: RefreshCw, desc: 'Mission temporaire', cssClass: 'type-card--anapec' },
+    // v104 : sous-traitants.
+    { value: 'ContratService', label: 'Contrat de service', icon: Briefcase, desc: 'Auto-entrepreneur', cssClass: 'type-card--service' },
   ];
+
+  readonly libelleTypeContrat = libelleTypeContrat;
+  readonly finContratObligatoire = finContratObligatoire;
+  readonly sansPeriodeEssai = sansPeriodeEssai;
 
   selectType(value: ContractType): void {
     const next = { ...this.model, type: value };
     if (value === 'CDI') {
       next.endDate = '';
     }
-    if (value === 'ANAPEC') {
+    if (sansPeriodeEssai(value)) {
       next.probationDays = 0;
     }
     next.status = defaultContractStatus(next.probationDays, value);

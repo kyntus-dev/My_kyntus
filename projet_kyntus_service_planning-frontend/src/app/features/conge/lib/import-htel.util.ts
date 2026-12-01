@@ -29,6 +29,9 @@ export interface ImportHtelRapport {
 
 export interface AnnulationImportHtel { congesRetires: number; joursRendus: number; dejaAnnules: number }
 
+/** v96 — Envoi au tableau de paie des congés repris de HTEL (absences des périodes passées). */
+export interface PaieHtel { congesRepris: number; envoyes: number; sansAgent: number; echecs: number }
+
 function iso(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;

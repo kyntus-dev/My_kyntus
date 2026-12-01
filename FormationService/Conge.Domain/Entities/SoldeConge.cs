@@ -77,4 +77,31 @@ public class SoldeConge
     }
 
     public bool ASufficament(double nombreJours) => SoldeRestant >= nombreJours;
+
+    /// <summary>
+    /// v105 — Compteur cumulé : la ligne de l'année porte « acquis depuis le départ du compteur moins les
+    /// jours pris les autres années », pour que son restant soit le restant cumulé. Peut être négatif
+    /// (congés repris de l'historique au-delà des jours acquis).
+    /// </summary>
+    public void AppliquerCompteur(double soldeInitial)
+    {
+        var v = Math.Round(soldeInitial, 2);
+        if (Math.Abs(SoldeInitial - v) < 0.0001) return;
+        SoldeInitial = v;
+        DerniereModification = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// v104 — Droit annuel recalculé après une correction de la date d'ancienneté (bonus de 1,5 jour
+    /// tous les 5 ans). Les jours déjà pris ne changent pas. Retourne vrai si le droit a changé.
+    /// </summary>
+    public bool RecalculerSoldeInitial(double soldeInitial)
+    {
+        if (soldeInitial < 0)
+            throw new ArgumentException("Le solde initial ne peut pas être négatif.");
+        if (Math.Abs(SoldeInitial - soldeInitial) < 0.0001) return false;
+        SoldeInitial = soldeInitial;
+        DerniereModification = DateTime.UtcNow;
+        return true;
+    }
 }

@@ -87,6 +87,16 @@ public sealed class CongeValideConsumer(
             start,
             end);
 
+        // v96 — Historique repris (HTEL) : l'absence est enregistrée pour le tableau de paie, mais les
+        // plannings déjà publiés de ces semaines passées ne sont pas régénérés.
+        if (msg.HistoriqueImporte)
+        {
+            logger.LogInformation(
+                "Absence d'historique enregistrée pour {EmployeId} (demande {DemandeId}) du {Debut} au {Fin} — planning non régénéré.",
+                msg.EmployeId, msg.DemandeId, start, end);
+            return;
+        }
+
         try
         {
             if (anciennePeriode is { } ap)

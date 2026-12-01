@@ -70,6 +70,11 @@ public class AppDbContext : DbContext
     public DbSet<FicheReferenceModification> FichesReferenceModifications { get; set; } = null!;
     public DbSet<PlanningItHoraire> PlanningItHoraires { get; set; } = null!;
     public DbSet<PlanningItCommentaire> PlanningItCommentaires { get; set; } = null!;
+    // v100 — Planning de l'encadrement (un par pôle).
+    public DbSet<EncadrementHoraire> EncadrementHoraires { get; set; } = null!;
+    public DbSet<EncadrementMembre> EncadrementMembres { get; set; } = null!;
+    public DbSet<EncadrementPlanning> EncadrementPlannings { get; set; } = null!;
+    public DbSet<EncadrementAffectation> EncadrementAffectations { get; set; } = null!;
     /// <summary>Tableau des présences : saisies des responsables (motif, retard autorisé, commentaire).</summary>
     public DbSet<PresenceJour> PresenceJours { get; set; } = null!;
     public DbSet<Avertissement> Avertissements { get; set; } = null!;
@@ -851,6 +856,38 @@ public class AppDbContext : DbContext
             e.HasKey(x => x.Id);
             e.Property(x => x.Texte).HasMaxLength(500).IsRequired();
             e.HasIndex(x => new { x.UserId, x.Semaine }).IsUnique();
+        });
+
+        // v100 — Planning de l'encadrement (tables créées par PlanningSchemaPatches.EnsurePlanningEncadrementAsync).
+        modelBuilder.Entity<EncadrementHoraire>(e =>
+        {
+            e.ToTable("EncadrementHoraires");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Libelle).HasMaxLength(60).IsRequired();
+            e.HasIndex(x => x.FloorId);
+        });
+
+        modelBuilder.Entity<EncadrementMembre>(e =>
+        {
+            e.ToTable("EncadrementMembres");
+            e.HasKey(x => new { x.FloorId, x.UserId });
+        });
+
+        modelBuilder.Entity<EncadrementPlanning>(e =>
+        {
+            e.ToTable("EncadrementPlannings");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Statut).HasMaxLength(16).IsRequired();
+            e.HasIndex(x => new { x.FloorId, x.Lundi }).IsUnique();
+        });
+
+        modelBuilder.Entity<EncadrementAffectation>(e =>
+        {
+            e.ToTable("EncadrementAffectations");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Statut).HasMaxLength(16).IsRequired();
+            e.HasIndex(x => new { x.PlanningId, x.UserId, x.Jour }).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.Jour });
         });
 
         modelBuilder.Entity<EmailOutboxMessage>(e =>

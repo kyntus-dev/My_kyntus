@@ -1048,6 +1048,119 @@ public static class PlanningSchemaPatches
             ct);
     }
 
+    /// <summary>
+    /// v100 — Planning de l'encadrement (un par pôle) : quatre tables nouvelles, vides au départ.
+    /// Aucune table existante n'est modifiée.
+    /// </summary>
+    public static async Task EnsurePlanningEncadrementAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "EncadrementHoraires" (
+                "Id" serial PRIMARY KEY,
+                "FloorId" integer NOT NULL REFERENCES "Floors" ("Id") ON DELETE CASCADE,
+                "Libelle" character varying(60) NOT NULL,
+                "Debut" time without time zone NOT NULL,
+                "Fin" time without time zone NOT NULL,
+                "MinSemaine" integer NOT NULL DEFAULT 0,
+                "MinSamedi" integer NOT NULL DEFAULT 0,
+                "Ordre" integer NOT NULL DEFAULT 0,
+                "Actif" boolean NOT NULL DEFAULT true
+            );
+            CREATE INDEX IF NOT EXISTS "IX_EncadrementHoraires_FloorId" ON "EncadrementHoraires" ("FloorId");
+
+            CREATE TABLE IF NOT EXISTS "EncadrementMembres" (
+                "FloorId" integer NOT NULL REFERENCES "Floors" ("Id") ON DELETE CASCADE,
+                "UserId" integer NOT NULL REFERENCES "Users" ("Id") ON DELETE CASCADE,
+                "GroupeSamedi" integer NOT NULL DEFAULT 1,
+                "AjouteLe" timestamp with time zone NOT NULL DEFAULT now(),
+                "AjoutePar" integer NULL,
+                PRIMARY KEY ("FloorId", "UserId")
+            );
+
+            CREATE TABLE IF NOT EXISTS "EncadrementPlannings" (
+                "Id" serial PRIMARY KEY,
+                "FloorId" integer NOT NULL REFERENCES "Floors" ("Id") ON DELETE CASCADE,
+                "Lundi" date NOT NULL,
+                "Statut" character varying(16) NOT NULL DEFAULT 'Brouillon',
+                "GenereLe" timestamp with time zone NULL,
+                "GenerePar" integer NULL,
+                "PublieLe" timestamp with time zone NULL,
+                "PubliePar" integer NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_EncadrementPlannings_FloorId_Lundi" ON "EncadrementPlannings" ("FloorId", "Lundi");
+
+            CREATE TABLE IF NOT EXISTS "EncadrementAffectations" (
+                "Id" bigserial PRIMARY KEY,
+                "PlanningId" integer NOT NULL REFERENCES "EncadrementPlannings" ("Id") ON DELETE CASCADE,
+                "UserId" integer NOT NULL REFERENCES "Users" ("Id") ON DELETE CASCADE,
+                "Jour" date NOT NULL,
+                "HoraireId" integer NULL REFERENCES "EncadrementHoraires" ("Id") ON DELETE SET NULL,
+                "Statut" character varying(16) NOT NULL DEFAULT 'Travail',
+                "Manuel" boolean NOT NULL DEFAULT false,
+                "UpdatedAt" timestamp with time zone NOT NULL DEFAULT now(),
+                "UpdatedBy" integer NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_EncadrementAffectations_PlanningId_UserId_Jour" ON "EncadrementAffectations" ("PlanningId", "UserId", "Jour");
+            CREATE INDEX IF NOT EXISTS "IX_EncadrementAffectations_UserId_Jour" ON "EncadrementAffectations" ("UserId", "Jour");
+            -- v101 : heures saisies à la main dans une case (horaire ajusté ou horaire libre).
+            ALTER TABLE "EncadrementAffectations" ADD COLUMN IF NOT EXISTS "Debut" time NULL;
+            ALTER TABLE "EncadrementAffectations" ADD COLUMN IF NOT EXISTS "Fin" time NULL;
+            """,
+            ct);
+    }
+
+    /// <summary>
+    /// v102 — Planning managérial commun (pôle n° 0, voir PlanningEncadrementService.Commun) :
+    /// <list type="number">
+    /// <item>les liens « pôle » des trois tables vers Floors sont retirés (le n° 0 n'est pas un pôle) ;
+    /// les lignes existantes ne changent pas ;</item>
+    /// <item>première fois seulement (rien encore sous le n° 0) : les membres déjà saisis par pôle sont
+    /// repris dans le planning commun (une ligne par personne, son premier groupe du samedi), et les
+    /// horaires actifs du pôle qui en a le plus sont recopiés comme horaires communs.</item>
+    /// </list>
+    /// Les anciens plannings par pôle restent en base, inutilisés.
+    /// </summary>
+    public static async Task EnsurePlanningManagerialCommunAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            DO $$
+            DECLARE c record;
+            BEGIN
+              FOR c IN
+                SELECT con.conname, rel.relname
+                FROM pg_constraint con
+                JOIN pg_class rel ON rel.oid = con.conrelid
+                WHERE con.contype = 'f'
+                  AND con.confrelid = '"Floors"'::regclass
+                  AND rel.relname IN ('EncadrementHoraires', 'EncadrementMembres', 'EncadrementPlannings')
+              LOOP
+                EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', c.relname, c.conname);
+              END LOOP;
+            END $$;
+
+            INSERT INTO "EncadrementMembres" ("FloorId", "UserId", "GroupeSamedi", "AjouteLe", "AjoutePar")
+            SELECT 0, m."UserId", (array_agg(m."GroupeSamedi" ORDER BY m."AjouteLe", m."FloorId"))[1], now(), NULL
+            FROM "EncadrementMembres" m
+            WHERE m."FloorId" <> 0
+              AND NOT EXISTS (SELECT 1 FROM "EncadrementMembres" x WHERE x."FloorId" = 0)
+            GROUP BY m."UserId";
+
+            INSERT INTO "EncadrementHoraires" ("FloorId", "Libelle", "Debut", "Fin", "MinSemaine", "MinSamedi", "Ordre", "Actif")
+            SELECT 0, h."Libelle", h."Debut", h."Fin", h."MinSemaine", h."MinSamedi", h."Ordre", true
+            FROM "EncadrementHoraires" h
+            WHERE h."Actif"
+              AND NOT EXISTS (SELECT 1 FROM "EncadrementHoraires" x WHERE x."FloorId" = 0)
+              AND h."FloorId" = (
+                SELECT y."FloorId" FROM "EncadrementHoraires" y
+                WHERE y."Actif" AND y."FloorId" <> 0
+                GROUP BY y."FloorId" ORDER BY count(*) DESC, y."FloorId" LIMIT 1)
+            ORDER BY h."Ordre", h."Id";
+            """,
+            ct);
+    }
+
     /// <summary>Tableau des présences : saisies des responsables (table vide à la création).</summary>
     public static async Task EnsurePresencesAsync(AppDbContext db, CancellationToken ct = default)
     {

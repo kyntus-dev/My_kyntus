@@ -97,6 +97,22 @@ export interface EquipeCongesDto {
   demandes: DemandeCongeDto[];
 }
 
+/**
+ * v99 — Décompte d'un congé annuel tel que le serveur l'appliquera : dimanches, samedis non travaillés
+ * (selon le planning de l'agent) et jours fériés exclus ; samedi en demi-journée = 0,5.
+ */
+export interface DecompteCongeDto {
+  jours: number;
+  joursCalendaires: number;
+  dimanchesExclus: number;
+  samedisOffExclus: number;
+  samedisDecomptes: number;
+  feriesExclus: { jour: string; nom: string }[];
+  /** Faux si le planning n'a pas pu être lu : aucun samedi n'est alors décompté. */
+  samedisVerifies: boolean;
+  regleSamedi: string;
+}
+
 export interface SoldeCongeDto {
   employeId:    string;
   annee:        number;
@@ -105,6 +121,13 @@ export interface SoldeCongeDto {
   soldeRestant: number;
   /** Date à partir de laquelle un congé annuel peut commencer (embauche + 6 mois). */
   dateEligibilite?: string | null;
+  /**
+   * v105 — Compteur cumulé : soldeInitial = jours acquis depuis departCompteur (1,5 j par mois complet),
+   * soldeUtilise = jours pris depuis, soldeRestant = la différence.
+   */
+  cumule?: boolean;
+  departCompteur?: string | null;
+  moisAcquis?: number | null;
 }
 
 export interface DemanderCongeCommand {

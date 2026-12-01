@@ -12,11 +12,13 @@
 
   <div class="ce-solde-grid" *ngIf="solde">
     <div class="ce-solde-card">
-      <span class="ce-solde-label">Solde initial</span>
+      <span class="ce-solde-label">{{ solde.cumule ? 'Acquis' : 'Solde initial' }}</span>
       <span class="ce-solde-value">{{ solde.soldeInitial }} <small>jours</small></span>
+      <!-- v105 : compteur cumulé, 1,5 j par mois complet depuis l'ancienneté -->
+      <small class="ce-solde-sub" *ngIf="solde.cumule && solde.departCompteur">{{ solde.moisAcquis }} mois depuis le {{ solde.departCompteur | date:'dd/MM/yyyy' }}</small>
     </div>
     <div class="ce-solde-card">
-      <span class="ce-solde-label">Utilisé</span>
+      <span class="ce-solde-label">{{ solde.cumule ? 'Pris' : 'Utilisé' }}</span>
       <span class="ce-solde-value used">{{ solde.soldeUtilise }} <small>jours</small></span>
     </div>
     <div class="ce-solde-card highlight">
@@ -25,8 +27,8 @@
       <div class="ce-progress-bar"><div class="ce-progress-fill" [style.width.%]="getSoldePercent()"></div></div>
     </div>
     <div class="ce-solde-card">
-      <span class="ce-solde-label">Année</span>
-      <span class="ce-solde-value">{{ solde.annee }}</span>
+      <span class="ce-solde-label">{{ solde.cumule ? 'Compteur' : 'Année' }}</span>
+      <span class="ce-solde-value">{{ solde.cumule ? 'Cumulé' : solde.annee }}</span>
     </div>
   </div>
 
@@ -175,6 +177,7 @@
               <span><i class="lg lg-sel"></i>Votre sélection</span>
             </div>
             <div class="ce-cal-selection" *ngIf="resumeSelection as r">{{ r }}</div>
+            <div class="ce-cal-selection ce-cal-decompte" *ngIf="decompteLibelle as dl" role="status">{{ dl }}</div>
             <p class="ce-cal-hint">
               <span *ngIf="quotaCellule !== null">
                 Quota {{ celluleNom || 'de votre cellule' }} : {{ quotaCellule }} absent(s) simultané(s) sur {{ effectifCellule }} personne(s).

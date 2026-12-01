@@ -1,3 +1,4 @@
+using Conge.Application.Abstractions;
 using Conge.Application.Contracts;
 using Conge.Application.Services;
 using Conge.Domain.Entities;
@@ -24,7 +25,8 @@ public sealed class ModifierCongeHandler(
     IUnitOfWork unitOfWork,
     ICongeEventPublisher publisher,
     CongeReglesService regles,
-    CongeValidationFinalizer finalizer) : IRequestHandler<ModifierCongeCommand, ModifierCongeResult>
+    CongeValidationFinalizer finalizer,
+    ICalendrierSamedisProvider? samedis = null) : IRequestHandler<ModifierCongeCommand, ModifierCongeResult>
 {
     public async Task<ModifierCongeResult> Handle(ModifierCongeCommand request, CancellationToken ct)
     {
@@ -36,13 +38,19 @@ public sealed class ModifierCongeHandler(
         var acteurRole = NormaliserRole(request.ActeurRole ?? acteur?.Role);
         var statut = demande.Statut;
 
+        // v99 : même décompte qu'à la création (samedis travaillés, dimanches et fériés exclus).
+        var calendrier = demande.TypeConge == TypeConge.Annuel && request.DateFin is { } finDemandee
+            ? await DecompteCongeService.ObtenirAsync(samedis, demande.EmployeId, request.DateDebut, finDemandee, ct)
+            : null;
+
         var ancien = demande.Modifier(
             request.DateDebut,
             request.DateFin,
             request.ActeurId,
             acteur?.NomComplet,
             acteurRole,
-            request.Commentaire);
+            request.Commentaire,
+            samedis: calendrier);
 
         // Contrôles sur la nouvelle période (rien n'est enregistré si l'un d'eux échoue).
         if (demande.TypeConge == TypeConge.Annuel

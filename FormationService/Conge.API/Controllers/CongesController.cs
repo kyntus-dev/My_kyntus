@@ -637,6 +637,31 @@ public class CongesController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// v99 — GET /api/conges/employe/{employeId}/decompte?du=aaaa-mm-jj&amp;au=aaaa-mm-jj — jours qui seront
+    /// décomptés pour un congé annuel sur cette période : dimanches, samedis non travaillés (selon le
+    /// Planning) et jours fériés exclus. Rien n'est enregistré. Mêmes droits que le solde.
+    /// </summary>
+    [HttpGet("employe/{employeId:guid}/decompte")]
+    public async Task<IActionResult> GetDecompte(
+        Guid employeId,
+        [FromQuery] DateTime? du,
+        [FromQuery] DateTime? au,
+        [FromServices] DecompteCongeService decompte,
+        CancellationToken ct)
+    {
+        if (du is null || au is null)
+            return BadRequest(new { message = "Les dates « du » et « au » sont obligatoires." });
+        if (Math.Abs((au.Value.Date - du.Value.Date).TotalDays) > 400)
+            return BadRequest(new { message = "Période trop longue (400 jours au plus)." });
+
+        var access = await ResolveEmployeAccessAsync(employeId, ct);
+        if (access.Error is not null)
+            return access.Error;
+
+        return Ok(await decompte.CalculerAsync(access.CanonicalId, du.Value, au.Value, ct));
+    }
+
     private Guid? RequireActorId() => User.GetSubjectId();
 
     private async Task<IActionResult?> EnsureLeaveValidationIamAsync(CancellationToken ct)

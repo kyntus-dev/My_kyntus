@@ -21,7 +21,14 @@ namespace Planning.Infrastructure.Services
             { ContractType.CDD,     30 },
             { ContractType.Stage,   15 },
             { ContractType.ANAPEC,  0 },
+            { ContractType.ContratService, 0 },   // v104 : auto-entrepreneur, pas de période d'essai
         };
+
+        /// <summary>
+        /// v104 — Types dont la date de fin est obligatoire. Le CDI et le contrat de service
+        /// (auto-entrepreneur) n'en exigent pas.
+        /// </summary>
+        public static bool FinObligatoire(ContractType type) => ContractTypes.FinObligatoire(type);
 
         public ContractService(AppDbContext context)
         {
@@ -127,10 +134,10 @@ namespace Planning.Infrastructure.Services
 
         public async Task<ContractResponseDto> CreateContractAsync(CreateContractDto dto)
         {
-            if (dto.Type != ContractType.CDI && dto.EndDate == null)
+            if (FinObligatoire(dto.Type) && dto.EndDate == null)
                 throw new ArgumentException($"EndDate est obligatoire pour le type {dto.Type}.");
 
-            int probationDays = dto.ProbationDays ?? DefaultProbationDays[dto.Type];
+            int probationDays = dto.ProbationDays ?? DefaultProbationDays.GetValueOrDefault(dto.Type, 0);
             var probationStart = await ResolveProbationStartDateAsync(dto.UserId, dto.StartDate);
             DateTime? probationEndDate = probationDays > 0
                 ? probationStart.AddDays(probationDays)
@@ -167,10 +174,19 @@ namespace Planning.Infrastructure.Services
 
             if (contract == null) return null;
 
+            // v104 : la date de début se corrige à la main depuis la fiche (la période d'essai suit).
+            if (dto.StartDate.HasValue && dto.StartDate.Value.Date != contract.StartDate.Date)
+            {
+                contract.StartDate = DateTime.SpecifyKind(dto.StartDate.Value.Date, DateTimeKind.Unspecified);
+                if (!dto.Type.HasValue && contract.ProbationDays is > 0)
+                    contract.ProbationEndDate =
+                        (await ResolveProbationStartDateAsync(contract.UserId, contract.StartDate)).AddDays(contract.ProbationDays.Value);
+            }
+
             if (dto.Type.HasValue)
             {
                 contract.Type = dto.Type.Value;
-                int probDays = dto.ProbationDays ?? DefaultProbationDays[dto.Type.Value];
+                int probDays = dto.ProbationDays ?? DefaultProbationDays.GetValueOrDefault(dto.Type.Value, 0);
                 contract.ProbationDays = probDays;
                 contract.ProbationEndDate = probDays > 0
                     ? (await ResolveProbationStartDateAsync(contract.UserId, contract.StartDate)).AddDays(probDays)

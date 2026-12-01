@@ -38,6 +38,9 @@ public static class PlatformAccessCatalog
     private static readonly string[] Admin = ["Admin"];
     private static readonly string[] AdminRh = ["Admin", "RH"];
     private static readonly string[] AdminAudit = ["Admin", "Audit"];
+    /// <summary>v100 — Planning de l'encadrement : l'encadrement lui-même, formation et qualité comprises.</summary>
+    private static readonly string[] PlanningEncadrementVoir =
+        ["Admin", "RH", "Audit", "RP", "Superviseur", "Référent technique", "Formateur", "Equipe_Formation", "Qualiticien"];
     private static readonly string[] TeamLead =
     [
         "Admin", "RH", "Manager", "Superviseur", "Coach", "Référent technique", "RP"
@@ -144,6 +147,11 @@ public static class PlatformAccessCatalog
         // Planning IT : chaque membre IT saisit ses horaires (Agir) et voit ceux des collègues ;
         // « Configurer » = corriger les horaires de n'importe quel membre.
         S("planning-it", "Planning IT", "Planification", View: ["Admin", .. EquipeIt], Act: EquipeIt, Configure: Admin),
+
+        // v100 — Planning managérial (v101 : nouveau nom du planning de l'encadrement), un par pôle (RP, superviseurs, référents techniques, formateurs,
+        // qualiticiens) : chacun consulte les semaines publiées de son pôle ; Agir = générer, corriger,
+        // publier ; Configurer = horaires, minimums et membres du pôle.
+        S("planning-encadrement", "Planning managérial", "Planification", View: PlanningEncadrementVoir, Act: RhChefProjet, Configure: RhChefProjet),
 
         S("pointage.self", "Mon suivi de pointage", "Pointage", View: Self),
         S("pointage.equipe", "Pointages de l'équipe / prévu-réalisé", "Pointage", View: TeamLead),
@@ -309,7 +317,10 @@ public static class PlatformAccessCatalog
         ["presences.encadrement", "conges.planning", "conges.planning-ajout", "conges.planning-modification", "audit.actions", "conges.modification",
          // v77 : sans cette ligne, « Voir les périmètres des autres encadrants » n'apparaîtrait
          // accordée à personne dans « Accès par rôle », pas même à l'Admin et aux RH.
-         "perimetre.global"];
+         "perimetre.global",
+         // v100 : planning de l'encadrement (Voir pour l'encadrement, formation et qualité ; Agir et
+         // Configurer pour l'Admin, les RH et les RP).
+         "planning-encadrement"];
 
     /// <summary>
     /// v67 — Rubriques retirées du catalogue : leurs lignes (« Accès par rôle », « Accès par compte »,

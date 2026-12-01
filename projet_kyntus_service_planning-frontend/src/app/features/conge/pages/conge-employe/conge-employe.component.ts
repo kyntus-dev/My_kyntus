@@ -11,12 +11,13 @@ import { UserService } from '../../../users/services/user.service';
 import { AuthService }  from '../../../../core/services/auth.service';
 import { KyntusSessionService } from '../../../../core/session/kyntus-session.service';
 import {
-  DemandeCongeDto, SoldeCongeDto, DemanderCongeCommand,
+  DecompteCongeDto, DemandeCongeDto, SoldeCongeDto, DemanderCongeCommand,
   TypeConge, TypeCongeExceptionnel, StatutDemande,
   TypeCongeLabels, StatutDemandeLabels, TypeCongeExceptionnelLabels,
   MOIS_LABELS, normalizeStatutDemande
 } from '../../../../core/models/conge.models';
 import { KyntusConfirmService } from '../../../../shared/components/kyntus-confirm/kyntus-confirm.service';
+import { resumeDecompte } from '../../lib/conge-modification.util';
 import { formatHttpErrorMessage } from '../../../../core/lib/http-error-message.util';
 
 /** Case du calendrier de demande, avec l'occupation de la cellule ce jour-là. */
@@ -174,9 +175,33 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** v99 — Décompte du serveur pour la période choisie (congé annuel), affiché avant l'envoi. */
+  decompte: DecompteCongeDto | null = null;
+  private decompteDemande = 0;
+
+  get decompteLibelle(): string | null {
+    return this.decompte ? resumeDecompte(this.decompte) : null;
+  }
+
+  rafraichirDecompte(): void {
+    const n = ++this.decompteDemande;
+    this.decompte = null;
+    if (!this.employeId || !this.form.dateDebut || this.form.typeConge !== TypeConge.Annuel) return;
+    const fin = this.form.dateFin || this.form.dateDebut;
+    this.svc.getDecompte(this.employeId, this.form.dateDebut, fin).subscribe({
+      next: (d) => {
+        if (n !== this.decompteDemande) return;
+        this.decompte = d;
+        this.cdr.detectChanges();
+      },
+      error: () => { /* le serveur décomptera à l'enregistrement */ },
+    });
+  }
+
   checkDisponibilite(): void {
     this.disponibiliteMotif = null;
     this.touchDraft();
+    this.rafraichirDecompte();
     if (!this.employeId || !this.form.dateDebut) return;
     const fin = this.form.dateFin || this.form.dateDebut;
     const debutIso = this.form.dateDebut + 'T00:00:00Z';
@@ -485,6 +510,7 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
   onTypeCongeChange(): void {
     if (this.form.typeConge !== TypeConge.Exceptionnel) this.form.typeExceptionnel = null;
     this.form.dateFin = '';
+    this.rafraichirDecompte();
     this.selectingEnd = false;
     this.touchDraft();
     this.cdr.detectChanges();
