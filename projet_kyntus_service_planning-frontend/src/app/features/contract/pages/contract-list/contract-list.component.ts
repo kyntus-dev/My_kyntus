@@ -1,6 +1,7 @@
 import { Component, OnInit, ViewEncapsulation, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { libelleTypeContrat } from '../../../../shared/components/contract-fields/contract-fields.model';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -283,9 +284,13 @@ export class ContractListComponent implements OnInit {
       CDD: 'b-cdd',
       Stage: 'b-stage',
       ANAPEC: 'b-anapec',
+      ContratService: 'b-service',
       Interim: 'b-interim',
     } as Record<string, string>)[type] ?? 'b-default';
   }
+
+  /** v104 — « Contrat de service (auto-entrepreneur) » au lieu du code. */
+  readonly libelleTypeContrat = libelleTypeContrat;
 
   statusBadge(s: string): string {
     return ({

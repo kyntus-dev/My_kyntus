@@ -73,6 +73,10 @@ public sealed class FichesReferenceService(
             throw new InvalidOperationException($"Fichier trop volumineux ({classeur.Lignes.Count} lignes, maximum {LignesMax}).");
 
         var agents = await ChargerAgentsAsync(ct);
+        // v104 : contrat le plus récent de chacun, pour l'aperçu des changements de contrat.
+        var contrats = (await db.Contracts.AsNoTracking().ToListAsync(ct))
+            .GroupBy(c => c.UserId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.StartDate).ThenByDescending(c => c.Id).First());
         var rapprochement = FicheReferenceRapprochement.Rapprocher(
             classeur.Lignes.Select(l => new FicheReferenceRapprochement.Ligne(
                 l.Numero, l.Valeurs.Agents, l.Valeurs.NumeroOrdre, l.Valeurs.Sorti(aujourdhui), l.Valeurs.DateEmbauche ?? l.Valeurs.DateAnciennete,
@@ -96,6 +100,8 @@ public sealed class FichesReferenceService(
                 modifs = FicheReference.Comparer(agent.Profil, v);
                 manquants = FicheReference.ChampsManquants(Simuler(agent.Profil, modifs));
                 if (ModifDateEmbaucheCompte(agent.HireDate, v) is { } compte) modifs.Add(compte);
+                if (FicheContratSynchro.CibleDepuis(v) is { } cibleContrat)
+                    modifs.AddRange(FicheContratSynchro.Comparer(contrats.GetValueOrDefault(agent.Id), cibleContrat));
                 avertissements.AddRange(AvertissementsEtat(agent, v, aujourdhui));
             }
             else if (r.Statut == FicheReferenceRapprochement.Nouveau)
@@ -296,7 +302,7 @@ public sealed class FichesReferenceService(
                         return;
                     }
                     fichesTraitees[cible] = numero;
-                    var maj = await MettreAJourAsync(cible, v, importId, importLe, analyse.Fichier, auteur, ct);
+                    var maj = await MettreAJourAsync(cible, v, importId, importLe, analyse.Fichier, auteur, ct, synchroContrat: true);
                     if (maj is null)
                     {
                         resultats.Add(Ligne("erreur", cible, "Fiche introuvable (supprimée depuis l'analyse ?)."));
@@ -358,7 +364,8 @@ public sealed class FichesReferenceService(
 
     /// <summary>Met à jour une fiche avec les valeurs non vides du fichier ; journalise chaque champ modifié.</summary>
     private async Task<ResultatMaj?> MettreAJourAsync(
-        int userId, FicheReference.Valeurs v, Guid importId, DateTime importLe, string fichier, string auteur, CancellationToken ct)
+        int userId, FicheReference.Valeurs v, Guid importId, DateTime importLe, string fichier, string auteur, CancellationToken ct,
+        bool synchroContrat = false)
     {
         var user = await db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == userId, ct);
         if (user is null) return null;
@@ -381,12 +388,37 @@ public sealed class FichesReferenceService(
             journal.Add(Journal(m.Cle, m.Ancienne, m.Nouvelle));
         }
 
-        // La date d'embauche du compte suit celle du fichier (ancienneté, congés, nouveaux arrivants).
+        // La date du compte suit l'ancienneté du fichier (congés, annuaire, nouveaux arrivants).
         if (ModifDateEmbaucheCompte(user.HireDate, v) is { } compte)
         {
             journal.Add(Journal(compte.Cle, compte.Ancienne, compte.Nouvelle));
             modifs.Add(compte);
             user.HireDate = DateTime.SpecifyKind(DateEmbaucheCompte(v)!.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+        }
+
+        // v104 : le contrat (écran Contrats) suit le fichier — type (sous-traitants : contrat de service)
+        // et date de début ; créé s'il n'existe pas.
+        Contract? contratCree = null;
+        FicheReferenceModification? journalCreation = null;
+        if (synchroContrat && FicheContratSynchro.CibleDepuis(v) is { } cible)
+        {
+            var actuel = await db.Contracts
+                .Where(c => c.UserId == userId)
+                .OrderByDescending(c => c.StartDate).ThenByDescending(c => c.Id)
+                .FirstOrDefaultAsync(ct);
+            var (changements, cree) = FicheContratSynchro.Appliquer(userId, actuel, cible, DateOnly.FromDateTime(importLe));
+            foreach (var m in changements)
+            {
+                var j = Journal(m.Cle, m.Ancienne, m.Nouvelle);
+                journal.Add(j);
+                modifs.Add(FicheContratSynchro.Lisible(m));
+                if (m.Cle == FicheContratSynchro.ChampCreation) journalCreation = j;
+            }
+            if (cree is not null)
+            {
+                db.Contracts.Add(cree);
+                contratCree = cree;
+            }
         }
 
         var manquants = FicheReference.ChampsManquants(profil);
@@ -397,6 +429,12 @@ public sealed class FichesReferenceService(
         profil.UpdatedAt = DateTimeOffset.UtcNow;
         db.FichesReferenceModifications.AddRange(journal);
         await db.SaveChangesAsync(ct);
+        if (contratCree is not null && journalCreation is not null)
+        {
+            // L'annulation retrouve le contrat créé par son numéro.
+            journalCreation.AncienneValeur = contratCree.Id.ToString(CultureInfo.InvariantCulture);
+            await db.SaveChangesAsync(ct);
+        }
 
         // Le profil RH canonique est dans l'annuaire : sans cette poussée, sa prochaine projection
         // remettrait les anciennes valeurs dans la fiche.
@@ -465,7 +503,7 @@ public sealed class FichesReferenceService(
 
         // Selon le mode (annuaire maître ou non), une partie du profil peut ne pas avoir été reprise :
         // on complète ce qui manque, avec le même contrôle que pour une mise à jour.
-        var complement = await MettreAJourAsync(cree.Id, v, importId, importLe, fichier, auteur, ct);
+        var complement = await MettreAJourAsync(cree.Id, v, importId, importLe, fichier, auteur, ct, synchroContrat: true);
         var profil = await db.UserHrProfiles.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == cree.Id, ct);
         var renseignes = FicheReference.Champs
             .Select(c => (c, valeur: profil is null ? null : c.Lire(profil)))
@@ -543,9 +581,12 @@ public sealed class FichesReferenceService(
                 var resultat = g.Any(m => m.Champ == ChampCreation) ? "cree"
                     : g.Any(m => m.Champ == ChampDesactivation) ? "desactive" : "mis-a-jour";
                 var modifs = g.Where(m => !m.Champ.StartsWith("__", StringComparison.Ordinal))
-                    .Select(m => new ModificationFicheDto(m.Champ,
-                        m.Champ == ChampDateEmbaucheCompte ? LibelleDateEmbaucheCompte : FicheReference.Libelle(m.Champ) ?? m.Champ,
-                        m.AncienneValeur, m.NouvelleValeur))
+                    .Select(m => FicheContratSynchro.EstChampContrat(m.Champ)
+                        ? VersDto(FicheContratSynchro.Lisible(new FicheReference.Modification(m.Champ, FicheContratSynchro.Libelle(m.Champ)!,
+                            m.Champ == FicheContratSynchro.ChampCreation ? null : m.AncienneValeur, m.NouvelleValeur)))
+                        : new ModificationFicheDto(m.Champ,
+                            m.Champ == ChampDateEmbaucheCompte ? LibelleDateEmbaucheCompte : FicheReference.Libelle(m.Champ) ?? m.Champ,
+                            m.AncienneValeur, m.NouvelleValeur))
                     .ToList();
                 var annule = g.All(m => m.AnnuleeLe != null);
                 return new LigneAppliqueeFicheDto(0, g.First().Agent, resultat, g.Key, annule ? "Annulé" : null, true, modifs, [], []);
@@ -583,6 +624,13 @@ public sealed class FichesReferenceService(
             var change = false;
             foreach (var m in groupe.Where(x => x.Champ is not (ChampCreation or ChampDesactivation)))
             {
+                // v104 : contrat créé (retiré) ou modifié (remis) par l'import.
+                if (FicheContratSynchro.EstChampContrat(m.Champ))
+                {
+                    if (await AnnulerContratAsync(userId, m, ct)) restaurees++;
+                    else conservees++;
+                    continue;
+                }
                 if (m.Champ == ChampDateEmbaucheCompte)
                 {
                     if (user is not null
@@ -622,6 +670,25 @@ public sealed class FichesReferenceService(
             : $"{restaurees} valeur(s) restaurée(s).";
         if (desactivees > 0) message += $" {desactivees} fiche(s) créée(s) par l'import désactivée(s) (historique conservé).";
         return new AnnulationFichesReferenceDto(importId, restaurees, conservees, desactivees, message);
+    }
+
+    /// <summary>v104 — Annule un changement de contrat fait par l'import (sauf modifié depuis).</summary>
+    private async Task<bool> AnnulerContratAsync(int userId, FicheReferenceModification m, CancellationToken ct)
+    {
+        if (m.Champ == FicheContratSynchro.ChampCreation)
+        {
+            if (!int.TryParse(m.AncienneValeur, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)) return false;
+            var cree = await db.Contracts.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId, ct);
+            if (cree is null) return false;
+            db.Contracts.Remove(cree);
+            return true;
+        }
+        // Le contrat modifié par l'import : celui qui porte encore la valeur posée (le plus récent d'abord).
+        var contrats = await db.Contracts
+            .Where(c => c.UserId == userId)
+            .OrderByDescending(c => c.StartDate).ThenByDescending(c => c.Id)
+            .ToListAsync(ct);
+        return contrats.Any(c => FicheContratSynchro.Restaurer(c, m.Champ, m.AncienneValeur, m.NouvelleValeur));
     }
 
     // ── Complétude ───────────────────────────────────────────────────────────────────────────
@@ -792,13 +859,14 @@ public sealed class FichesReferenceService(
     private static bool EstCompteTechnique(string? role) =>
         role is not null && role.Contains("admin", StringComparison.OrdinalIgnoreCase);
 
-    private const string LibelleDateEmbaucheCompte = "Date d'embauche du compte";
+    private const string LibelleDateEmbaucheCompte = "Date d'ancienneté du compte (congés)";
 
     /// <summary>
-    /// Date d'embauche du compte : la date d'embauche du fichier ; à défaut (fichier des entrepreneurs),
-    /// sa date d'entrée.
+    /// Date du compte qui sert aux congés (6 mois d'ancienneté, bonus tous les 5 ans) et à l'annuaire.
+    /// v104 : la date d'ancienneté du fichier ; à défaut sa date d'embauche, puis (fichier des
+    /// entrepreneurs) sa date d'entrée. Avant la v104 : la date d'embauche.
     /// </summary>
-    private static DateOnly? DateEmbaucheCompte(FicheReference.Valeurs v) => v.DateEmbauche ?? v.DateEntree;
+    private static DateOnly? DateEmbaucheCompte(FicheReference.Valeurs v) => v.DateAnciennete ?? v.DateEmbauche ?? v.DateEntree;
 
     private static FicheReference.Modification? ModifDateEmbaucheCompte(DateTime hireDate, FicheReference.Valeurs v) =>
         DateEmbaucheCompte(v) is DateOnly embauche && DateOnly.FromDateTime(hireDate) != embauche

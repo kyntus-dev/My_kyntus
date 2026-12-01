@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
-  DemandeCongeDto, SoldeCongeDto, DemanderCongeCommand,
+  DemandeCongeDto, DecompteCongeDto, SoldeCongeDto, DemanderCongeCommand,
   ValiderCongeRequest, RefuserCongeRequest, StatutDemande,
   PeriodesInterditesDto, PeriodesInterditesScopesDto, QuotaCongeServiceDto, CongeDisponibiliteDto,
   EquipeCongesDto, CongeDisponibiliteMoisDto, CelluleCongesDto, CongeWorkflowDto,
@@ -19,6 +19,12 @@ export class CongeService {
   getDemandesByEmploye(employeId: string, statut?: StatutDemande): Observable<DemandeCongeDto[]> {
     const params = statut !== undefined ? `?statut=${statut}` : '';
     return this.http.get<DemandeCongeDto[]>(`${this.base}/employe/${employeId}${params}`);
+  }
+
+  /** v99 — Jours qui seront décomptés pour un congé annuel sur cette période (rien n'est enregistré). */
+  getDecompte(employeId: string, du: string, au: string): Observable<DecompteCongeDto> {
+    const q = `?du=${encodeURIComponent(du.slice(0, 10))}&au=${encodeURIComponent(au.slice(0, 10))}`;
+    return this.http.get<DecompteCongeDto>(`${this.base}/employe/${employeId}/decompte${q}`);
   }
 
   getSolde(employeId: string, annee?: number): Observable<SoldeCongeDto> {

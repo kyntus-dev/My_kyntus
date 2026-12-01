@@ -121,6 +121,21 @@ export const ROLE_SETS = {
   congesRhConfig: [KyntusRoleNames.Admin, KyntusRoleNames.RH] as string[],
   /** Planning IT : membres de la cellule IT et Admin (affinable dans « Accès par rôle »). */
   planningIt: [KyntusRoleNames.Admin, ...IT_ROLES] as string[],
+  /** v100 — Planning de l'encadrement : l'encadrement lui-même, formation et qualité comprises. */
+  planningEncadrement: [
+    KyntusRoleNames.Admin,
+    KyntusRoleNames.RH,
+    KyntusRoleNames.Audit,
+    KyntusRoleNames.Rp,
+    KyntusRoleNames.ChefDeProjet,
+    KyntusRoleNames.Superviseur,
+    KyntusRoleNames.Manager,
+    KyntusRoleNames.ReferentTechnique,
+    KyntusRoleNames.Coach,
+    KyntusRoleNames.Formateur,
+    KyntusRoleNames.EquipeFormation,
+    KyntusRoleNames.Qualiticien,
+  ] as string[],
   /** Congés de l'équipe : responsables d'équipe (périmètre organisation RH), RH et Admin. */
   congesEquipe: [
     KyntusRoleNames.Admin,

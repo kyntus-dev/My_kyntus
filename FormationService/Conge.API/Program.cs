@@ -66,6 +66,23 @@ builder.Services.AddScoped<DirectoryOrgCatalog>(sp =>
 });
 builder.Services.AddScoped<IDirectoryOrgCatalog>(sp => sp.GetRequiredService<DirectoryOrgCatalog>());
 builder.Services.AddScoped<IEmployeSnapshotEnsure, EmployeSnapshotEnsure>();
+// v95 — Reprise de l'historique des congés HTEL (Admin / RH) : lecture de l'API HTEL, aucun envoi.
+builder.Services.AddHttpClient("htel-conges", c => c.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddScoped<Conge.Infrastructure.Services.ImportCongesHtelService>();
+// v99 — Décompte des congés : samedis travaillés lus dans le Planning (jeton de l'utilisateur transmis).
+// Planning injoignable → aucun samedi décompté, comme avant ; jamais un congé bloqué.
+builder.Services.AddScoped<Conge.Application.Services.DecompteCongeService>();
+if (!isTesting)
+{
+    var planningBaseUrl = builder.Configuration["Planning:BaseUrl"] ?? "http://planning-backend:8080/";
+    builder.Services.AddHttpClient(Conge.Infrastructure.Services.PlanningCalendrierSamedisProvider.ClientName, c =>
+    {
+        c.BaseAddress = new Uri(planningBaseUrl.TrimEnd('/') + "/");
+        c.Timeout = TimeSpan.FromSeconds(10);
+    }).AddHttpMessageHandler<DirectoryForwardAuthorizationHandler>();
+    builder.Services.AddScoped<Conge.Application.Abstractions.ICalendrierSamedisProvider,
+        Conge.Infrastructure.Services.PlanningCalendrierSamedisProvider>();
+}
 if (isTesting)
 {
     builder.Services.AddSingleton<IDirectoryEmployeeLookup, NullDirectoryEmployeeLookup>();

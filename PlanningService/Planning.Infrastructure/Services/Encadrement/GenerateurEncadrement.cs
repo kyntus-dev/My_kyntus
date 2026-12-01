@@ -1,0 +1,239 @@
+using Planning.Application.Pointage;
+using Planning.Domain.Entities;
+
+namespace Planning.Infrastructure.Services.Encadrement;
+
+/// <summary>
+/// v100 — Génération d'une semaine de planning managérial (lundi → samedi), avec les règles du
+/// planning des agents (v103 : rotation au jour le jour, comme les agents — la rotation hebdomadaire
+/// essayée en v101 / v102 est retirée) :
+/// <list type="bullet">
+/// <item><b>Jour férié</b> : personne ne travaille.</item>
+/// <item><b>Congé validé</b> : la personne est en congé.</item>
+/// <item><b>Samedi</b> : seuls les membres du groupe de la semaine travaillent (un samedi sur deux,
+/// alternance continue G1 / G2 de la v92) ; les autres sont au repos.</item>
+/// <item><b>Minimum par horaire</b> : chaque horaire reçoit d'abord son minimum (fin de service, puis
+/// ouverture, puis les autres), le reste est réparti au plus égal.</item>
+/// <item><b>Rotation</b> : la fin de service et l'ouverture vont à qui les a eues le moins (semaine en
+/// cours et semaines précédentes) ; jamais deux jours de suite sur le même horaire quand c'est évitable ;
+/// pas plus de N fois le même horaire dans la semaine. Une passe de réparation échange deux personnes
+/// du même jour quand le remplissage glouton laisse quelqu'un sur l'horaire de la veille.</item>
+/// <item><b>Cases corrigées à la main</b> : conservées telles quelles, et comptées dans les minimums.</item>
+/// </list>
+/// Fonction pure et déterministe : mêmes entrées, même planning.
+/// </summary>
+public static class GenerateurEncadrement
+{
+    public sealed record Horaire(int Id, TimeOnly Debut, TimeOnly Fin, int MinSemaine, int MinSamedi, int Ordre);
+
+    public sealed record Membre(int UserId, int GroupeSamedi);
+
+    /// <summary>Case corrigée à la main, conservée par la génération.</summary>
+    public sealed record CaseFigee(int UserId, DateOnly Jour, int? HoraireId, string Statut);
+
+    /// <summary>
+    /// Ouvertures et fins de service des semaines précédentes, pour équilibrer dans la durée.
+    /// <see cref="HorairePrecedent"/> (v101) : horaire principal de la dernière semaine, affiché seulement.
+    /// </summary>
+    public sealed record Historique(int UserId, int Ouvertures, int FinsDeService, int? HorairePrecedent = null);
+
+    public sealed record Case(int UserId, DateOnly Jour, int? HoraireId, string Statut, bool Manuel);
+
+    /// <summary>Minimum non atteint (trop peu de personnes disponibles ce jour-là).</summary>
+    public sealed record Alerte(DateOnly Jour, int HoraireId, int Minimum, int Effectif);
+
+    public sealed record Resultat(IReadOnlyList<Case> Cases, IReadOnlyList<Alerte> Alertes, int? OuvertureId, int? FinDeServiceId);
+
+    /// <summary>Les six jours planifiés : du lundi au samedi.</summary>
+    public static IReadOnlyList<DateOnly> Jours(DateOnly lundi) => Enumerable.Range(0, 6).Select(lundi.AddDays).ToList();
+
+    /// <summary>Horaire d'ouverture (début le plus tôt) et de fin de service (fin la plus tardive).</summary>
+    public static (int? Ouverture, int? FinDeService) Extremes(IReadOnlyList<Horaire> horaires)
+    {
+        if (horaires.Count < 2) return (null, null);
+        var tri = horaires.OrderBy(h => h.Ordre).ThenBy(h => h.Id).ToList();
+        int? ouverture = tri.Select(h => h.Debut).Distinct().Count() > 1
+            ? tri.OrderBy(h => h.Debut).First().Id
+            : null;
+        int? fin = tri.Select(h => h.Fin).Distinct().Count() > 1
+            ? tri.OrderByDescending(h => h.Fin).First().Id
+            : null;
+        return (ouverture, fin);
+    }
+
+    public static Resultat Generer(
+        DateOnly lundi,
+        IReadOnlyList<Membre> membres,
+        IReadOnlyList<Horaire> horaires,
+        IReadOnlySet<(int UserId, DateOnly Jour)> conges,
+        IReadOnlyList<CaseFigee> figees,
+        IReadOnlyList<Historique> historique)
+    {
+        var jours = Jours(lundi);
+        var tous = membres.OrderBy(m => m.UserId).ToList();
+        var actifs = horaires.OrderBy(h => h.Ordre).ThenBy(h => h.Id).ToList();
+        var (ouverture, finDeService) = Extremes(actifs);
+        var figeesParCle = figees
+            .Where(f => EncadrementStatuts.EstValide(f.Statut))
+            .GroupBy(f => (f.UserId, f.Jour))
+            .ToDictionary(g => g.Key, g => g.Last());
+        var hist = historique.GroupBy(h => h.UserId).ToDictionary(g => g.Key, g => g.Last());
+
+        // Plafond d'un même horaire dans la semaine (règle souple : on la dépasse plutôt que de laisser
+        // un horaire sans personne).
+        var maxMeme = actifs.Count == 0 ? int.MaxValue : Math.Max(2, (int)Math.Ceiling(6.0 / actifs.Count) + 1);
+
+        var compte = new Dictionary<(int UserId, int HoraireId), int>();
+        var ouvertures = new Dictionary<int, int>();
+        var fins = new Dictionary<int, int>();
+        var veille = new Dictionary<int, int?>();
+        var cases = new List<Case>();
+        var alertes = new List<Alerte>();
+
+        foreach (var jour in jours)
+        {
+            var samedi = jour.DayOfWeek == DayOfWeek.Saturday;
+            var groupeDuJour = samedi ? AlternanceSamedi.GroupePourSemaine(jour) : 0;
+            var ferie = JoursFeries.Nom(jour) is not null;
+            var aujourdhui = new Dictionary<int, int?>();
+            var effectif = actifs.ToDictionary(h => h.Id, _ => 0);
+            var disponibles = new List<int>();
+
+            foreach (var m in tous)
+            {
+                if (figeesParCle.TryGetValue((m.UserId, jour), out var f))
+                {
+                    var horaire = f.Statut == EncadrementStatuts.Travail && f.HoraireId is { } hid && effectif.ContainsKey(hid) ? hid : (int?)null;
+                    cases.Add(new Case(m.UserId, jour, horaire, f.Statut, true));
+                    if (horaire is { } h) { effectif[h]++; Compter(m.UserId, h); }
+                    aujourdhui[m.UserId] = horaire;
+                    continue;
+                }
+
+                if (ferie)
+                    cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Ferie, false));
+                else if (conges.Contains((m.UserId, jour)))
+                    cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Conge, false));
+                else if (samedi && m.GroupeSamedi != groupeDuJour)
+                    cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Repos, false));
+                else if (actifs.Count == 0)
+                    cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Travail, false));
+                else
+                {
+                    disponibles.Add(m.UserId);
+                    continue;
+                }
+                aujourdhui[m.UserId] = null;
+            }
+
+            if (ferie || actifs.Count == 0)
+            {
+                foreach (var (k, v) in aujourdhui) veille[k] = v;
+                continue;
+            }
+
+            // 1. Places à pourvoir par horaire : minimums d'abord (fin de service, ouverture, puis les autres),
+            //    puis répartition au plus égal.
+            int Min(Horaire h) => samedi ? h.MinSamedi : h.MinSemaine;
+            var priorite = actifs
+                .OrderBy(h => h.Id == finDeService ? 0 : h.Id == ouverture ? 1 : 2)
+                .ThenBy(h => h.Ordre).ThenBy(h => h.Id)
+                .ToList();
+            var places = actifs.ToDictionary(h => h.Id, _ => 0);
+            var reste = disponibles.Count;
+            var avance = true;
+            while (reste > 0 && avance)
+            {
+                avance = false;
+                foreach (var h in priorite)
+                {
+                    if (reste == 0) break;
+                    if (effectif[h.Id] + places[h.Id] < Min(h)) { places[h.Id]++; reste--; avance = true; }
+                }
+            }
+            while (reste > 0)
+            {
+                var cible = actifs.OrderBy(h => effectif[h.Id] + places[h.Id]).ThenBy(h => h.Ordre).ThenBy(h => h.Id).First();
+                places[cible.Id]++;
+                reste--;
+            }
+
+            // 2. Qui va où : fin de service, puis ouverture, puis les autres horaires.
+            var libres = disponibles.ToList();
+            var affecte = new Dictionary<int, int>();
+            foreach (var h in priorite)
+            {
+                for (var n = 0; n < places[h.Id] && libres.Count > 0; n++)
+                {
+                    var choisi = libres
+                        .OrderBy(u => veille.GetValueOrDefault(u) == h.Id ? 1 : 0)
+                        .ThenBy(u => compte.GetValueOrDefault((u, h.Id)) >= maxMeme ? 1 : 0)
+                        .ThenBy(u => h.Id == finDeService
+                            ? fins.GetValueOrDefault(u) + (hist.TryGetValue(u, out var a) ? a.FinsDeService : 0)
+                            : h.Id == ouverture
+                                ? ouvertures.GetValueOrDefault(u) + (hist.TryGetValue(u, out var b) ? b.Ouvertures : 0)
+                                : compte.GetValueOrDefault((u, h.Id)))
+                        .ThenBy(u => compte.GetValueOrDefault((u, h.Id)))
+                        .ThenBy(u => u)
+                        .First();
+                    libres.Remove(choisi);
+                    affecte[choisi] = h.Id;
+                }
+            }
+
+            // 3. Réparation : les derniers horaires remplis n'offrent plus de choix ; si quelqu'un retrouve
+            //    l'horaire de la veille, on l'échange avec une personne du même jour quand l'échange ne crée
+            //    de répétition pour aucun des deux. Un échange ne change aucun effectif : minimums tenus.
+            foreach (var u in affecte.Keys.OrderBy(x => x).ToList())
+            {
+                var h = affecte[u];
+                if (veille.GetValueOrDefault(u) != h) continue;
+                var partenaire = affecte.Keys
+                    .Where(v => v != u
+                        && affecte[v] != h
+                        && veille.GetValueOrDefault(v) != h
+                        && veille.GetValueOrDefault(u) != affecte[v])
+                    .OrderBy(v => v)
+                    .Select(v => (int?)v)
+                    .FirstOrDefault();
+                if (partenaire is not { } p) continue;
+                (affecte[u], affecte[p]) = (affecte[p], affecte[u]);
+            }
+
+            foreach (var (u, h) in affecte.OrderBy(x => x.Key))
+            {
+                cases.Add(new Case(u, jour, h, EncadrementStatuts.Travail, false));
+                effectif[h]++;
+                Compter(u, h);
+                aujourdhui[u] = h;
+            }
+
+            foreach (var h in actifs.Where(h => effectif[h.Id] < Min(h)))
+                alertes.Add(new Alerte(jour, h.Id, Min(h), effectif[h.Id]));
+            foreach (var (k, v) in aujourdhui) veille[k] = v;
+        }
+
+        return new Resultat(
+            cases.OrderBy(c => c.UserId).ThenBy(c => c.Jour).ToList(),
+            alertes,
+            ouverture,
+            finDeService);
+
+        void Compter(int userId, int horaireId)
+        {
+            compte[(userId, horaireId)] = compte.GetValueOrDefault((userId, horaireId)) + 1;
+            if (horaireId == finDeService) fins[userId] = fins.GetValueOrDefault(userId) + 1;
+            if (horaireId == ouverture) ouvertures[userId] = ouvertures.GetValueOrDefault(userId) + 1;
+        }
+    }
+
+    /// <summary>
+    /// Groupe du samedi à donner à un nouveau membre : celui qui compte le moins de membres
+    /// (à égalité, G1), pour garder les deux samedis équilibrés.
+    /// </summary>
+    public static int GroupePourNouveau(IEnumerable<int> groupesExistants)
+    {
+        var g = groupesExistants.ToList();
+        return g.Count(x => x == 2) < g.Count(x => x == 1) ? 2 : 1;
+    }
+}

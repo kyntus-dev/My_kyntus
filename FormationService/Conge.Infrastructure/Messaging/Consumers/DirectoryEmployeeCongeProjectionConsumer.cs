@@ -17,7 +17,8 @@ public sealed class DirectoryEmployeeCongeProjectionConsumer(
     IUnitOfWork unitOfWork,
     IMediator mediator,
     IDirectoryOrgCatalog? orgCatalog = null,
-    ILogger<DirectoryEmployeeCongeProjectionConsumer>? logger = null) : IConsumer<DirectoryEmployeeChangedMessage>
+    ILogger<DirectoryEmployeeCongeProjectionConsumer>? logger = null,
+    ISoldeCongeRepository? soldeRepo = null) : IConsumer<DirectoryEmployeeChangedMessage>
 {
     public async Task Consume(ConsumeContext<DirectoryEmployeeChangedMessage> context)
     {
@@ -63,6 +64,7 @@ public sealed class DirectoryEmployeeCongeProjectionConsumer(
 
             var previousCellule = snapshot.CelluleId;
             var previousService = snapshot.OrgServiceId;
+            var previousEmbauche = snapshot.DateEmbauche.Date;
 
             snapshot.MettreAJour(
                 msg.LastName,
@@ -78,6 +80,10 @@ public sealed class DirectoryEmployeeCongeProjectionConsumer(
                 orgServiceId,
                 msg.BusinessDepartmentId);
             employeRepo.Update(snapshot);
+
+            // v104 : date d'ancienneté corrigée (fichier RH) → droit annuel de l'année recalculé.
+            if (snapshot.DateEmbauche.Date != previousEmbauche)
+                await RecalculerDroitAnnuelAsync(snapshot, ct);
 
             await SyncOpenDemandesValidationNodeAsync(
                 snapshot,
@@ -99,6 +105,27 @@ public sealed class DirectoryEmployeeCongeProjectionConsumer(
                     employe!.EstMineur,
                     DateTime.UtcNow.Year),
                 ct);
+        }
+    }
+
+    /// <summary>
+    /// v104 — Après un changement de date d'ancienneté, le droit annuel de l'année en cours suit la
+    /// nouvelle ancienneté (bonus de 1,5 jour tous les 5 ans) ; les jours déjà pris restent comptés.
+    /// </summary>
+    private async Task RecalculerDroitAnnuelAsync(EmployeSnapshot snapshot, CancellationToken ct)
+    {
+        if (soldeRepo is null) return;
+        // v105 : avec le compteur cumulé, la lecture du solde le recalcule déjà sur la nouvelle date
+        // (le snapshot est enregistré juste après) ; sinon, droit annuel recalculé comme en v104.
+        if (await soldeRepo.GetCompteurAsync(snapshot.EmployeId, ct) is not null) return;
+        var solde = await soldeRepo.GetByEmployeAndAnneeAsync(snapshot.EmployeId, DateTime.UtcNow.Year, ct);
+        if (solde is null) return;
+        var droit = PolitiqueConge.CalculerSoldeAnnuel(snapshot.GetAncienneteAnnees(), snapshot.EstMineur);
+        if (solde.RecalculerSoldeInitial(droit))
+        {
+            soldeRepo.Update(solde);
+            logger?.LogInformation(
+                "CONGE droit annuel de {Id} recalculé après correction de l'ancienneté : {Droit} j", snapshot.EmployeId, droit);
         }
     }
 

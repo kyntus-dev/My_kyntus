@@ -22,6 +22,8 @@ namespace Planning.Application.DTOs
     public class UpdateContractDto
     {
         public ContractType? Type { get; set; }
+        /// <summary>v104 : date de début corrigée à la main depuis la fiche (null = inchangée).</summary>
+        public DateTime? StartDate { get; set; }
         public ContractStatus? Status { get; set; }  // ? enum, pas string
         public DateTime? EndDate { get; set; }
         public int? ProbationDays { get; set; }

@@ -53,6 +53,31 @@ public interface ICongeEventPublisher
         string? validateurNom = null,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// v96 — congé repris d'un historique (HTEL). Planning enregistre l'absence pour le tableau de paie,
+    /// sans régénérer les plannings déjà publiés et sans prévenir l'agent. Sans effet par défaut.
+    /// </summary>
+    Task PublishCongeHistoriqueAsync(
+        Guid employeId,
+        Guid demandeId,
+        DateTime dateDebut,
+        DateTime dateFin,
+        double nombreJours,
+        string typeConge,
+        Guid? acteurId = null,
+        string? acteurNom = null,
+        CancellationToken ct = default)
+        => Task.CompletedTask;
+
+    /// <summary>v96 — retrait silencieux d'une absence reprise d'un historique. Sans effet par défaut.</summary>
+    Task PublishCongeHistoriqueRetireAsync(
+        Guid employeId,
+        Guid demandeId,
+        Guid? acteurId = null,
+        string? acteurNom = null,
+        CancellationToken ct = default)
+        => Task.CompletedTask;
+
     Task PublishCongeDemandeAsync(
         Guid employeId,
         Guid demandeId,

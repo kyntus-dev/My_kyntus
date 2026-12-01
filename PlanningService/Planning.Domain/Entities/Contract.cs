@@ -10,7 +10,10 @@ namespace Planning.Domain.Entities
         CDI,
         CDD,
         Stage,
-        ANAPEC
+        ANAPEC,
+        // v104 : contrat de service d'un auto-entrepreneur (sous-traitant). Pas de période d'essai,
+        // date de fin facultative. Valeur ajoutée en fin d'énumération (stockée en entier).
+        ContratService
     }
 
     public enum ContractStatus

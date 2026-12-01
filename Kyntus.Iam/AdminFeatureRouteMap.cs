@@ -224,6 +224,9 @@ public static class AdminFeatureRouteMap
         yield return R("/api/planning/app-guides", Core);
         // v87 : historique personnel des indicateurs de l'accueil (chacun ne lit et n'écrit que ses valeurs).
         yield return R("/api/planning/accueil/indicateurs", Core);
+        // v99 : samedis travaillés d'un agent, lus par Congés pour le décompte (le contrôleur n'ouvre à un
+        // pilote que ses propres samedis). Sans cette règle, la règle large /api/planning le refuserait.
+        yield return R("/api/planning/samedis-travailles", Core);
         yield return R("/api/planning/pending-requests-summary", Core);
         yield return R("/api/planning/my", "planning.self", Methods.All, "View");
         // v72 : la validation consulte le planning avant de le publier.
@@ -257,6 +260,10 @@ public static class AdminFeatureRouteMap
         yield return R("/api/planning/notification-email", "admin.modules", Methods.Read, "View");
         yield return R("/api/planning/notification-email", "admin.modules", Methods.Write, "Configure");
         yield return R("/api/planning/planning-it", "planning-it");
+        // v100 — Planning de l'encadrement : horaires et membres = Configurer ; générer, corriger, publier = Agir.
+        yield return R("/api/planning/encadrement/horaires", "planning-encadrement", Methods.Write, "Configure");
+        yield return R("/api/planning/encadrement/membres", "planning-encadrement", Methods.Write, "Configure");
+        yield return R("/api/planning/encadrement", "planning-encadrement");
         yield return R("/api/planning/config", "planning.shift-config|planning.generate|planning.validation|planning.reinforcement", Methods.Read, "View");
         yield return R("/api/planning/config", "planning.shift-config", Methods.Write, "Configure");
         yield return R("/api/planning/auto-generate-settings", "planning.generate", Methods.Read, "View");
@@ -331,6 +338,8 @@ public static class AdminFeatureRouteMap
         yield return R("/api/conges/config/quotas-service", "conges.quotas", Methods.Write, "Configure");
         yield return R("/api/conges/config/workflow", Core, Methods.Read);
         yield return R("/api/conges/config/workflow", "conges.validation", Methods.Write, "Configure");
+        // v95 — Reprise de l'historique HTEL (Admin / RH ; le service vérifie aussi le rôle).
+        yield return R("/api/conges/import-htel", "conges.history", Methods.All, "View");
         yield return R("/api/conges/historique", "conges.history", Methods.Read, "View");
         yield return R("/api/conges/employe/*/historique", "conges.history|conges.self|conges.equipe", Methods.Read, "View");
         yield return R("/api/conges/rh/pending-count", Core, Methods.Read);

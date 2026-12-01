@@ -283,6 +283,11 @@ function resolveCelluleLabel(
           @if (searchQuery()) {
             <button type="button" class="scope-search-clear" (click)="clearSearch()">Effacer</button>
           }
+          <select class="scope-role-filtre" [value]="filtreRole()" (change)="choisirRole($event)" aria-label="Rôle">
+            <option value="agents">Agents</option>
+            <option value="encadrement">Encadrement</option>
+            <option value="tous">Tous les rôles</option>
+          </select>
           <span class="scope-search-count">
             {{ filteredRows().length }} / {{ rows().length }}
             @if (nbSortis() > 0) {
@@ -999,7 +1004,14 @@ function resolveCelluleLabel(
         color: var(--text-primary);
       }
 
-      .scope-search-count {
+      .scope-role-filtre {
+      border: 1px solid var(--prime-border, #d4d9e2);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 13px;
+      background: #fff;
+    }
+    .scope-search-count {
         font-size: 0.75rem;
         color: var(--text-muted);
         white-space: nowrap;
@@ -1305,9 +1317,31 @@ export class SuperviseurScopePageComponent {
     };
   });
 
+  /**
+   * v98 — Les référents techniques ne sont plus mêlés aux agents : le périmètre s'ouvre sur les
+   * agents seuls. L'encadrement reste consultable en changeant ce menu, avec son rôle et son poste.
+   */
+  readonly filtreRole = signal<'agents' | 'encadrement' | 'tous'>('agents');
+
+  choisirRole(e: Event): void {
+    const v = (e.target as HTMLSelectElement).value;
+    this.filtreRole.set(v === 'encadrement' || v === 'tous' ? v : 'agents');
+  }
+
+  /** v98 — Encadrement d'une cellule : superviseur ou référent technique (« coach » en base). */
+  private static estEncadrement(role: string): boolean {
+    const r = (role ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[_\s-]/g, '');
+    return r === 'superviseur' || r === 'referenttechnique' || r === 'coach';
+  }
+
   readonly filteredRows = computed(() => {
     const q = this.searchQuery().trim().toLowerCase();
-    const list = this.rows();
+    const choix = this.filtreRole();
+    let list = this.rows();
+    if (choix !== 'tous') {
+      const encadrement = choix === 'encadrement';
+      list = list.filter((r) => SuperviseurScopePageComponent.estEncadrement(r.role) === encadrement);
+    }
     if (!q) return list;
     return list.filter((r) => this.rowMatchesSearch(r, q));
   });

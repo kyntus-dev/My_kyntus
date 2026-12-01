@@ -37,6 +37,7 @@ public static class EmployeeImportHrProfileMapper
         { ContractType.CDD, 30 },
         { ContractType.Stage, 15 },
         { ContractType.ANAPEC, 0 },
+        { ContractType.ContratService, 0 },
     };
 
     public static bool HasAnyHrField(IReadOnlyDictionary<string, string?> mapped) =>
@@ -120,7 +121,7 @@ public static class EmployeeImportHrProfileMapper
             else
             {
                 throw new InvalidOperationException(
-                    "Type de contrat manquant ou invalide (CDI, CDD, Stage, ANAPEC).");
+                    "Type de contrat manquant ou invalide (CDI, CDD, Stage, ANAPEC, Contrat de service).");
             }
         }
 
@@ -132,7 +133,7 @@ public static class EmployeeImportHrProfileMapper
             endDate = parsedEnd;
         }
 
-        if (contractType != ContractType.CDI && endDate is null)
+        if (ContractTypes.FinObligatoire(contractType) && endDate is null)
         {
             throw new InvalidOperationException(
                 $"Date fin contrat obligatoire pour le type {contractType}.");
@@ -481,8 +482,10 @@ public static class EmployeeImportHrProfileMapper
             "cdd" => Set(ContractType.CDD, out type),
             "stage" => Set(ContractType.Stage, out type),
             "anapec" => Set(ContractType.ANAPEC, out type),
+            // v104 : contrat de service (auto-entrepreneur) et écritures des fichiers RH (CDD-CDI, CI-Anapec…).
+            _ when ContractTypes.DepuisTexte(raw) is { } lu => Set(lu, out type),
             _ => throw new InvalidOperationException(
-                $"Type de contrat invalide « {raw.Trim()} » : CDI, CDD, Stage ou ANAPEC.")
+                $"Type de contrat invalide « {raw.Trim()} » : CDI, CDD, Stage, ANAPEC ou Contrat de service.")
         };
     }
 

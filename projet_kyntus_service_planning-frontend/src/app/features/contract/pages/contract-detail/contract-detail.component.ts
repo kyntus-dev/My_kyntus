@@ -7,6 +7,7 @@ import { ContractService, ContractResponse } from '../../services/contract.servi
 import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kyntus-page-header.component';
 import { LucideIconComponent } from '../../../../shared/lucide-icon.component';
 import { FileText } from 'lucide';
+import { libelleTypeContrat } from '../../../../shared/components/contract-fields/contract-fields.model';
 
 @Component({
   selector: 'app-contract-detail',
@@ -63,8 +64,11 @@ export class ContractDetailComponent implements OnInit {
   }
 
   typeBadge(type: string): string {
-    return ({ CDI: 'b-cdi', CDD: 'b-cdd', Stage: 'b-stage', Interim: 'b-interim' } as any)[type] ?? '';
+    return ({ CDI: 'b-cdi', CDD: 'b-cdd', Stage: 'b-stage', Interim: 'b-interim', ContratService: 'b-service' } as any)[type] ?? '';
   }
+
+  /** v104 */
+  readonly libelleTypeContrat = libelleTypeContrat;
 
   statusBadge(s: string): string {
     return ({

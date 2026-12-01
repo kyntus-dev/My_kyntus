@@ -307,6 +307,9 @@ services:
       Directory__BaseUrl: http://employee-directory-backend:8080/
       KYNTUS_CONGE_DEMO_SEED: ${KYNTUS_CONGE_DEMO_SEED:-false}
       KYNTUS_DEMO_ENRICHMENT: ${KYNTUS_DEMO_ENRICHMENT:-false}
+      # v95 — Historique des congés HTEL (lecture seule) : adresse et clé facultatives.
+      Htel__CongesUrl: ${HTEL_CONGES_URL:-https://htel-groupe.fr/v2_api_conges.php}
+      Htel__ApiKey: ${HTEL_API_KEY:-}
       <<: [*kyntus-jwt, *kyntus-rabbitmq, *kyntus-redis]
     ports:
       - "8540:8080"

@@ -199,6 +199,13 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   { id: 'planning.publish', label: 'Publier un planning (2e validation)', module: 'Planification', view: ADMIN_RH, validate: ADMIN_RH },
 
   { id: 'planning-it', label: 'Planning IT', module: 'Planification', view: [KyntusRoleNames.Admin, KyntusRoleNames.Ingenieur, KyntusRoleNames.SupportIt], act: [KyntusRoleNames.Ingenieur, KyntusRoleNames.SupportIt], configure: ADMIN },
+  // v100 — Planning de l'encadrement (un par pôle) : l'encadrement, la formation et la qualité le consultent ;
+  // Agir = générer, corriger, publier ; Configurer = horaires, minimums et membres.
+  {
+    id: 'planning-encadrement', label: 'Planning managérial', module: 'Planification',
+    view: [...ADMIN_RH, KyntusRoleNames.Audit, KyntusRoleNames.Rp, KyntusRoleNames.ChefDeProjet, KyntusRoleNames.Superviseur, KyntusRoleNames.ReferentTechnique, KyntusRoleNames.Formateur, KyntusRoleNames.EquipeFormation, KyntusRoleNames.Qualiticien],
+    act: RH_CHEF_PROJET, configure: RH_CHEF_PROJET,
+  },
 
   { id: 'pointage.self', label: 'Mon suivi de pointage', module: 'Pointage', view: SELF, defaultScope: 'Self' },
   // v67 : « Heure de sortie » n'est plus une rubrique (ni la page, ni « Accès Heure de sortie ») : seul le

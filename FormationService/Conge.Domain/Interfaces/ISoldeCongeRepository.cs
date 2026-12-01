@@ -9,6 +9,19 @@ public interface ISoldeCongeRepository
     Task<IEnumerable<SoldeConge>> GetAllByEmployeAsync(Guid employeId, CancellationToken ct = default);
     Task AddAsync(SoldeConge solde, CancellationToken ct = default);
     void Update(SoldeConge solde);
+
+    /// <summary>
+    /// v105 — Compteur cumulé de l'employé (null : compteur pas encore ouvert, faute d'historique HTEL
+    /// repris — le solde annuel d'avant s'applique).
+    /// </summary>
+    Task<CompteurCongesEtat?> GetCompteurAsync(Guid employeId, CancellationToken ct = default) =>
+        Task.FromResult<CompteurCongesEtat?>(null);
+}
+
+/// <summary>v105 — État du compteur cumulé : départ, mois acquis, jours acquis, pris et restants.</summary>
+public sealed record CompteurCongesEtat(DateOnly Depart, int Mois, double Acquis, double Pris)
+{
+    public double Restant => Math.Round(Acquis - Pris, 2);
 }
 
 public interface IEmployeSnapshotRepository

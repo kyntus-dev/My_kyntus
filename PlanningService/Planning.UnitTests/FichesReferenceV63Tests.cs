@@ -260,7 +260,8 @@ public class FichesReferenceV63Tests
         Assert.Equal(new DateOnly(1990, 5, 6), alpha.DateNaissance);
         Assert.Equal(new DateOnly(2015, 3, 2), alpha.DateEntree);
         Assert.Equal("B1", alpha.NumeroBox);
-        Assert.Equal(new DateTime(2016, 1, 4), (await db.Users.AsNoTracking().SingleAsync(u => u.Id == 1)).HireDate.Date);
+        // v104 : la date du compte (congés) suit l'ancienneté du fichier (02/03/2015), plus l'embauche (04/01/2016).
+        Assert.Equal(new DateTime(2015, 3, 2), (await db.Users.AsNoTracking().SingleAsync(u => u.Id == 1)).HireDate.Date);
 
         var beta = await db.UserHrProfiles.AsNoTracking().SingleAsync(p => p.UserId == 2);
         Assert.Equal("Adresse fiable", beta.Adresse);       // case vide du fichier : rien d'écrasé

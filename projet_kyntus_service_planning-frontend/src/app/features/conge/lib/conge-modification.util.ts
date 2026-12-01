@@ -3,7 +3,7 @@
  * Aperçu et contrôles avant l'envoi : mêmes règles que DemandeConge.Modifier côté serveur,
  * qui reste l'arbitre (mois interdits, quota, chevauchement et solde n'y sont vérifiés que là).
  */
-import { StatutDemande, TypeConge, TypeCongeExceptionnel } from '../../../core/models/conge.models';
+import { DecompteCongeDto, StatutDemande, TypeConge, TypeCongeExceptionnel } from '../../../core/models/conge.models';
 
 /** Durées fixes des congés exceptionnels (PolitiqueConge côté serveur). */
 export const DUREES_EXCEPTIONNELLES: Record<TypeCongeExceptionnel, number> = {
@@ -63,7 +63,11 @@ export function finExceptionnelle(debut: string, type: TypeCongeExceptionnel): s
   return versIso(utc(iso(debut)) + (duree - 1) * 86_400_000);
 }
 
-/** Nouvelle période et durée telles que le serveur les calculera. */
+/**
+ * Nouvelle période et durée estimée (lundi → vendredi). v99 : le décompte exact (samedis travaillés,
+ * jours fériés) est demandé au serveur et c'est lui que l'écran affiche ; cette estimation ne sert
+ * plus qu'aux contrôles de forme avant l'envoi.
+ */
 export function apercuModification(
   d: DemandeModifiable,
   debut: string,
@@ -97,4 +101,28 @@ export function controlerModification(
     return `Les dates sont identiques (du ${fr(p.debut)} au ${fr(p.fin)}) : rien à modifier.`;
   }
   return null;
+}
+
+/** v99 — « 6 », « 6,5 » : nombre de jours à la française. */
+export function nombreJours(n: number): string {
+  return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(n);
+}
+
+/**
+ * v99 — Détail d'un décompte en une ligne : ce qui a été exclu et pourquoi.
+ * « 6 jour(s) décompté(s) — 1 dimanche, 1 samedi non travaillé exclus · Noël exclu ».
+ */
+export function resumeDecompte(d: DecompteCongeDto): string {
+  const exclus: string[] = [];
+  if (d.dimanchesExclus) exclus.push(`${d.dimanchesExclus} dimanche${d.dimanchesExclus > 1 ? 's' : ''}`);
+  if (d.samedisOffExclus) exclus.push(`${d.samedisOffExclus} samedi${d.samedisOffExclus > 1 ? 's' : ''} non travaillé${d.samedisOffExclus > 1 ? 's' : ''}`);
+  const morceaux = [`${nombreJours(d.jours)} jour(s) décompté(s)`];
+  if (exclus.length) morceaux.push(`${exclus.join(', ')} exclu${exclus.length > 1 || d.dimanchesExclus + d.samedisOffExclus > 1 ? 's' : ''}`);
+  if (d.samedisDecomptes > 0) morceaux.push(`${nombreJours(d.samedisDecomptes)} j de samedi travaillé compté${d.samedisDecomptes > 1 ? 's' : ''}`);
+  if (d.feriesExclus?.length) morceaux.push(`férié${d.feriesExclus.length > 1 ? 's' : ''} exclu${d.feriesExclus.length > 1 ? 's' : ''} : ${d.feriesExclus.map((f) => f.nom).join(', ')}`);
+  const aUnSamedi = d.samedisOffExclus + d.samedisDecomptes > 0;
+  if (aUnSamedi && d.samedisVerifies && d.regleSamedi) morceaux.push(`samedis : ${d.regleSamedi}`);
+  let texte = morceaux[0] + (morceaux.length > 1 ? ' — ' + morceaux.slice(1).join(' · ') : '');
+  if (!d.samedisVerifies) texte += ' (planning indisponible : samedis non vérifiés)';
+  return texte;
 }

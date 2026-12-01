@@ -2,6 +2,7 @@
 using Conge.Domain.Enums;
 using Conge.Domain.Interfaces;
 using Conge.Infrastructure.Persistence;
+using Conge.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Conge.Infrastructure.Persistence.Repositories;
@@ -123,9 +124,48 @@ public class SoldeCongeRepository : ISoldeCongeRepository
 
     public SoldeCongeRepository(CongeDbContext context) => _context = context;
 
+    /// <summary>
+    /// v105 — La ligne de l'année en cours (ou à venir) porte le compteur cumulé : son restant est
+    /// « acquis depuis le départ − tous les jours pris depuis ». Toutes les vérifications (demande,
+    /// modification, validation) et l'affichage passent par ici.
+    /// </summary>
     public async Task<SoldeConge?> GetByEmployeAndAnneeAsync(Guid employeId, int annee, CancellationToken ct = default)
-        => await _context.SoldeConges
+    {
+        var solde = await _context.SoldeConges
             .FirstOrDefaultAsync(s => s.EmployeId == employeId && s.Annee == annee, ct);
+        if (solde is not null && solde.Annee >= DateTime.Today.Year && await GetCompteurAsync(employeId, ct) is { } c)
+        {
+            var autres = await _context.SoldeConges
+                .Where(s => s.EmployeId == employeId && s.Id != solde.Id && s.Annee >= c.Depart.Year)
+                .SumAsync(s => s.SoldeUtilise, ct);
+            solde.AppliquerCompteur(c.Acquis - autres);
+        }
+        return solde;
+    }
+
+    /// <summary>v105 — Compteur cumulé (null tant qu'aucun historique HTEL n'est repris).</summary>
+    public async Task<CompteurCongesEtat?> GetCompteurAsync(Guid employeId, CancellationToken ct = default)
+    {
+        var debut = await CompteurCongesParametres.LireDebutAsync(_context, ct);
+        if (debut is null) return null;
+        var employe = await _context.EmployeSnapshots.AsNoTracking()
+            .Where(e => e.EmployeId == employeId)
+            .Select(e => new { e.DateEmbauche, e.EstMineur })
+            .FirstOrDefaultAsync(ct);
+        if (employe is null) return null;
+
+        var anciennete = DateOnly.FromDateTime(employe.DateEmbauche);
+        var aujourdhui = DateOnly.FromDateTime(DateTime.Today);
+        var depart = CompteurConges.Depart(anciennete, debut.Value);
+        var pris = await _context.SoldeConges
+            .Where(s => s.EmployeId == employeId && s.Annee >= depart.Year)
+            .SumAsync(s => s.SoldeUtilise, ct);
+        return new CompteurCongesEtat(
+            depart,
+            CompteurConges.MoisComplets(depart, aujourdhui),
+            CompteurConges.Acquis(anciennete, debut.Value, aujourdhui, employe.EstMineur),
+            Math.Round(pris, 2));
+    }
 
     public async Task<IEnumerable<SoldeConge>> GetAllByEmployeAsync(Guid employeId, CancellationToken ct = default)
         => await _context.SoldeConges

@@ -70,6 +70,50 @@ public class CongeEventPublisher : ICongeEventPublisher
         }, ct);
     }
 
+    public async Task PublishCongeHistoriqueAsync(
+        Guid employeId,
+        Guid demandeId,
+        DateTime dateDebut,
+        DateTime dateFin,
+        double nombreJours,
+        string typeConge,
+        Guid? acteurId = null,
+        string? acteurNom = null,
+        CancellationToken ct = default)
+    {
+        await _publishEndpoint.Publish(new CongeValideMessage
+        {
+            DemandeId = demandeId,
+            EmployeId = employeId,
+            DateDebut = dateDebut,
+            DateFin = dateFin,
+            NombreJours = nombreJours,
+            DateValidation = DateTime.UtcNow,
+            TypeConge = typeConge,
+            ValidateurId = acteurId,
+            ValidateurNom = acteurNom,
+            HistoriqueImporte = true,
+        }, ct);
+    }
+
+    public async Task PublishCongeHistoriqueRetireAsync(
+        Guid employeId,
+        Guid demandeId,
+        Guid? acteurId = null,
+        string? acteurNom = null,
+        CancellationToken ct = default)
+    {
+        await _publishEndpoint.Publish(new CongeRefuseMessage
+        {
+            DemandeId = demandeId,
+            EmployeId = employeId,
+            Motif = "Annulation de la reprise de l'historique HTEL",
+            ValidateurId = acteurId,
+            ValidateurNom = acteurNom,
+            HistoriqueImporte = true,
+        }, ct);
+    }
+
     public Task PublishJournalAsync(JournalActionMessage message, CancellationToken ct = default)
         => _publishEndpoint.Publish(message, ct);
 

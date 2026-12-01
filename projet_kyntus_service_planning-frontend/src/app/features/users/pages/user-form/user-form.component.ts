@@ -132,6 +132,7 @@ import { KyntusToastService } from '../../../../shared/components/ui/kyntus-toas
 import { ContractFieldsComponent } from '../../../../shared/components/contract-fields/contract-fields.component';
 import {
   createEmptyContractFields,
+  finContratObligatoire,
   statusLabelToValue,
   type ContractFieldsModel,
 } from '../../../../shared/components/contract-fields/contract-fields.model';
@@ -363,7 +364,7 @@ export class UserFormComponent implements OnInit, OnDestroy {
   }
 
   private readonly defaultProbation: Record<string, number> = {
-    CDI: 90, CDD: 30, Stage: 15, ANAPEC: 0,
+    CDI: 90, CDD: 30, Stage: 15, ANAPEC: 0, ContratService: 0,
   };
 
   constructor(
@@ -1921,8 +1922,10 @@ export class UserFormComponent implements OnInit, OnDestroy {
     if (this.contractId) {
       const dto: UpdateContractDto = {
         type: this.contractDraft.type,
+        // v104 : la date de début se corrige à la main dans la fiche.
+        startDate: this.contractDraft.startDate || undefined,
         status: this.contractDraft.status,
-        endDate: this.contractDraft.type !== 'CDI' ? this.contractDraft.endDate : undefined,
+        endDate: this.contractDraft.type !== 'CDI' ? this.contractDraft.endDate || undefined : undefined,
         probationDays: this.contractDraft.probationDays ?? undefined,
         alertThresholdDays: this.contractDraft.alertThresholdDays,
         notes: this.contractDraft.notes,
@@ -3613,11 +3616,12 @@ export class UserFormComponent implements OnInit, OnDestroy {
     if (!this.contractDraft.startDate.trim()) {
       return 'La date de début du contrat est obligatoire.';
     }
-    if (this.contractDraft.type !== 'CDI' && !this.contractDraft.endDate.trim()) {
+    if (finContratObligatoire(this.contractDraft.type) && !this.contractDraft.endDate.trim()) {
       return 'La date de fin du contrat est obligatoire pour ce type.';
     }
     if (
       this.contractDraft.type !== 'CDI' &&
+      this.contractDraft.endDate.trim() &&
       this.contractDraft.endDate < this.contractDraft.startDate
     ) {
       return 'La date de fin du contrat doit être postérieure à la date de début.';

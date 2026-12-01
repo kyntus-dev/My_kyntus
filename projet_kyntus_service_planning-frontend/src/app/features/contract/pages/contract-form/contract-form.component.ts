@@ -13,6 +13,7 @@ import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kynt
 import { ContractFieldsComponent } from '../../../../shared/components/contract-fields/contract-fields.component';
 import {
   createEmptyContractFields,
+  finContratObligatoire,
   statusLabelToValue,
   type ContractFieldsModel,
 } from '../../../../shared/components/contract-fields/contract-fields.model';
@@ -271,10 +272,10 @@ export class ContractFormComponent implements OnInit {
   }
 
   private validateContractFields(): string | null {
-    if (!this.isEditMode && !this.contractFields.startDate.trim()) {
+    if (!this.contractFields.startDate.trim()) {
       return 'Date de début requise.';
     }
-    if (this.contractFields.type !== 'CDI' && !this.contractFields.endDate.trim()) {
+    if (finContratObligatoire(this.contractFields.type) && !this.contractFields.endDate.trim()) {
       return 'Date de fin requise pour ce type de contrat.';
     }
     return null;
@@ -298,8 +299,9 @@ export class ContractFormComponent implements OnInit {
     if (this.isEditMode && this.editingId) {
       const dto: UpdateContractDto = {
         type: this.contractFields.type,
+        startDate: this.contractFields.startDate || undefined,
         status: this.contractFields.status,
-        endDate: this.contractFields.type !== 'CDI' ? this.contractFields.endDate : undefined,
+        endDate: this.contractFields.type !== 'CDI' ? this.contractFields.endDate || undefined : undefined,
         probationDays: this.contractFields.probationDays ?? undefined,
         alertThresholdDays: this.contractFields.alertThresholdDays,
         notes: this.contractFields.notes,

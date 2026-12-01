@@ -21,6 +21,7 @@ public class DemanderCongeHandler : IRequestHandler<DemanderCongeCommand, Guid>
     private readonly CongeReglesService _regles;
     private readonly IEmployeSnapshotEnsure _ensure;
     private readonly LeaveRoutingService _routing;
+    private readonly ICalendrierSamedisProvider? _samedis;
 
     public DemanderCongeHandler(
         IDemandeCongeRepository demandeRepo,
@@ -30,7 +31,8 @@ public class DemanderCongeHandler : IRequestHandler<DemanderCongeCommand, Guid>
         ICongeEventPublisher eventPublisher,
         CongeReglesService regles,
         IEmployeSnapshotEnsure ensure,
-        LeaveRoutingService routing)
+        LeaveRoutingService routing,
+        ICalendrierSamedisProvider? samedis = null)
     {
         _demandeRepo = demandeRepo;
         _soldeRepo = soldeRepo;
@@ -40,6 +42,7 @@ public class DemanderCongeHandler : IRequestHandler<DemanderCongeCommand, Guid>
         _regles = regles;
         _ensure = ensure;
         _routing = routing;
+        _samedis = samedis;
     }
 
     public async Task<Guid> Handle(DemanderCongeCommand request, CancellationToken ct)
@@ -87,6 +90,10 @@ public class DemanderCongeHandler : IRequestHandler<DemanderCongeCommand, Guid>
                 request.EmployeId, DateTime.Today.Year, ct)
                 ?? throw new SoldeNotFoundException(request.EmployeId, DateTime.Today.Year);
 
+            // v99 : samedis travaillés de l'agent sur la période (Planning) ; dimanches et fériés exclus.
+            var calendrier = await DecompteCongeService.ObtenirAsync(
+                _samedis, request.EmployeId, request.DateDebut, request.DateFin, ct);
+
             demande = DemandeConge.CreerCongeAnnuel(
                 request.EmployeId,
                 validateurId,
@@ -97,7 +104,8 @@ public class DemanderCongeHandler : IRequestHandler<DemanderCongeCommand, Guid>
                 request.Motif,
                 statutInitial,
                 validationNodeId,
-                validationNodeLevel);
+                validationNodeLevel,
+                calendrier);
         }
         else if (request.TypeConge == TypeConge.Exceptionnel)
         {

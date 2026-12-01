@@ -1,6 +1,7 @@
 using Conge.Domain.Entities;
 using Conge.Domain.Interfaces;
 using Conge.Infrastructure.Persistence;
+using Conge.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -158,6 +159,27 @@ public static class CongeSchemaPatches
         {
             logger.LogWarning(ex, "CongeSchemaPatches : patch partiellement ignoré (SQLite tests ou DB non-Postgres).");
             await EnsureSeedForSqliteAsync(db, ct);
+        }
+        // v95 — Lien « période HTEL → congé MyKyntus » (historique repris de HTEL) : table ajoutée, aucune
+        // table existante modifiée. Elle évite d'importer deux fois la même période et permet l'annulation.
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(ImportCongesHtelSql.CreerTable, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "CongeSchemaPatches : table conges_htel_importes non créée.");
+        }
+        // v105 — Compteur cumulé des congés : début de l'historique repris de l'API HTEL (table ajoutée,
+        // aucune table existante modifiée). Première fois : la plus ancienne année déjà reprise.
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(Conge.Infrastructure.Services.CompteurCongesParametres.CreerTable, ct);
+            await db.Database.ExecuteSqlRawAsync(Conge.Infrastructure.Services.CompteurCongesParametres.InitialiserDepuisHistorique, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "CongeSchemaPatches : table conges_parametres non créée.");
         }
     }
 

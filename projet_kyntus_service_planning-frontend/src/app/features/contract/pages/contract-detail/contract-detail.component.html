@@ -34,7 +34,7 @@
           <div class="hero-info">
             <h2>{{ contract.userFullName }}</h2>
             <div class="hero-badges">
-              <span class="badge-type" [ngClass]="typeBadge(contract.type)">{{ contract.type }}</span>
+              <span class="badge-type" [ngClass]="typeBadge(contract.type)">{{ libelleTypeContrat(contract.type) }}</span>
               <span class="badge-status" [ngClass]="statusBadge(contract.status)">{{ contract.status }}</span>
             </div>
           </div>

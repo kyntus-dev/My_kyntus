@@ -9,6 +9,7 @@
 .ce-solde-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-card, 0.875rem); padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
 .ce-solde-card.highlight { border-color: var(--blue-600); background: color-mix(in srgb, var(--blue-600) 8%, var(--bg-card)); }
 .ce-solde-label { font-size: 12px; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: .5px; }
+.ce-solde-sub { display: block; margin-top: 4px; font-size: 11px; color: var(--text-muted); } /* v105 */
 .ce-solde-value { font-size: 28px; font-weight: 700; color: var(--text-primary); }
 .ce-solde-value small { font-size: 13px; color: var(--text-muted); font-weight: 400; }
 .ce-solde-value.used { color: var(--warning-text); }

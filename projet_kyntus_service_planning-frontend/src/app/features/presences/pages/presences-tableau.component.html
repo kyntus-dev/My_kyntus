@@ -55,6 +55,10 @@
         <option value="non-contractuel">Formation non contractuelle ({{ nbFormationNonContractuel() }})</option>
         <option value="non">Hors formation</option>
       </select>
+      <!-- v101 : même filtre que l'export de paie — pilotes par défaut. -->
+      <select class="ku-input" [ngModel]="filtres().role ?? ''" (ngModelChange)="filtrer({ role: $event })" aria-label="Rôle">
+        @for (r of rolesPresence; track r.valeur) { <option [value]="r.valeur">{{ r.libelle }}</option> }
+      </select>
       @if (filtreEncadrement()) {
         <select class="ku-input" [ngModel]="filtres().superviseurs" (ngModelChange)="filtrer({ superviseurs: $event })" aria-label="Superviseurs">
           <option value="">Superviseurs : —</option>
@@ -72,7 +76,7 @@
       </select>
       <label class="ku-check pz-atraiter"><input type="checkbox" [ngModel]="filtres().aTraiter" (ngModelChange)="filtrer({ aTraiter: $event })" /> À traiter seulement</label>
       <button type="button" class="ku-btn ku-btn--ghost ku-btn--sm" (click)="reinitialiser()">Réinitialiser</button>
-      <span class="pz-compte">{{ agents().length }} / {{ totalAgents() }} agents</span>
+      <span class="pz-compte">{{ agents().length }} / {{ totalAgents() }} {{ filtres().role === 'pilote' ? 'pilotes' : 'personnes' }}</span>
     </div>
 
     @if (filtreEncadrement() && (filtres().superviseurs || filtres().referents)) {

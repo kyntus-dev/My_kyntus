@@ -55,7 +55,8 @@ public class DemandeConge
         string? motif = null,
         StatutDemande statutInitial = StatutDemande.EnAttente,
         string? validationNodeId = null,
-        string? validationNodeLevel = null)
+        string? validationNodeLevel = null,
+        CalendrierSamedis? samedis = null)
     {
         if (!employe.EstEligibleCongeAnnuel(dateDebut))
         {
@@ -71,7 +72,8 @@ public class DemandeConge
         if (dateDebut.Date < DateTime.UtcNow.Date)
             throw new ArgumentException("La date de début ne peut pas être dans le passé.");
 
-        var nombreJours = PolitiqueConge.CompterJoursOuvrables(dateDebut, dateFin);
+        // v99 : dimanches, samedis non travaillés et jours fériés exclus.
+        var nombreJours = PolitiqueConge.DecompterJours(dateDebut, dateFin, samedis).Jours;
 
         if (!solde.ASufficament(nombreJours))
             throw new SoldeInsuffisantException(employeId, nombreJours, solde.SoldeRestant);
@@ -95,6 +97,59 @@ public class DemandeConge
         };
 
         demande._domainEvents.Add(new CongeDemandeEvent(demande.Id, employeId, managerId, TypeConge.Annuel, nombreJours));
+        return demande;
+    }
+
+    /// <summary>
+    /// v95 — Congé déjà pris, repris de l'historique HTEL (calendrier de présence) pour la période d'avant
+    /// MyKyntus. Il entre directement « Validée » avec le nombre de jours déclaré dans HTEL : les règles de
+    /// dépôt (date passée, ancienneté, solde suffisant, jours ouvrables recalculés) ne s'appliquent pas à
+    /// un congé déjà pris. Aucun événement n'est émis : ni planning, ni présence, ni notification.
+    /// </summary>
+    public static DemandeConge ImporterHistoriqueHtel(
+        Guid employeId,
+        Guid managerId,
+        DateTime dateDebut,
+        DateTime dateFin,
+        double nombreJours,
+        string motif,
+        Guid importeurId,
+        string? importeurNom)
+    {
+        if (nombreJours <= 0)
+            throw new ArgumentException("Le nombre de jours doit être positif.");
+        if (dateFin.Date < dateDebut.Date)
+            throw new ArgumentException("La date de fin précède la date de début.");
+
+        // Colonnes « timestamp with time zone » : dates enregistrées à minuit UTC, comme à la création.
+        // Les dates viennent de HTEL (« yyyy-MM-dd », Kind=Unspecified) : sans cela, PostgreSQL refuse l'écriture.
+        var debutUtc = DateTime.SpecifyKind(dateDebut.Date, DateTimeKind.Utc);
+        var finUtc = DateTime.SpecifyKind(dateFin.Date, DateTimeKind.Utc);
+
+        var demande = new DemandeConge
+        {
+            Id = Guid.NewGuid(),
+            EmployeId = employeId,
+            ManagerId = managerId,
+            TypeConge = TypeConge.Annuel,
+            DateDebut = debutUtc,
+            DateFin = finUtc,
+            NombreJours = nombreJours,
+            Statut = StatutDemande.Validee,
+            Motif = motif,
+            DateDemande = debutUtc,
+            DateDecision = DateTime.UtcNow,
+            RhDecideurId = importeurId,
+            CommentaireRh = "Repris de l'historique HTEL",
+        };
+        demande.AppendDecision(
+            importeurId,
+            importeurNom,
+            "RH",
+            DemandeCongeDecisionActions.ImportHtel,
+            StatutDemande.Validee,
+            StatutDemande.Validee,
+            "Repris de l'historique HTEL (calendrier de présence)");
         return demande;
     }
 
@@ -331,7 +386,8 @@ public class DemandeConge
         string? acteurNom = null,
         string? acteurRole = null,
         string? commentaire = null,
-        DateTime? aujourdhui = null)
+        DateTime? aujourdhui = null,
+        CalendrierSamedis? samedis = null)
     {
         if (Statut is not (StatutDemande.EnAttente or StatutDemande.EnAttenteRh or StatutDemande.Validee))
             throw new InvalidOperationException(
@@ -349,9 +405,11 @@ public class DemandeConge
                     DateTimeKind.Utc);
                 if (fin < debut)
                     throw new ArgumentException("La date de fin doit être postérieure ou égale à la date de début.");
-                jours = PolitiqueConge.CompterJoursOuvrables(debut, fin);
+                // v99 : même décompte qu'à la création.
+                jours = PolitiqueConge.DecompterJours(debut, fin, samedis).Jours;
                 if (jours <= 0)
-                    throw new ArgumentException("La période ne contient aucun jour ouvrable.");
+                    throw new ArgumentException(
+                        "La période ne contient aucun jour décompté (dimanches, samedis non travaillés et jours fériés exclus).");
                 break;
             case TypeConge.Exceptionnel when TypeExceptionnel.HasValue:
                 var duree = PolitiqueConge.GetDureeExceptionnelle(TypeExceptionnel.Value);

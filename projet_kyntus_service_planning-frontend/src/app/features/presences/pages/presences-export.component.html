@@ -115,6 +115,13 @@
         <option value="">Toutes les cellules</option>
         @for (o of options().cellules; track o) { <option [value]="o">{{ o }}</option> }
       </select>
+      <select class="ku-input" [ngModel]="roleFiltre()" (ngModelChange)="roleFiltre.set($event)" aria-label="Rôle">
+        <option value="pilote">Pilotes</option>
+        <option value="rp">RP</option>
+        <option value="superviseur">Superviseurs</option>
+        <option value="referent">Référents techniques</option>
+        <option value="">Tous les rôles</option>
+      </select>
       <select class="ku-input" [ngModel]="contrat()" (ngModelChange)="contrat.set($event)" aria-label="Contrat">
         <option value="">Tous les contrats</option>
         <option value="Salarié">Salarié</option>

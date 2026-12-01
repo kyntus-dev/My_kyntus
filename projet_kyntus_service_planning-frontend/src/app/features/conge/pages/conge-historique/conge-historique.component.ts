@@ -15,15 +15,20 @@ import { Calendar, Pencil, RefreshCw, Search, X } from 'lucide';
 import { BodyPortalDirective } from '../../../../shared/directives/body-portal.directive';
 import { PlatformAccessService } from '../../../../core/platform-access/platform-access.service';
 import { KyntusToastService } from '../../../../shared/components/ui/kyntus-toast.service';
+import { KyntusSessionService } from '../../../../core/session/kyntus-session.service';
+import { ImportHtelCongesComponent } from '../../components/import-htel/import-htel.component';
 import {
   apercuModification,
   controlerModification,
   estModifiable,
+  nombreJours,
+  resumeDecompte,
 } from '../../lib/conge-modification.util';
 import type { User } from '../../../users/users-module';
 import type { Department } from '../../../prime/models';
 import type { OperationalDepartmentNode, OrgPoleNode } from '../../../prime/models/org-tree.types';
 import {
+  DecompteCongeDto,
   DemandeCongeDto,
   StatutDemande,
   StatutDemandeLabels,
@@ -56,7 +61,7 @@ const ORGANISATION_VIDE = {
 @Component({
   selector: 'app-conge-historique',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideIconComponent, KyntusSelectSyncDirective, KyntusPageHeaderComponent, BodyPortalDirective],
+  imports: [CommonModule, FormsModule, LucideIconComponent, KyntusSelectSyncDirective, KyntusPageHeaderComponent, BodyPortalDirective, ImportHtelCongesComponent],
   templateUrl: './conge-historique.component.html',
   styleUrls: ['./conge-historique.component.css'],
 })
@@ -69,6 +74,9 @@ export class CongeHistoriqueComponent implements OnInit {
 
   loading = false;
   error: string | null = null;
+
+  /** v95 — Reprise de l'historique HTEL : Admin et RH (le serveur le vérifie aussi). */
+  readonly repriseHtel = ['admin', 'rh'].includes(inject(KyntusSessionService).getRole().toLowerCase());
 
   allDemandes: DemandeCongeDto[] = [];
   filteredDemandes: DemandeCongeDto[] = [];
@@ -303,8 +311,36 @@ export class CongeHistoriqueComponent implements OnInit {
     this.editCommentaire = '';
     this.editErreur = null;
     this.editSaving = false;
+    this.rafraichirDecompte();
     this.cdr.detectChanges();
   }
+
+  /**
+   * v99 — Décompte exact de la nouvelle période, demandé au serveur (samedis travaillés de l'agent,
+   * jours fériés) : c'est lui qui est affiché, plus l'estimation lundi → vendredi.
+   */
+  editDecompte: DecompteCongeDto | null = null;
+  private editDecompteDemande = 0;
+
+  rafraichirDecompte(): void {
+    const n = ++this.editDecompteDemande;
+    this.editDecompte = null;
+    const d = this.editDemande;
+    if (!d || this.editExceptionnel) return;
+    const p = apercuModification(d, this.editDebut, this.editFin);
+    if (!p || p.fin < p.debut) return;
+    this.congeService.getDecompte(d.employeId, p.debut, p.fin).subscribe({
+      next: (r) => {
+        if (n !== this.editDecompteDemande) return;
+        this.editDecompte = r;
+        this.cdr.detectChanges();
+      },
+      error: () => { /* le serveur décomptera à l'enregistrement */ },
+    });
+  }
+
+  readonly resumeDecompte = resumeDecompte;
+  readonly nombreJours = nombreJours;
 
   fermerModification(): void {
     if (this.editSaving) return;
@@ -351,7 +387,7 @@ export class CongeHistoriqueComponent implements OnInit {
         const suite = d.statut === StatutDemande.Validee
           ? ' Solde et planning mis à jour, employé notifié.'
           : '';
-        this.toast.success(`Congé modifié : du ${this.formatDate(r.dateDebut)} au ${this.formatDate(r.dateFin)} (${r.nombreJours} j).${suite}`);
+        this.toast.success(`Congé modifié : du ${this.formatDate(r.dateDebut)} au ${this.formatDate(r.dateFin)} (${nombreJours(r.nombreJours)} j).${suite}`);
         this.loadData();
       },
       error: (err) => {
