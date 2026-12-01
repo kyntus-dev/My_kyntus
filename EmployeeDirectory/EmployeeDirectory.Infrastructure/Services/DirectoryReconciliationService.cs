@@ -52,7 +52,11 @@ public sealed class DirectoryReconciliationService(
 
     public async Task<DirectoryReconcileReportDto> ReconcileAsync(CancellationToken ct = default)
     {
-        var nodeDupesClosed = await write.DeduplicateActiveNodeIncumbentsAsync(null, ct);
+        // v94 — Plus de « dédoublonnage » des responsables : l'application autorise plusieurs responsables
+        // sur un même pôle, cellule ou service. Jusqu'ici, ce bouton ne gardait que le dernier inscrit et
+        // retirait les autres (périmètres des RP, référents et pilotes vidés). Les retraits passés se
+        // réinscrivent depuis « Synchro organisation › Responsables retirés par la réconciliation ».
+        const int nodeDupesClosed = 0;
         var merged = await DedupeEmployeesByEmailAsync(ct);
         var (orgBackfilled, employeesImported) = await SyncOrgAndEmployeesFromPrimeAsync(ct);
         var orgGapsFixed = await FixUnmappedOrgReferencesAsync(ct);

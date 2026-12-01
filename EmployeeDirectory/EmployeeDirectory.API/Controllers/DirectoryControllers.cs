@@ -904,6 +904,29 @@ public class DirectoryReconcileController(IMediator mediator) : ControllerBase
     public async Task<ActionResult<DirectoryReconcileReportDto>> Reconcile(CancellationToken ct) =>
         Ok(await mediator.Send(new ReconcileDirectoryCommand(), ct));
 
+    /// <summary>
+    /// v94 — Responsabilités retirées par « Lancer la réconciliation » (une ligne par retrait, avec son état
+    /// actuel). Lecture seule.
+    /// </summary>
+    [HttpGet("retraits")]
+    [Authorize(Roles = "Admin,RH")]
+    public async Task<ActionResult<IReadOnlyList<RetraitReconciliationDto>>> Retraits(CancellationToken ct) =>
+        Ok(await mediator.Send(new ListerRetraitsReconciliationQuery(), ct));
+
+    /// <summary>v94 — Réinscrit les retraits choisis (identifiants d'historique), et rien d'autre.</summary>
+    [HttpPost("retraits/restaurer")]
+    [Authorize(Roles = "Admin,RH")]
+    public async Task<ActionResult<RestaurationRetraitsDto>> RestaurerRetraits(
+        [FromBody] RestaurerRetraitsRequest body, CancellationToken ct)
+    {
+        var ids = (body?.HistoriqueIds ?? []).Where(i => i != Guid.Empty).Distinct().ToList();
+        if (ids.Count == 0)
+            return BadRequest(new { message = "Choisissez au moins une ligne à réinscrire." });
+        return Ok(await mediator.Send(new RestaurerRetraitsReconciliationCommand(ids, User.GetSubjectId()), ct));
+    }
+
+    public sealed record RestaurerRetraitsRequest(IReadOnlyList<Guid>? HistoriqueIds);
+
     /// <summary>Clôture les doublons de titulaires actifs par nœud (Kind, NodeId).</summary>
     [HttpPost("dedupe-node-incumbents")]
     [Authorize(Roles = "Admin,RH")]

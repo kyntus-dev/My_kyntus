@@ -343,6 +343,25 @@ public record DirectoryReconcileReportDto(
     /// <summary>v73 — Départs renvoyés vers Planning et Prime (agents désactivés ou sortis).</summary>
     int DeparturesRepublished = 0);
 
+/// <summary>
+/// v94 — Une responsabilité retirée par « Lancer la réconciliation ».
+/// Etat : « a-reinscrire », « deja-reinscrit », « agent-inactif », « noeud-archive », « pilote-ailleurs », « introuvable ».
+/// </summary>
+public record RetraitReconciliationDto(
+    string HistoriqueId,
+    DateTime Clic,
+    string Type,
+    string NoeudId,
+    string Noeud,
+    string PersonneId,
+    string Personne,
+    string? Email,
+    string ResteEnPlace,
+    string Etat);
+
+/// <summary>v94 — Résultat d'une réinscription : une ligne par responsabilité demandée.</summary>
+public record RestaurationRetraitsDto(int Reinscrits, int Ignores, IReadOnlyList<RetraitReconciliationDto> Lignes);
+
 // ─── HTEL techniciens (source de vérité externe) ───
 
 public record HtelTechnicienDto(int IdTechnicien, string Technicien, int Actif, string Code);
