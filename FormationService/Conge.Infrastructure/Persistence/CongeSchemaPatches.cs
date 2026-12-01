@@ -159,6 +159,16 @@ public static class CongeSchemaPatches
             logger.LogWarning(ex, "CongeSchemaPatches : patch partiellement ignoré (SQLite tests ou DB non-Postgres).");
             await EnsureSeedForSqliteAsync(db, ct);
         }
+        // v95 — Lien « période HTEL → congé MyKyntus » (historique repris de HTEL) : table ajoutée, aucune
+        // table existante modifiée. Elle évite d'importer deux fois la même période et permet l'annulation.
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(ImportCongesHtelSql.CreerTable, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "CongeSchemaPatches : table conges_htel_importes non créée.");
+        }
     }
 
     private static async Task EnsureSeedForSqliteAsync(CongeDbContext db, CancellationToken ct)

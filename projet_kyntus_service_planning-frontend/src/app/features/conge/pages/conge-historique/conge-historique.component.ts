@@ -15,6 +15,8 @@ import { Calendar, Pencil, RefreshCw, Search, X } from 'lucide';
 import { BodyPortalDirective } from '../../../../shared/directives/body-portal.directive';
 import { PlatformAccessService } from '../../../../core/platform-access/platform-access.service';
 import { KyntusToastService } from '../../../../shared/components/ui/kyntus-toast.service';
+import { KyntusSessionService } from '../../../../core/session/kyntus-session.service';
+import { ImportHtelCongesComponent } from '../../components/import-htel/import-htel.component';
 import {
   apercuModification,
   controlerModification,
@@ -56,7 +58,7 @@ const ORGANISATION_VIDE = {
 @Component({
   selector: 'app-conge-historique',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideIconComponent, KyntusSelectSyncDirective, KyntusPageHeaderComponent, BodyPortalDirective],
+  imports: [CommonModule, FormsModule, LucideIconComponent, KyntusSelectSyncDirective, KyntusPageHeaderComponent, BodyPortalDirective, ImportHtelCongesComponent],
   templateUrl: './conge-historique.component.html',
   styleUrls: ['./conge-historique.component.css'],
 })
@@ -69,6 +71,9 @@ export class CongeHistoriqueComponent implements OnInit {
 
   loading = false;
   error: string | null = null;
+
+  /** v95 — Reprise de l'historique HTEL : Admin et RH (le serveur le vérifie aussi). */
+  readonly repriseHtel = ['admin', 'rh'].includes(inject(KyntusSessionService).getRole().toLowerCase());
 
   allDemandes: DemandeCongeDto[] = [];
   filteredDemandes: DemandeCongeDto[] = [];

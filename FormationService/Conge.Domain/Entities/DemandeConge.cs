@@ -99,6 +99,54 @@ public class DemandeConge
     }
 
     /// <summary>
+    /// v95 — Congé déjà pris, repris de l'historique HTEL (calendrier de présence) pour la période d'avant
+    /// MyKyntus. Il entre directement « Validée » avec le nombre de jours déclaré dans HTEL : les règles de
+    /// dépôt (date passée, ancienneté, solde suffisant, jours ouvrables recalculés) ne s'appliquent pas à
+    /// un congé déjà pris. Aucun événement n'est émis : ni planning, ni présence, ni notification.
+    /// </summary>
+    public static DemandeConge ImporterHistoriqueHtel(
+        Guid employeId,
+        Guid managerId,
+        DateTime dateDebut,
+        DateTime dateFin,
+        double nombreJours,
+        string motif,
+        Guid importeurId,
+        string? importeurNom)
+    {
+        if (nombreJours <= 0)
+            throw new ArgumentException("Le nombre de jours doit être positif.");
+        if (dateFin.Date < dateDebut.Date)
+            throw new ArgumentException("La date de fin précède la date de début.");
+
+        var demande = new DemandeConge
+        {
+            Id = Guid.NewGuid(),
+            EmployeId = employeId,
+            ManagerId = managerId,
+            TypeConge = TypeConge.Annuel,
+            DateDebut = dateDebut.Date,
+            DateFin = dateFin.Date,
+            NombreJours = nombreJours,
+            Statut = StatutDemande.Validee,
+            Motif = motif,
+            DateDemande = dateDebut.Date,
+            DateDecision = DateTime.UtcNow,
+            RhDecideurId = importeurId,
+            CommentaireRh = "Repris de l'historique HTEL",
+        };
+        demande.AppendDecision(
+            importeurId,
+            importeurNom,
+            "RH",
+            DemandeCongeDecisionActions.ImportHtel,
+            StatutDemande.Validee,
+            StatutDemande.Validee,
+            "Repris de l'historique HTEL (calendrier de présence)");
+        return demande;
+    }
+
+    /// <summary>
     /// Crée une demande de congé exceptionnel.
     /// </summary>
     public static DemandeConge CreerCongeExceptionnel(

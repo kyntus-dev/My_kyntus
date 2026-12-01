@@ -331,6 +331,8 @@ public static class AdminFeatureRouteMap
         yield return R("/api/conges/config/quotas-service", "conges.quotas", Methods.Write, "Configure");
         yield return R("/api/conges/config/workflow", Core, Methods.Read);
         yield return R("/api/conges/config/workflow", "conges.validation", Methods.Write, "Configure");
+        // v95 — Reprise de l'historique HTEL (Admin / RH ; le service vérifie aussi le rôle).
+        yield return R("/api/conges/import-htel", "conges.history", Methods.All, "View");
         yield return R("/api/conges/historique", "conges.history", Methods.Read, "View");
         yield return R("/api/conges/employe/*/historique", "conges.history|conges.self|conges.equipe", Methods.Read, "View");
         yield return R("/api/conges/rh/pending-count", Core, Methods.Read);

@@ -1048,6 +1048,23 @@ public class DirectoryHtelController(IHtelFusionService htelFusion) : Controller
         }
     }
 
+    /// <summary>
+    /// v95 — Correspondance agents ↔ HTEL pour l'import de l'historique des congés (Conge.API) : toutes les
+    /// fiches, actives ou non, avec leur identifiant HTEL. Lecture seule, Admin et RH.
+    /// </summary>
+    [HttpGet("correspondance-conges")]
+    [Authorize(Roles = "Admin,RH")]
+    public async Task<ActionResult<IReadOnlyList<HtelCorrespondanceCongesDto>>> CorrespondanceConges(
+        [FromServices] EmployeeDirectory.Infrastructure.Persistence.DirectoryDbContext db,
+        CancellationToken ct) =>
+        Ok(await db.Employees.AsNoTracking()
+            .Select(e => new HtelCorrespondanceCongesDto(
+                e.Id, e.FirstName, e.LastName, e.Email, e.IsActive, e.IdTechnicien))
+            .ToListAsync(ct));
+
+    public sealed record HtelCorrespondanceCongesDto(
+        Guid Id, string FirstName, string LastName, string Email, bool IsActive, int? IdTechnicien);
+
     [HttpGet("liaisons")]
     [Authorize(Roles = "Admin,RH")]
     public async Task<ActionResult<HtelLiaisonsReportDto>> Liaisons(CancellationToken ct)

@@ -66,6 +66,9 @@ builder.Services.AddScoped<DirectoryOrgCatalog>(sp =>
 });
 builder.Services.AddScoped<IDirectoryOrgCatalog>(sp => sp.GetRequiredService<DirectoryOrgCatalog>());
 builder.Services.AddScoped<IEmployeSnapshotEnsure, EmployeSnapshotEnsure>();
+// v95 — Reprise de l'historique des congés HTEL (Admin / RH) : lecture de l'API HTEL, aucun envoi.
+builder.Services.AddHttpClient("htel-conges", c => c.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddScoped<Conge.Infrastructure.Services.ImportCongesHtelService>();
 if (isTesting)
 {
     builder.Services.AddSingleton<IDirectoryEmployeeLookup, NullDirectoryEmployeeLookup>();
