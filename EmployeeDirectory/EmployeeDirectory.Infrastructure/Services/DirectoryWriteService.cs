@@ -1935,4 +1935,194 @@ public sealed class DirectoryWriteService(
         null,
         e.IdTechnicien,
         e.HtelCode);
+
+    // ─── v94 — Annuler ce qu'a retiré « Lancer la réconciliation » ───
+    /// <summary>
+    /// v94 — Annuler ce qu'a retiré « Lancer la réconciliation ».
+    /// <para>
+    /// Jusqu'à la v93, la réconciliation ne gardait qu'un responsable par pôle, cellule ou service (le dernier
+    /// inscrit) et fermait les autres, alors que l'application autorise plusieurs responsables sur un même nœud.
+    /// Chaque retrait est tracé dans l'historique (motif <see cref="MotifDedoublonnage"/>). Ici, on rouvre
+    /// <b>exactement</b> la ligne fermée, sans rien retirer à personne, et on renvoie le même message que le
+    /// circuit normal d'Organisation RH, pour que Planning, Prime et Congés se remettent à jour.
+    /// </para>
+    /// <para>
+    /// Une ligne n'est jamais réinscrite si la situation a changé depuis : déjà réinscrite, agent inactif,
+    /// nœud archivé, pilote placé sur un autre service, ou personne qui a reçu une autre responsabilité.
+    /// </para>
+    /// </summary>
+    public const string MotifDedoublonnage = "Dédoublonnage unicité par nœud";
+
+    private sealed record LigneRetrait(OrgAssignmentHistory Historique, RetraitReconciliationDto Dto, OrgAssignment? Fermee);
+
+    public async Task<IReadOnlyList<RetraitReconciliationDto>> ListerRetraitsReconciliationAsync(CancellationToken ct = default) =>
+        (await AnalyserRetraitsAsync(null, ct)).Select(l => l.Dto).ToList();
+
+    public async Task<RestaurationRetraitsDto> RestaurerRetraitsReconciliationAsync(
+        IReadOnlyList<Guid> historiqueIds, Guid? changedBy, CancellationToken ct = default)
+    {
+        var ids = (historiqueIds ?? []).Where(i => i != Guid.Empty).Distinct().ToHashSet();
+        if (ids.Count == 0)
+            return new RestaurationRetraitsDto(0, 0, []);
+
+        var lignes = await AnalyserRetraitsAsync(ids, ct);
+        var now = DateTime.UtcNow;
+        var reinscrites = new List<LigneRetrait>();
+        var resultat = new List<RetraitReconciliationDto>();
+
+        foreach (var l in lignes)
+        {
+            if (l.Dto.Etat != "a-reinscrire" || l.Fermee is null)
+            {
+                resultat.Add(l.Dto);
+                continue;
+            }
+            // Même ligne, rouverte telle qu'elle était avant le clic.
+            l.Fermee.EffectiveTo = null;
+            l.Fermee.SupersededBy = null;
+            db.OrgAssignmentHistories.Add(new OrgAssignmentHistory
+            {
+                Id = Guid.NewGuid(),
+                Kind = l.Fermee.Kind,
+                NodeId = l.Fermee.NodeId,
+                NodeLevel = l.Fermee.NodeLevel,
+                PreviousEmployeeId = null,
+                NewEmployeeId = l.Fermee.EmployeeId,
+                ChangedBy = changedBy,
+                ChangeReason = $"Restauration après réconciliation du {l.Historique.ChangedAt:dd/MM/yyyy HH:mm}",
+                ChangedAt = now,
+            });
+            reinscrites.Add(l);
+            resultat.Add(l.Dto with { Etat = "reinscrit" });
+        }
+
+        if (reinscrites.Count == 0)
+            return new RestaurationRetraitsDto(0, resultat.Count, resultat);
+
+        // Une fiche vidée par la réconciliation (plus aucune responsabilité : rôle « Employee », sans pôle ni
+        // service) est ré-ancrée sur sa responsabilité rouverte la plus récente, comme le fait l'application
+        // après tout retrait. Une fiche qui n'a pas été vidée n'est pas modifiée.
+        foreach (var parPersonne in reinscrites.GroupBy(l => l.Fermee!.EmployeeId))
+        {
+            var employe = await db.Employees.FirstOrDefaultAsync(e => e.Id == parPersonne.Key, ct);
+            if (employe is null) continue;
+
+            var videe = string.Equals(employe.Role, KyntusRoleNames.Employee, StringComparison.OrdinalIgnoreCase)
+                        && string.IsNullOrWhiteSpace(employe.PoleId)
+                        && string.IsNullOrWhiteSpace(employe.CelluleId)
+                        && string.IsNullOrWhiteSpace(employe.ServiceId);
+            if (videe)
+            {
+                var principale = parPersonne.Select(l => l.Fermee!).OrderByDescending(a => a.EffectiveFrom).First();
+                await hierarchy.ApplyAssignmentToEmployeeAsync(employe, principale.Kind, principale.NodeId, ct);
+                if (employe.BusinessDepartmentId is null && !string.IsNullOrWhiteSpace(employe.PoleId))
+                {
+                    employe.BusinessDepartmentId = await db.OrgPoles.AsNoTracking()
+                        .Where(p => p.Id == employe.PoleId)
+                        .Select(p => p.BusinessDepartmentId)
+                        .FirstOrDefaultAsync(ct);
+                }
+                employe.UpdatedAt = DateTime.UtcNow;
+                await EnqueueEmployeeChangedAsync(employe, isDeleted: false, emitLegacyCreate: false, ct);
+            }
+
+            foreach (var l in parPersonne)
+            {
+                var a = l.Fermee!;
+                await outbox.EnqueueAsync(new DirectoryAssignmentChangedMessage
+                {
+                    Kind = MessagingEnumMapper.ToMessage(a.Kind),
+                    NodeId = a.NodeId,
+                    NodeLevel = MessagingEnumMapper.ToMessage(a.NodeLevel),
+                    EmployeeId = a.EmployeeId,
+                    EmployeeEmail = employe.Email,
+                    NewRole = employe.Role,
+                    Removed = false,
+                }, aggregateId: a.EmployeeId.ToString(), ct: ct);
+            }
+        }
+
+        foreach (var noeud in reinscrites.Select(l => (l.Fermee!.Kind, l.Fermee.NodeId, l.Fermee.NodeLevel)).Distinct())
+            await EnqueueResponsiblesChangedAsync(noeud.Kind, noeud.NodeId, noeud.NodeLevel, ct);
+
+        await PersistAndInvalidateAsync(ct);
+        return new RestaurationRetraitsDto(reinscrites.Count, resultat.Count - reinscrites.Count, resultat);
+    }
+
+    /// <summary>Chaque retrait de la réconciliation, avec ce qu'il est devenu depuis (lecture seule).</summary>
+    private async Task<List<LigneRetrait>> AnalyserRetraitsAsync(HashSet<Guid>? seulement, CancellationToken ct)
+    {
+        var historique = await db.OrgAssignmentHistories
+            .Where(h => h.ChangeReason == MotifDedoublonnage && h.PreviousEmployeeId != null)
+            .OrderByDescending(h => h.ChangedAt)
+            .ToListAsync(ct);
+        if (seulement is not null)
+            historique = historique.Where(h => seulement.Contains(h.Id)).ToList();
+        if (historique.Count == 0)
+            return [];
+
+        var personnesIds = historique.Select(h => h.PreviousEmployeeId!.Value).Distinct().ToList();
+        var noeudsIds = historique.Select(h => h.NodeId).Distinct().ToList();
+        var personnes = await db.Employees.AsNoTracking().Where(e => personnesIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, ct);
+        var actives = await db.OrgAssignments.AsNoTracking().Where(a => a.EffectiveTo == null).ToListAsync(ct);
+        var idsActifs = actives.Select(a => a.EmployeeId).Distinct().ToList();
+        var nomsActifs = await db.Employees.AsNoTracking()
+            .Where(e => idsActifs.Contains(e.Id))
+            .ToDictionaryAsync(e => e.Id, e => $"{e.FirstName} {e.LastName}".Trim(), ct);
+
+        var poles = await db.OrgPoles.AsNoTracking().Where(p => noeudsIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => (p.Name, p.IsArchived), ct);
+        var cellules = await db.OrgCellules.AsNoTracking().Where(c => noeudsIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => (c.Name, c.IsArchived), ct);
+        var services = await db.OrgServices.AsNoTracking().Where(s => noeudsIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => (s.Name, s.IsArchived), ct);
+        (string Nom, bool Archive) Noeud(string id) =>
+            poles.TryGetValue(id, out var p) ? p : cellules.TryGetValue(id, out var c) ? c : services.TryGetValue(id, out var s) ? s : (id, false);
+
+        // Lignes fermées par le dédoublonnage : même personne, même nœud, fermées à l'instant du clic.
+        var fermees = await db.OrgAssignments
+            .Where(a => a.EffectiveTo != null && personnesIds.Contains(a.EmployeeId) && noeudsIds.Contains(a.NodeId))
+            .ToListAsync(ct);
+
+        var lignes = new List<LigneRetrait>();
+        foreach (var h in historique)
+        {
+            var pid = h.PreviousEmployeeId!.Value;
+            personnes.TryGetValue(pid, out var p);
+            var noeud = Noeud(h.NodeId);
+            var fermee = fermees.FirstOrDefault(a => a.Kind == h.Kind && a.NodeId == h.NodeId && a.EmployeeId == pid
+                                                     && a.EffectiveTo >= h.ChangedAt.AddSeconds(-2) && a.EffectiveTo <= h.ChangedAt.AddSeconds(2));
+            var actifsDeLaPersonne = actives.Where(a => a.EmployeeId == pid).ToList();
+
+            string etat;
+            if (actives.Any(a => a.Kind == h.Kind && a.NodeId == h.NodeId && a.EmployeeId == pid)) etat = "deja-reinscrit";
+            else if (p is null || !p.IsActive) etat = "agent-inactif";
+            else if (fermee is null) etat = "introuvable";
+            else if (noeud.Archive) etat = "noeud-archive";
+            else if (h.Kind == DomainAssignmentKind.Pilote && actifsDeLaPersonne.Any(a => a.Kind == DomainAssignmentKind.Pilote))
+                etat = "pilote-ailleurs";
+            else if (actifsDeLaPersonne.Any(a => a.Kind != h.Kind)) etat = "autre-responsabilite";
+            else etat = "a-reinscrire";
+
+            var reste = string.Join(", ", actives
+                .Where(a => a.Kind == h.Kind && a.NodeId == h.NodeId)
+                .Select(a => nomsActifs.TryGetValue(a.EmployeeId, out var n) ? n : a.EmployeeId.ToString())
+                .Distinct());
+
+            lignes.Add(new LigneRetrait(h, new RetraitReconciliationDto(
+                h.Id.ToString(),
+                DateTime.SpecifyKind(h.ChangedAt, DateTimeKind.Utc),
+                h.Kind.ToString(),
+                h.NodeId,
+                noeud.Nom,
+                pid.ToString(),
+                p is null ? pid.ToString() : $"{p.FirstName} {p.LastName}".Trim(),
+                p?.Email,
+                reste,
+                etat), fermee));
+        }
+
+        // Une même ligne fermée peut figurer deux fois dans l'historique : on ne la rouvre qu'une fois.
+        var vues = new HashSet<Guid>();
+        return lignes.Select(l => l.Fermee is not null && l.Dto.Etat == "a-reinscrire" && !vues.Add(l.Fermee.Id)
+            ? l with { Dto = l.Dto with { Etat = "deja-reinscrit" }, Fermee = null }
+            : l).ToList();
+    }
 }
