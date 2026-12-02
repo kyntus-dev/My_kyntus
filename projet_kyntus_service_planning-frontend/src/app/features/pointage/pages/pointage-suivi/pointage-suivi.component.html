@@ -48,12 +48,12 @@
     }
 
     <div class="ku-kpis">
-      <section class="ku-kpi" [class.ku-kpi--ok]="soldeTotal() >= 0" [class.ku-kpi--warn]="soldeTotal() < 0">
-        <span class="ku-kpi-label">Production · solde compensé</span>
+      <!-- v110 : ni solde cumulé ni report affichés ; production réalisée, prévue et Récup seulement. -->
+      <section class="ku-kpi">
+        <span class="ku-kpi-label">Production</span>
         <span class="ku-kpi-value">{{ formatDuree(production().realisee) }}</span>
         <span class="ku-kpi-sub">
-          @if (production().prevue) { sur {{ formatDuree(production().prevue) }} prévues@if (production().recup) { · Récup −{{ formatDuree(production().recup) }}} · }
-          <b>solde cumulé {{ formatEcart(soldeTotal()) }}</b>@if (report()) { (dont {{ formatEcart(report()) }} reporté) }
+          @if (production().prevue) { sur {{ formatDuree(production().prevue) }} prévues@if (production().recup) { · Récup {{ formatDuree(production().recup) }}} }
           @else { {{ production().jours }} journée(s) calculée(s) }
         </span>
         @if (production().prevue) {
@@ -135,7 +135,7 @@
               <th class="pt-col-frise">Journée</th>
               <th class="is-num">Pause</th>
               <th class="is-num">Retard</th>
-              <th class="is-num" title="Heures produites et écart du jour">Production</th>
+              <th class="is-num" title="Heures produites dans la journée">Production</th>
             </tr>
           </thead>
           <tbody>
@@ -188,17 +188,13 @@
                     @if (j.productionPrevueMinutes) {
                       <span class="pt-mini"><span [style.width.%]="pct(j.productionMinutes, j.productionPrevueMinutes)"></span></span>
                     }
-                    @if (j.ecartProductionMinutes != null) {
-                      <!-- Écart du jour neutre : les heures se compensent sur la période de paie. -->
-                      <!-- v110 : le cumul n'est plus affiché ligne par ligne ; seul l'écart du jour reste. -->
-                      <small class="pt-ecart">{{ formatEcart(j.ecartProductionMinutes) }}</small>
-                    }
+                    <!-- v110 : ni écart du jour (±) ni cumul affichés : seulement les heures produites. -->
                   } @else if (j.statut === 'PointageManquant') {
                     <!-- v70 : seules les heures pointées ; la journée n’entre pas dans le cumul. -->
                     <b class="pt-prod" title="Heures des seuls segments pointés">{{ formatDuree(j.productionPointeeMinutes ?? 0) }}</b>
                   } @else if (j.recupMinutes) {
                     <!-- v70 : la Récup consomme le solde. -->
-                    <small class="pt-ecart">−{{ formatDuree(j.recupMinutes) }}
+                    <small class="pt-ecart">Récup {{ formatDuree(j.recupMinutes) }}
                       @if (j.jour.slice(0, 10) > aujourdhui) {
                         <span class="pt-cumul ku-muted" title="Récup planifiée : déduite du solde le jour venu">à venir</span>
                       }
