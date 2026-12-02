@@ -325,6 +325,41 @@ services:
     networks:
       - microservices-network
 
+  # Dashboard GLPI : service isolé, en LECTURE SEULE sur la base GLPI (MySQL). Il ne touche aucune base
+  # MyKyntus et n'est requis par aucun autre service. Sans KYNTUS_CONN_GLPI, il démarre et l'écran
+  # affiche « connexion non configurée ». Utiliser un compte MySQL qui n'a QUE le droit SELECT.
+  glpi-backend:
+    build:
+      context: .
+      dockerfile: GlpiService/Glpi.API/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Directory__BaseUrl: http://employee-directory-backend:8080/
+      Glpi__ConnectionString: ${KYNTUS_CONN_GLPI:-}
+      Glpi__GroupeSupport: ${KYNTUS_GLPI_GROUPE_SUPPORT:-Groupe IT}
+      Glpi__ActualisationMinutes: ${KYNTUS_GLPI_ACTUALISATION_MINUTES:-5}
+      Glpi__DatesEnUtc: ${KYNTUS_GLPI_DATES_UTC:-false}
+      Glpi__UrlWeb: ${KYNTUS_GLPI_URL_WEB:-}
+      # v93d — alertes mail : serveur d'envoi propre au Dashboard GLPI (n'active pas les mails du planning).
+      Glpi__Smtp__Host: ${KYNTUS_GLPI_SMTP_HOST:-}
+      Glpi__Smtp__Port: ${KYNTUS_GLPI_SMTP_PORT:-587}
+      Glpi__Smtp__User: ${KYNTUS_GLPI_SMTP_USER:-}
+      Glpi__Smtp__Password: ${KYNTUS_GLPI_SMTP_PASSWORD:-}
+      Glpi__Smtp__From: ${KYNTUS_GLPI_SMTP_FROM:-}
+      Glpi__Smtp__EnableSsl: ${KYNTUS_GLPI_SMTP_SSL:-true}
+      Glpi__Alertes__ProfilRh: ${KYNTUS_GLPI_PROFIL_RH:-RH}
+      Glpi__Alertes__DestinataireParDefaut: ${KYNTUS_GLPI_ALERTES_DESTINATAIRE:-omar.elmahi@kyntus.com}
+      <<: [*kyntus-jwt]
+    volumes:
+      - glpi_alertes_data:/data
+    depends_on:
+      employee-directory-backend:
+        condition: service_started
+    networks:
+      - microservices-network
+
   # One-shot : crÃ©e prime_db + prime_user si le volume Postgres existait avant lâ€™ajout du bloc PRIME dans init.sql.
   prime-db-bootstrap:
     image: postgres:16-alpine
@@ -698,6 +733,7 @@ services:
       - microservices-network
 
 volumes:
+  glpi_alertes_data:
   postgres_data:
   rabbitmq_data:
   parrainage_cv_uploads:

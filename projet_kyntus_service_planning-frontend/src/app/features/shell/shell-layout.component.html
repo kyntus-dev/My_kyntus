@@ -72,31 +72,43 @@
       <span class="ks-rubrique-sep" *ngIf="sidebarCollapsed" aria-hidden="true"></span>
       <ng-container *ngIf="sidebarCollapsed || rubriqueOuverte(r)">
       <div class="ks-group" *ngFor="let g of r.groupes">
-        <button type="button" class="ks-group-head" [class.open]="isOpen(g.id)" [class.courant]="groupeCourant(g)" (click)="toggleGroup(g.id)" [attr.title]="g.label" [attr.aria-expanded]="isOpen(g.id)">
+        <!-- Entrée directe (ex. Dashboard GLPI) : un clic ouvre la page, sans sous-menu. -->
+        <button *ngIf="g.lienDirect && g.children.length === 1 && !g.children[0].isSectionHeader; else groupeDepliable"
+                type="button" class="ks-group-head ks-group-direct"
+                [class.courant]="isItemActive(g.children[0])"
+                [attr.aria-current]="isItemActive(g.children[0]) ? 'page' : null"
+                (click)="onItemClick(g.children[0])" [attr.title]="g.label">
           <span class="ks-ic" [innerHTML]="icon(g.icon)"></span>
           <span class="ks-group-label" *ngIf="!sidebarCollapsed">{{ g.label }}</span>
           <span class="ks-count" *ngIf="compteurModule(g) as n" [attr.aria-label]="n + ' en attente'">{{ n }}</span>
-          <span class="ks-chevron" *ngIf="!sidebarCollapsed" [class.open]="isOpen(g.id)">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
         </button>
+        <ng-template #groupeDepliable>
+          <button type="button" class="ks-group-head" [class.open]="isOpen(g.id)" [class.courant]="groupeCourant(g)" (click)="toggleGroup(g.id)" [attr.title]="g.label" [attr.aria-expanded]="isOpen(g.id)">
+            <span class="ks-ic" [innerHTML]="icon(g.icon)"></span>
+            <span class="ks-group-label" *ngIf="!sidebarCollapsed">{{ g.label }}</span>
+            <span class="ks-count" *ngIf="compteurModule(g) as n" [attr.aria-label]="n + ' en attente'">{{ n }}</span>
+            <span class="ks-chevron" *ngIf="!sidebarCollapsed" [class.open]="isOpen(g.id)">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+          </button>
 
-        <div class="ks-sub" *ngIf="isOpen(g.id) && !sidebarCollapsed">
-          <ng-container *ngFor="let item of g.children">
-            <div *ngIf="item.isSectionHeader" class="ks-sub-section">{{ item.label }}</div>
-            <a *ngIf="!item.isSectionHeader"
-               class="ks-sub-item"
-               [class.active]="isItemActive(item)"
-               (click)="onItemClick(item)">
-              <span class="ks-dot"></span>
-              <span class="ks-sub-label">{{ item.label }}</span>
-              <span class="ks-menu-badge" *ngIf="item.menuBadge">{{ item.menuBadge }}</span>
-              <span class="ks-ext" *ngIf="item.externalUrl" title="Ouvre dans un nouvel onglet">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              </span>
-            </a>
-          </ng-container>
-        </div>
+          <div class="ks-sub" *ngIf="isOpen(g.id) && !sidebarCollapsed">
+            <ng-container *ngFor="let item of g.children">
+              <div *ngIf="item.isSectionHeader" class="ks-sub-section">{{ item.label }}</div>
+              <a *ngIf="!item.isSectionHeader"
+                 class="ks-sub-item"
+                 [class.active]="isItemActive(item)"
+                 (click)="onItemClick(item)">
+                <span class="ks-dot"></span>
+                <span class="ks-sub-label">{{ item.label }}</span>
+                <span class="ks-menu-badge" *ngIf="item.menuBadge">{{ item.menuBadge }}</span>
+                <span class="ks-ext" *ngIf="item.externalUrl" title="Ouvre dans un nouvel onglet">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              </a>
+            </ng-container>
+          </div>
+        </ng-template>
       </div>
       </ng-container>
       </ng-container>

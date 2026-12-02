@@ -153,6 +153,11 @@ public static class PlatformAccessCatalog
         // publier ; Configurer = horaires, minimums et membres du pôle.
         S("planning-encadrement", "Planning managérial", "Planification", View: PlanningEncadrementVoir, Act: RhChefProjet, Configure: RhChefProjet),
 
+        // Dashboard GLPI (lecture seule sur GLPI) : réservé à l'Admin par défaut ; à accorder ensuite à un rôle
+        // (« Accès par rôle ») ou à un compte (« Accès par compte »). v93d — Configurer = régler les alertes mail
+        // (destinataires, mots-clés) ; rien n'est jamais écrit dans GLPI.
+        S("glpi.dashboard", "Dashboard GLPI", "Support IT", View: Admin, Configure: Admin),
+
         S("pointage.self", "Mon suivi de pointage", "Pointage", View: Self),
         S("pointage.equipe", "Pointages de l'équipe / prévu-réalisé", "Pointage", View: TeamLead),
         S("pointage.regimes", "Régimes horaires", "Pointage", View: AdminRh, Configure: Admin),

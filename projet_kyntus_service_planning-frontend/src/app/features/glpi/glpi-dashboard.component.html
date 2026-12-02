@@ -1,0 +1,257 @@
+<section class="glpi" [attr.aria-busy]="chargement()">
+  <ky-tr-entete ariane="Pilotage" titre="Dashboard GLPI"
+                sousTitre="Suivi des tickets GLPI — lecture seule, aucune modification de GLPI"
+                (actualiser)="actualiserMaintenant()">
+    <p kyTrTexte class="glpi-source" *ngIf="tableau() as t" aria-live="polite">
+      <span class="glpi-pastille" [class.is-alerte]="!!t.etat.erreur" [class.is-direct]="enDirect()" aria-hidden="true"></span>
+      <strong *ngIf="enDirect()">En direct</strong>
+      <span>· GLPI lu {{ actualisation() ? 'maintenant…' : fraicheurTexte() }} · mis à jour toutes les {{ t.etat.actualisationSecondes }} s</span>
+    </p>
+    <button type="button" class="ky-btn-secondary glpi-bouton-alertes" (click)="ouvrirAlertes()" title="Mails envoyés pour les nouveaux tickets RH, d'entrée, de sortie ou de formation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      Alertes mail
+    </button>
+  </ky-tr-entete>
+
+  <!-- GLPI momentanément injoignable : les dernières données lues restent affichées. -->
+  <div class="glpi-bandeau" role="status" *ngIf="tableau()?.etat?.erreur as err">
+    <strong>GLPI ne répond pas.</strong> Les chiffres affichés sont ceux lus {{ fraicheurTexte() }}. ({{ err }})
+  </div>
+
+  <!-- Filtres globaux : ils s'appliquent à tous les indicateurs, graphiques et listes. -->
+  <div class="glpi-filtres ky-card">
+    <div class="glpi-filtres-ligne">
+      <div class="glpi-puces" role="group" aria-label="Période">
+        <button type="button" *ngFor="let p of periodes" class="ky-tr-puce" [class.is-on]="periodeRapide() === p.cle"
+                [attr.aria-pressed]="periodeRapide() === p.cle" (click)="choisirPeriode(p.cle)">{{ p.libelle }}</button>
+      </div>
+      <div class="glpi-dates">
+        <label><span>Du</span><input type="date" [ngModel]="filtres().debut" (ngModelChange)="changerDate('debut', $event)" /></label>
+        <label><span>Au</span><input type="date" [ngModel]="filtres().fin" (ngModelChange)="changerDate('fin', $event)" /></label>
+      </div>
+      <button type="button" class="glpi-bouton-filtres" (click)="filtresOuverts.set(!filtresOuverts())"
+              [attr.aria-expanded]="filtresOuverts()">
+        Filtres<span *ngIf="nbFiltres()" class="glpi-compte">{{ nbFiltres() }}</span>
+      </button>
+    </div>
+    <div class="glpi-selects" [class.is-ouvert]="filtresOuverts()" *ngIf="tableau() as t">
+      <label><span>Étage</span>
+        <select [ngModel]="filtres().etage ?? ''" (ngModelChange)="changerFiltre('etage', $event)">
+          <option value="">Tous les étages</option>
+          <option *ngFor="let e of t.options.etages" [value]="e.cle">{{ e.libelle }}</option>
+        </select>
+      </label>
+      <label><span>Type</span>
+        <select [ngModel]="filtres().type ?? ''" (ngModelChange)="changerFiltre('type', $event)">
+          <option value="">Incidents et demandes</option>
+          <option value="1">Incidents</option>
+          <option value="2">Demandes</option>
+        </select>
+      </label>
+      <label><span>Statut actuel</span>
+        <select [ngModel]="filtres().statut ?? ''" (ngModelChange)="changerFiltre('statut', $event)">
+          <option value="">Tous les statuts</option>
+          <option *ngFor="let s of t.options.statuts" [value]="s.cle">{{ s.libelle }}</option>
+        </select>
+      </label>
+      <label><span>Catégorie</span>
+        <select [ngModel]="filtres().categorie ?? ''" (ngModelChange)="changerFiltre('categorie', $event)">
+          <option value="">Toutes les catégories</option>
+          <option value="0">Sans catégorie</option>
+          <option *ngFor="let c of t.options.categories" [value]="c.id">{{ c.libelle }}</option>
+        </select>
+      </label>
+      <label><span>Technicien ({{ t.etat.groupeSupport }})</span>
+        <select [ngModel]="filtres().technicien ?? ''" (ngModelChange)="changerFiltre('technicien', $event)">
+          <option value="">Tous</option>
+          <option *ngFor="let m of t.options.techniciens" [value]="m.id">{{ m.nom }}</option>
+        </select>
+      </label>
+      <button type="button" class="glpi-lien" (click)="reinitialiser()" [disabled]="!nbFiltres() && periodeRapide() === '30j'">Réinitialiser</button>
+    </div>
+  </div>
+
+  <!-- États : chargement initial, droit manquant, GLPI non configuré ou injoignable. -->
+  <div class="glpi-etat ky-card" *ngIf="!tableau() && chargement()">
+    <span class="glpi-spinner" aria-hidden="true"></span> Lecture des données GLPI…
+  </div>
+  <div class="glpi-etat ky-card is-erreur" role="alert" *ngIf="!tableau() && !chargement() && erreur()">
+    <strong>{{ erreur() }}</strong>
+    <p *ngIf="etatIndispo() && !etatIndispo()!.configure">La connexion à GLPI (compte en lecture seule) n’est pas encore configurée sur le serveur.</p>
+    <p *ngIf="etatIndispo()?.configure">Le service réessaie automatiquement toutes les {{ etatIndispo()!.actualisationSecondes }} secondes.</p>
+    <button type="button" class="glpi-lien" (click)="charger()">Réessayer</button>
+  </div>
+  <div class="glpi-etat ky-card is-erreur" role="alert" *ngIf="tableau() && erreur()">
+    {{ erreur() }} <button type="button" class="glpi-lien" (click)="charger()">Réessayer</button>
+  </div>
+
+  <ng-container *ngIf="tableau() as t">
+    <!-- Indicateurs clés : un clic ouvre la liste des tickets. -->
+    <div class="glpi-kpis" [class.is-charge]="chargement()">
+      <button type="button" *ngFor="let c of cartes()" class="glpi-kpi ky-kpi-card" [attr.data-ton]="c.ton"
+              (click)="ouvrir(c.segment)" [attr.aria-label]="c.libelle + ' : ' + c.valeur + '. Voir les tickets'">
+        <span class="ky-kpi-label">{{ c.libelle }}</span>
+        <span class="ky-kpi-value">{{ c.valeur }}</span>
+        <small>{{ c.aide }}</small>
+      </button>
+    </div>
+
+    <div class="glpi-grille" [class.is-charge]="chargement()">
+      <article class="glpi-carte ky-card">
+        <header><h2>Tickets par étage</h2><small>Créés {{ libellePeriode() }}</small></header>
+        <div echarts class="glpi-graphe" [options]="optEtages()" [initOpts]="chartInit" [autoResize]="true"
+             (chartClick)="clicGraphique($event)" role="img" aria-label="Tickets créés par étage"></div>
+        <p class="glpi-note">« Étage non précisé » : lieu « KYNTUS MOROCCO » sans étage. « Sans lieu » : aucun lieu saisi.</p>
+      </article>
+
+      <article class="glpi-carte ky-card">
+        <header><h2>Statut des tickets</h2><small>Statut actuel des tickets créés sur la période</small></header>
+        <div echarts class="glpi-graphe" [options]="optStatuts()" [initOpts]="chartInit" [autoResize]="true"
+             (chartClick)="clicGraphique($event)" role="img" aria-label="Répartition par statut"></div>
+      </article>
+
+      <article class="glpi-carte ky-card glpi-large">
+        <header><h2>Évolution dans le temps</h2><small>Par {{ nomPas(t.periode.pas) }} · créés, résolus et clôturés</small></header>
+        <div echarts class="glpi-graphe" [options]="optEvolution()" [initOpts]="chartInit" [autoResize]="true"
+             (chartClick)="clicGraphique($event)" role="img" aria-label="Évolution des tickets"></div>
+      </article>
+
+      <article class="glpi-carte ky-card">
+        <header>
+          <h2>Performance Support IT</h2>
+          <small>{{ t.etat.groupeSupport }} · {{ fmt(totalSupport()) }} tickets {{ modeSupport() === 'tous' ? 'uniques' : '' }}</small>
+          <div class="glpi-segments" role="group" aria-label="Compter">
+            <button type="button" [class.is-on]="modeSupport() === 'resolus'" (click)="modeSupport.set('resolus')">Résolus</button>
+            <button type="button" [class.is-on]="modeSupport() === 'clos'" (click)="modeSupport.set('clos')">Clôturés</button>
+            <button type="button" [class.is-on]="modeSupport() === 'tous'" (click)="modeSupport.set('tous')">Les deux</button>
+          </div>
+        </header>
+        <div *ngIf="t.supportIt.length; else aucunMembre" echarts class="glpi-graphe" [style.height.px]="hauteurSupport()"
+             [options]="optSupport()" [initOpts]="chartInit" [autoResize]="true"
+             (chartClick)="clicGraphique($event)" role="img" aria-label="Tickets traités par technicien"></div>
+        <ng-template #aucunMembre><p class="glpi-vide">Aucun membre trouvé dans le groupe « {{ t.etat.groupeSupport }} ».</p></ng-template>
+        <p class="glpi-note">Compté pour le technicien qui a passé le ticket en « Résolu » ou « Clos » dans GLPI, sur la période.</p>
+      </article>
+
+      <article class="glpi-carte ky-card">
+        <header><h2>Catégories d’incidents</h2><small>{{ fmt(t.categoriesIncidents.total) }} incidents créés sur la période</small></header>
+        <div class="glpi-categories" *ngIf="t.categoriesIncidents.total; else aucunIncident">
+          <div echarts class="glpi-graphe glpi-anneau" [options]="optCategories()" [initOpts]="chartInit" [autoResize]="true"
+               (chartClick)="clicGraphique($event)" role="img" aria-label="Incidents par catégorie"></div>
+          <ol class="glpi-classement">
+            <li *ngFor="let c of t.categoriesIncidents.categories; let i = index">
+              <button type="button" (click)="ouvrir('categorie:' + c.id)">
+                <span class="glpi-rang">{{ i + 1 }}</span>
+                <span class="glpi-nom" [class.is-sans]="c.id === 0">{{ c.libelle }}</span>
+                <b>{{ fmt(c.incidents) }}</b>
+                <small>{{ c.pourcentage | number: '1.0-1' }} %</small>
+              </button>
+            </li>
+          </ol>
+        </div>
+        <ng-template #aucunIncident><p class="glpi-vide">Aucun incident créé sur la période.</p></ng-template>
+      </article>
+    </div>
+  </ng-container>
+</section>
+
+<!-- Liste des tickets derrière un chiffre (aucune donnée sur le demandeur). -->
+<ky-tr-tiroir [ouvert]="!!segment()" [titre]="titreListe()" [avatar]="false"
+              [sousTitre]="liste() ? fmt(liste()!.total) + ' ticket(s) · ' + libellePeriode() : libellePeriode()"
+              (fermer)="fermer()">
+  <div class="glpi-etat" *ngIf="listeChargement()"><span class="glpi-spinner" aria-hidden="true"></span> Chargement…</div>
+  <div class="glpi-etat is-erreur" role="alert" *ngIf="listeErreur()">{{ listeErreur() }}</div>
+  <p class="glpi-vide" *ngIf="liste() && !liste()!.total">Aucun ticket.</p>
+  <p class="glpi-note" *ngIf="liste() && liste()!.total > liste()!.tickets.length">
+    Les {{ liste()!.tickets.length }} plus récents sont affichés sur {{ fmt(liste()!.total) }}.
+  </p>
+  <ul class="glpi-tickets" *ngIf="liste() as l">
+    <li *ngFor="let tk of l.tickets">
+      <div class="glpi-ticket-tete">
+        <span class="glpi-id">#{{ tk.id }}</span>
+        <ky-tr-statut [libelle]="tk.statut" [ton]="tonStatut(tk.statutCle)"></ky-tr-statut>
+      </div>
+      <strong class="glpi-titre">{{ tk.titre || '(sans titre)' }}</strong>
+      <dl>
+        <div><dt>Créé</dt><dd>{{ fmtDate(tk.creation, true) }}</dd></div>
+        <div *ngIf="tk.resolution"><dt>Résolu</dt><dd>{{ fmtDate(tk.resolution, true) }}</dd></div>
+        <div><dt>Type</dt><dd>{{ tk.type }}</dd></div>
+        <div><dt>Catégorie</dt><dd>{{ tk.categorie }}</dd></div>
+        <div><dt>Étage</dt><dd>{{ tk.etage }}</dd></div>
+        <div><dt>Technicien</dt><dd>{{ tk.technicien ?? '—' }}</dd></div>
+      </dl>
+      <a *ngIf="lien(l.etat.urlWeb, tk.id) as href" [href]="href" target="_blank" rel="noopener" class="glpi-lien">Ouvrir dans GLPI ↗</a>
+    </li>
+  </ul>
+</ky-tr-tiroir>
+
+<!-- v93d — Alertes mail : un mail par nouveau ticket RH / entrée / sortie / formation. Rien n'est écrit dans GLPI. -->
+<ky-tr-tiroir [ouvert]="alertesOuvert()" titre="Alertes mail" [avatar]="false"
+              sousTitre="Nouveaux tickets GLPI signalés par mail, moins d'une minute après leur création"
+              (fermer)="alertesOuvert.set(false)">
+  <div class="glpi-etat" *ngIf="alertesChargement()"><span class="glpi-spinner" aria-hidden="true"></span> Chargement…</div>
+  <ng-container *ngIf="alertes() as a">
+    <div class="glpi-alerte-info" [class.is-alerte]="!a.mailConfigure" role="status">
+      <ng-container *ngIf="a.mailConfigure; else sansMail">
+        Envoi depuis <strong>{{ a.expediteur }}</strong>.
+        <span *ngIf="a.active">Alertes <strong>actives</strong>.</span>
+        <span *ngIf="!a.active">Alertes <strong>désactivées</strong>.</span>
+      </ng-container>
+      <ng-template #sansMail>
+        <strong>Serveur d'envoi de mails pas encore configuré.</strong> Les alertes partiront dès qu'il le sera
+        (à renseigner une fois, lors de l'installation).
+      </ng-template>
+    </div>
+    <div class="glpi-etat is-erreur glpi-alerte-msg" role="alert" *ngIf="a.erreur">{{ a.erreur }}</div>
+
+    <p class="glpi-alerte-regle">
+      Un mail est envoyé pour chaque <strong>nouveau</strong> ticket :
+      créé par un utilisateur au profil GLPI <strong>« {{ a.profilRh }} »</strong>,
+      ou dont le titre ou la description contient un des mots-clés ci-dessous
+      (accents et majuscules ignorés). Un seul mail par ticket.
+    </p>
+
+    <fieldset class="glpi-alerte-form" [disabled]="!a.peutConfigurer || alertesEnCours()">
+      <label class="glpi-alerte-interrupteur">
+        <input type="checkbox" [ngModel]="saisieActive()" (ngModelChange)="saisieActive.set($event)" />
+        <span>Alertes actives</span>
+      </label>
+      <label>
+        <span>Destinataires <small>(une adresse par ligne)</small></span>
+        <textarea rows="3" [ngModel]="saisieDestinataires()" (ngModelChange)="saisieDestinataires.set($event)"
+                  placeholder="prenom.nom@kyntus.com" spellcheck="false"></textarea>
+      </label>
+      <label>
+        <span>Mots-clés <small>(un par ligne)</small></span>
+        <textarea rows="6" [ngModel]="saisieMots()" (ngModelChange)="saisieMots.set($event)" spellcheck="false"></textarea>
+      </label>
+    </fieldset>
+    <p class="glpi-note" *ngIf="!a.peutConfigurer">Lecture seule : le droit « Dashboard GLPI › Configurer » est nécessaire pour modifier ces réglages.</p>
+    <p class="glpi-note" *ngIf="a.modifieLe">Modifié par {{ a.modifiePar }} le {{ fmtDate(a.modifieLe, true) }}.</p>
+
+    <div class="glpi-etat is-ok glpi-alerte-msg" role="status" *ngIf="alertesMessage()">{{ alertesMessage() }}</div>
+    <div class="glpi-etat is-erreur glpi-alerte-msg" role="alert" *ngIf="alertesErreur()">{{ alertesErreur() }}</div>
+
+    <h3 class="glpi-alerte-titre">Derniers mails</h3>
+    <p class="glpi-vide" *ngIf="!a.journal.length">Aucun mail envoyé pour l'instant.</p>
+    <ul class="glpi-alerte-journal" *ngIf="a.journal.length">
+      <li *ngFor="let j of a.journal" [class.is-echec]="!j.envoye">
+        <div class="glpi-ticket-tete">
+          <span class="glpi-id">#{{ j.ticketId }}</span>
+          <ky-tr-statut [libelle]="j.envoye ? 'Envoyé' : 'Échec'" [ton]="j.envoye ? 'ok' : 'bad'"></ky-tr-statut>
+          <small>{{ fmtDate(j.le, true) }}</small>
+        </div>
+        <strong class="glpi-titre">{{ j.titre || '(sans titre)' }}</strong>
+        <small>Détecté : {{ j.motifs }}</small>
+        <small *ngIf="!j.envoye" class="glpi-alerte-echec">{{ j.statut }}</small>
+        <a *ngIf="lien(tableau()?.etat?.urlWeb ?? null, j.ticketId) as href" [href]="href" target="_blank" rel="noopener" class="glpi-lien">Ouvrir dans GLPI ↗</a>
+      </li>
+    </ul>
+  </ng-container>
+  <div class="glpi-etat is-erreur glpi-alerte-msg" role="alert" *ngIf="!alertes() && alertesErreur()">{{ alertesErreur() }}</div>
+
+  <ng-container kyTrPied *ngIf="alertes()?.peutConfigurer">
+    <button type="button" class="ky-btn-secondary" (click)="testerAlertes()" [disabled]="alertesEnCours() || !alertes()?.mailConfigure">Envoyer un mail de test</button>
+    <button type="button" class="ky-btn-primary" (click)="enregistrerAlertes()" [disabled]="alertesEnCours()">{{ alertesEnCours() ? 'En cours…' : 'Enregistrer' }}</button>
+  </ng-container>
+</ky-tr-tiroir>

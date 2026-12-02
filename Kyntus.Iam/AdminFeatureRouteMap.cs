@@ -468,5 +468,9 @@ public static class AdminFeatureRouteMap
         yield return R("/api/reclamation", "qualite.self|qualite.admin", Methods.Read, "View");
         yield return R("/api/reclamation", "qualite.self|qualite.admin", Methods.Write, "Act");
         yield return R("/api/proposition", "qualite.self|qualite.admin");
+
+        // Dashboard GLPI (lecture seule) : le service vérifie aussi le droit lui-même, appel par appel.
+        yield return R("/api/glpi/alertes", "glpi.dashboard", Methods.Write, "Configure");
+        yield return R("/api/glpi", "glpi.dashboard", Methods.All, "View");
     }
 }
