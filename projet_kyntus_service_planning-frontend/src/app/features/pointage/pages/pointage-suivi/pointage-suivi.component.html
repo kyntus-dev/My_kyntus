@@ -48,12 +48,12 @@
     }
 
     <div class="ku-kpis">
-      <section class="ku-kpi" [class.ku-kpi--ok]="soldeTotal() >= 0" [class.ku-kpi--warn]="soldeTotal() < 0">
-        <span class="ku-kpi-label">Production · solde compensé</span>
+      <!-- v110 : ni solde cumulé ni report affichés ; production réalisée, prévue et Récup seulement. -->
+      <section class="ku-kpi">
+        <span class="ku-kpi-label">Production</span>
         <span class="ku-kpi-value">{{ formatDuree(production().realisee) }}</span>
         <span class="ku-kpi-sub">
-          @if (production().prevue) { sur {{ formatDuree(production().prevue) }} prévues@if (production().recup) { · Récup −{{ formatDuree(production().recup) }}} · }
-          <b>solde cumulé {{ formatEcart(soldeTotal()) }}</b>@if (report()) { (dont {{ formatEcart(report()) }} reporté) }
+          @if (production().prevue) { sur {{ formatDuree(production().prevue) }} prévues@if (production().recup) { · Récup {{ formatDuree(production().recup) }}} }
           @else { {{ production().jours }} journée(s) calculée(s) }
         </span>
         @if (production().prevue) {
@@ -135,7 +135,7 @@
               <th class="pt-col-frise">Journée</th>
               <th class="is-num">Pause</th>
               <th class="is-num">Retard</th>
-              <th class="is-num" title="Écart du jour et solde cumulé : une journée courte est compensée par les autres ; le solde se garde jusqu’à sa récupération (Récup ou sortie plus tôt)">Production · solde</th>
+              <th class="is-num" title="Heures produites dans la journée">Production</th>
             </tr>
           </thead>
           <tbody>
@@ -188,27 +188,15 @@
                     @if (j.productionPrevueMinutes) {
                       <span class="pt-mini"><span [style.width.%]="pct(j.productionMinutes, j.productionPrevueMinutes)"></span></span>
                     }
-                    @if (j.ecartProductionMinutes != null) {
-                      <!-- Écart du jour neutre : les heures se compensent sur la période de paie. -->
-                      <small class="pt-ecart">{{ formatEcart(j.ecartProductionMinutes) }}
-                        @if (cumuls().get(j.jour.slice(0, 10)); as c) {
-                          <span class="pt-cumul" [class.ku-pos]="c >= 0" [class.ku-neg]="c < 0" title="Solde cumulé (gardé jusqu’à sa récupération)">cumul {{ formatEcart(c) }}</span>
-                        } @else if (cumuls().has(j.jour.slice(0, 10))) {
-                          <span class="pt-cumul" title="Solde cumulé (gardé jusqu’à sa récupération)">cumul 00:00</span>
-                        }
-                      </small>
-                    }
+                    <!-- v110 : ni écart du jour (±) ni cumul affichés : seulement les heures produites. -->
                   } @else if (j.statut === 'PointageManquant') {
                     <!-- v70 : seules les heures pointées ; la journée n’entre pas dans le cumul. -->
                     <b class="pt-prod" title="Heures des seuls segments pointés">{{ formatDuree(j.productionPointeeMinutes ?? 0) }}</b>
-                    <small class="pt-ecart"><span class="pt-cumul ku-muted" title="Manque de pointage : journée non comptée dans le solde">hors cumul</span></small>
                   } @else if (j.recupMinutes) {
                     <!-- v70 : la Récup consomme le solde. -->
-                    <small class="pt-ecart">−{{ formatDuree(j.recupMinutes) }}
+                    <small class="pt-ecart">Récup {{ formatDuree(j.recupMinutes) }}
                       @if (j.jour.slice(0, 10) > aujourdhui) {
                         <span class="pt-cumul ku-muted" title="Récup planifiée : déduite du solde le jour venu">à venir</span>
-                      } @else if (cumuls().has(j.jour.slice(0, 10))) {
-                        <span class="pt-cumul" [class.ku-pos]="(cumuls().get(j.jour.slice(0, 10)) ?? 0) >= 0" [class.ku-neg]="(cumuls().get(j.jour.slice(0, 10)) ?? 0) < 0" title="Récup : déduite du solde">cumul {{ formatEcart(cumuls().get(j.jour.slice(0, 10)) ?? 0) }}</span>
                       }
                     </small>
                   } @else { <span class="ku-muted">—</span> }
