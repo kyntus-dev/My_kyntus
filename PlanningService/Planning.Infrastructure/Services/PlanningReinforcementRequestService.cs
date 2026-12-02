@@ -64,10 +64,9 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
             .FirstOrDefaultAsync(p =>
                 p.SubServiceId == dto.SubServiceId && p.WeekCode == weekCode);
 
-        var eligible = await ResolveEligibleUserIdsAsync(dto.SubServiceId, dto.SaturdayDate, weekCode, monday);
+        var (eligible, motifs) = await ResolveEligibleUserIdsAsync(dto.SubServiceId, dto.SaturdayDate, weekCode, monday);
         if (eligible.Count == 0)
-            throw new InvalidOperationException(
-                "Aucun agent éligible (OFF ce samedi) dans cette cellule.");
+            throw new InvalidOperationException(EligibiliteRenfort.MessageAucun(dto.SaturdayDate, motifs));
 
         var entity = new PlanningReinforcementRequest
         {
@@ -550,63 +549,71 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
         return template?.Id;
     }
 
-    private async Task<HashSet<int>> ResolveEligibleUserIdsAsync(
+    /// <summary>
+    /// v108 — Pilotes appelés pour un renfort du samedi, selon les règles de la génération du planning
+    /// (voir <see cref="EligibiliteRenfort"/>). Corrige « Aucun agent éligible » quand le planning de la
+    /// semaine est généré : la génération ne crée aucune ligne pour un samedi OFF, et seules les lignes
+    /// OFF explicites (rares) étaient comptées.
+    /// </summary>
+    private async Task<(HashSet<int> Eligibles, List<EligibiliteRenfort.Motif> Motifs)> ResolveEligibleUserIdsAsync(
         int subServiceId, DateOnly saturdayDate, string weekCode, DateOnly monday)
     {
+        // Même population que la génération : actifs de la cellule, postes de production (pilotes).
         var employees = await _context.Users
             .AsNoTracking()
             .Where(u => u.IsActive && u.SubServiceId == subServiceId)
+            .Where(PostesProduction.Planifiable)
             .ToListAsync();
 
+        var motifs = new List<EligibiliteRenfort.Motif>();
+        var eligible = new HashSet<int>();
         var userIds = employees.Select(e => e.Id).ToList();
-        if (userIds.Count == 0) return new HashSet<int>();
+        if (userIds.Count == 0) return (eligible, motifs);
 
-        // Priorité : OFF réel sur le planning samedi publié (grille), pas la seule rotation théorique.
+        // Période sous contrat (v64), comme à la génération.
+        var profils = (await _context.UserHrProfiles.AsNoTracking()
+                .Where(p => userIds.Contains(p.UserId))
+                .ToListAsync())
+            .GroupBy(p => p.UserId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        // Congés validés et absences saisies dans Présence (v62) couvrant ce samedi.
+        var conges = await _context.Conges.AsNoTracking()
+            .Where(c => userIds.Contains(c.UserId)
+                     && c.Status == CongeStatus.Approved
+                     && c.StartDate <= saturdayDate
+                     && c.EndDate >= saturdayDate)
+            .Select(c => c.UserId)
+            .ToListAsync();
+        var enConge = conges.ToHashSet();
+        foreach (var c in await PresenceAbsencesPlanning.CongesVirtuelsAsync(_context, userIds, saturdayDate, saturdayDate))
+            if (c.StartDate <= saturdayDate && c.EndDate >= saturdayDate) enConge.Add(c.UserId);
+
+        // Planning de la semaine : qui travaille ce samedi (horaire), qui est en congé / férié, qui y figure.
         var planning = await _context.WeeklyPlannings
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.SubServiceId == subServiceId && p.WeekCode == weekCode);
-
+        var lignesSamedi = new Dictionary<int, List<(bool AvecHoraire, bool Conge, bool Ferie)>>();
+        var presents = new HashSet<int>();
+        var samediGenere = false;
         if (planning != null)
         {
-            var saturdayAssignments = await _context.ShiftAssignments
+            var lignes = await _context.ShiftAssignments
                 .AsNoTracking()
-                .Where(a =>
-                    a.WeeklyPlanningId == planning.Id
-                    && a.IsSaturday
-                    && a.AssignedDate == saturdayDate
-                    && userIds.Contains(a.UserId))
-                .Select(a => new
-                {
-                    a.UserId,
-                    a.SubServiceShiftConfigId,
-                    a.IsOnLeave,
-                    a.IsHoliday
-                })
+                .Where(a => a.WeeklyPlanningId == planning.Id)
+                .Select(a => new { a.UserId, a.IsSaturday, a.AssignedDate, a.SubServiceShiftConfigId, a.IsOnLeave, a.IsHoliday })
                 .ToListAsync();
-
-            if (saturdayAssignments.Count > 0)
+            foreach (var a in lignes)
             {
-                var offIds = saturdayAssignments
-                    .Where(a =>
-                        a.SubServiceShiftConfigId == null
-                        && !a.IsOnLeave
-                        && !a.IsHoliday)
-                    .Select(a => a.UserId)
-                    .ToHashSet();
-
-                var eligibleFromGrid = new HashSet<int>();
-                foreach (var emp in employees)
-                {
-                    if (IsEveryHalfDaySaturday(emp))
-                        continue;
-                    if (offIds.Contains(emp.Id))
-                        eligibleFromGrid.Add(emp.Id);
-                }
-
-                return eligibleFromGrid;
+                presents.Add(a.UserId);
+                if (!a.IsSaturday || a.AssignedDate != saturdayDate) continue;
+                samediGenere = true;
+                if (!lignesSamedi.TryGetValue(a.UserId, out var l)) lignesSamedi[a.UserId] = l = new();
+                l.Add((a.SubServiceShiftConfigId != null, a.IsOnLeave, a.IsHoliday));
             }
         }
 
+        // Sans grille du samedi : alternance prévue, comme à la génération.
         var previousWeekCode = GetPreviousWeekCode(weekCode);
         var previousHistories = await _context.SaturdayHistories
             .AsNoTracking()
@@ -615,28 +622,32 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
                 && h.SubServiceId == subServiceId
                 && userIds.Contains(h.UserId))
             .ToDictionaryAsync(h => h.UserId);
-
         var groups = await _context.SaturdayGroups
             .AsNoTracking()
             .Where(g => userIds.Contains(g.UserId))
             .ToListAsync();
-
         var planningGroupId = GetSaturdayGroupForWeek(monday);
-        var eligible = new HashSet<int>();
 
         foreach (var emp in employees)
         {
-            if (IsEveryHalfDaySaturday(emp))
-                continue; // always-on 4h : pas de renfort
-
+            var contrat = ContratPeriode.De(emp, profils.GetValueOrDefault(emp.Id));
+            var grille = EligibiliteRenfort.LireGrille(
+                samediGenere,
+                presents.Contains(emp.Id),
+                lignesSamedi.TryGetValue(emp.Id, out var ls) ? ls : Enumerable.Empty<(bool, bool, bool)>());
             previousHistories.TryGetValue(emp.Id, out var prev);
             var satGroup = groups.FirstOrDefault(g => g.UserId == emp.Id);
-            var intendedOn = ComputeSaturdayIntendedOn(emp, prev, satGroup, planningGroupId);
-            if (!intendedOn)
-                eligible.Add(emp.Id);
+            var motif = EligibiliteRenfort.Evaluer(
+                contrat.Couvre(saturdayDate),
+                IsEveryHalfDaySaturday(emp),
+                enConge.Contains(emp.Id),
+                grille,
+                grille == EligibiliteRenfort.Grille.PasDeGrille && ComputeSaturdayIntendedOn(emp, prev, satGroup, planningGroupId));
+            motifs.Add(motif);
+            if (motif == EligibiliteRenfort.Motif.Eligible) eligible.Add(emp.Id);
         }
 
-        return eligible;
+        return (eligible, motifs);
     }
 
     private async Task<Dictionary<int, (decimal Week, decimal Month)>> ComputeScheduledHoursAsync(
@@ -891,6 +902,7 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
     private static bool IsEveryHalfDaySaturday(User employee) =>
         ResolveEffectiveSaturdayWorkMode(employee) == (int)SaturdayWorkMode.EveryHalfDay;
 
+    // v108 : même ordre que la génération (PlanningService) : le groupe G1 / G2 prime sur l'historique.
     private static bool ComputeSaturdayIntendedOn(
         User employee,
         SaturdayHistory? previousHistory,
@@ -899,10 +911,10 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
     {
         if (IsEveryHalfDaySaturday(employee))
             return true;
-        if (previousHistory != null)
-            return !previousHistory.WorkedSaturday;
         if (satGroup != null)
             return satGroup.GroupNumber == planningSaturdayGroupId;
+        if (previousHistory != null)
+            return !previousHistory.WorkedSaturday;
         return true;
     }
 }
