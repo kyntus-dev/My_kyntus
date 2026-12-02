@@ -138,6 +138,7 @@ export class CongeCelluleComponent implements OnInit {
       case StatutDemande.Validee: return 's-valid';
       case StatutDemande.Refusee: return 's-refused';
       case StatutDemande.Annulee: return 's-cancel';
+      case StatutDemande.Suspendue: return 's-pending';
       default: return 's-pending';
     }
   }

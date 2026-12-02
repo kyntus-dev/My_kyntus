@@ -1,4 +1,5 @@
 using Conge.Application.Abstractions;
+using Conge.Application.Commands.ChangerStatutConge;
 using Conge.Application.Commands.ModifierConge;
 using Conge.Application.Contracts;
 using Conge.Application.Services;
@@ -226,6 +227,102 @@ public class ModifierCongeTests
     public void Role_super_admin_presente_comme_admin(string role, string attendu)
         => Assert.Equal(attendu, ModifierCongeHandler.NormaliserRole(role));
 
+    // ── v111 — changement de statut d'un congé validé ───────────────────────
+
+    private static ChangerStatutCongeCommand Statut(DemandeConge d, StatutDemande cible, string? commentaire = null) =>
+        new(d.Id, cible, commentaire, Guid.NewGuid(), "RH");
+
+    [Fact]
+    public async Task Suspendre_rend_les_jours_retire_du_planning_puis_reactiver_les_redecompte()
+    {
+        var emp = Employe();
+        var (demande, solde) = CongeValide(emp);
+        var ctx = new Contexte(emp, demande, solde);
+        Assert.Equal(13, solde.SoldeRestant);
+
+        var r = await ctx.HandlerStatut().Handle(Statut(demande, StatutDemande.Suspendue, "Agent rappelé"), CancellationToken.None);
+
+        Assert.Equal(StatutDemande.Suspendue, demande.Statut);
+        Assert.Equal(5, r.JoursRendus);
+        Assert.Equal(18, solde.SoldeRestant);
+        Assert.StartsWith(ChangerStatutCongeHandler.MotifSuspension + " — congé du ", Assert.Single(ctx.Publisher.Refuses));
+        Assert.Contains("Agent rappelé", ctx.Publisher.Refuses[0]);
+        Assert.Equal("Suspendue", Assert.Single(ctx.Publisher.Journal).NouvellesValeurs!["Statut"]);
+
+        r = await ctx.HandlerStatut().Handle(Statut(demande, StatutDemande.Validee), CancellationToken.None);
+
+        Assert.Equal(StatutDemande.Validee, demande.Statut);
+        Assert.Equal(5, r.JoursDecomptes);
+        Assert.Equal(13, solde.SoldeRestant);
+        Assert.Equal(demande.Id, Assert.Single(ctx.Publisher.Valides));
+        Assert.Contains(demande.Decisions, x => x.Action == DemandeCongeDecisionActions.Suspension);
+        Assert.Contains(demande.Decisions, x => x.Action == DemandeCongeDecisionActions.Reactivation);
+    }
+
+    [Fact]
+    public async Task A_confirmer_plus_tard_retour_en_attente_jours_rendus_responsable_prevenu()
+    {
+        var emp = Employe();
+        var (demande, solde) = CongeValide(emp);
+        var ctx = new Contexte(emp, demande, solde);
+
+        await ctx.HandlerStatut().Handle(Statut(demande, StatutDemande.EnAttente), CancellationToken.None);
+
+        Assert.Equal(StatutDemande.EnAttente, demande.Statut);            // validée par le superviseur à l'origine
+        Assert.Null(demande.SuperviseurDecideurId);
+        Assert.Equal(18, solde.SoldeRestant);
+        Assert.StartsWith(ChangerStatutCongeHandler.MotifAConfirmer, Assert.Single(ctx.Publisher.Refuses));
+        Assert.Equal(demande.Id, Assert.Single(ctx.Publisher.Demandes));
+
+        // Elle peut de nouveau être validée normalement.
+        demande.ValiderParSuperviseur(emp.ManagerId, "ok", etapeRh: false);
+        Assert.Equal(StatutDemande.Validee, demande.Statut);
+    }
+
+    [Fact]
+    public async Task Annuler_un_conge_valide_ou_suspendu_jours_rendus_une_seule_fois()
+    {
+        var emp = Employe();
+        var (demande, solde) = CongeValide(emp);
+        var ctx = new Contexte(emp, demande, solde);
+
+        await ctx.HandlerStatut().Handle(Statut(demande, StatutDemande.Suspendue), CancellationToken.None);
+        var r = await ctx.HandlerStatut().Handle(Statut(demande, StatutDemande.Annulee), CancellationToken.None);
+
+        Assert.Equal(StatutDemande.Annulee, demande.Statut);
+        Assert.Equal(0, r.JoursRendus);                                    // déjà rendus à la suspension
+        Assert.Equal(18, solde.SoldeRestant);
+        Assert.StartsWith(ChangerStatutCongeHandler.MotifAnnulation, ctx.Publisher.Refuses[^1]);
+
+        var (autre, solde2) = CongeValide(Employe());
+        var ctx2 = new Contexte(Employe(), autre, solde2);
+        await ctx2.HandlerStatut().Handle(Statut(autre, StatutDemande.Annulee), CancellationToken.None);
+        Assert.Equal(18, solde2.SoldeRestant);
+    }
+
+    [Fact]
+    public async Task Transitions_interdites_et_reactivation_sur_solde_insuffisant()
+    {
+        var emp = Employe();
+        var (demande, solde) = CongeValide(emp);
+        var ctx = new Contexte(emp, demande, solde);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            ctx.HandlerStatut().Handle(Statut(demande, StatutDemande.Validee), CancellationToken.None));   // déjà validée
+
+        await ctx.HandlerStatut().Handle(Statut(demande, StatutDemande.Suspendue), CancellationToken.None);
+        solde.DeduireSolde(16);                                              // le solde a servi entre-temps
+        var saves = ctx.UnitOfWork.Saves;
+        await Assert.ThrowsAsync<SoldeInsuffisantException>(() =>
+            ctx.HandlerStatut().Handle(Statut(demande, StatutDemande.Validee), CancellationToken.None));
+        Assert.Equal(saves, ctx.UnitOfWork.Saves);
+
+        var refusee = DemandeConge.CreerCongeAnnuel(emp.EmployeId, emp.ManagerId, demande.DateDebut.AddDays(14), demande.DateDebut.AddDays(15), solde, emp);
+        refusee.Refuser(emp.ManagerId, "non");
+        Assert.Throws<InvalidOperationException>(() => refusee.Suspendre(Guid.NewGuid()));
+        Assert.Throws<InvalidOperationException>(() => refusee.AnnulerParResponsable(Guid.NewGuid()));
+    }
+
     // ── Doublures ────────────────────────────────────────────────────────────
 
     private sealed class Contexte
@@ -241,6 +338,14 @@ public class ModifierCongeTests
             Employes.Employees.Add(emp);
             Demandes.Items.Add(demande);
             Soldes.Items.Add(solde);
+        }
+
+        public ChangerStatutCongeHandler HandlerStatut()
+        {
+            var regles = new CongeReglesService(new FakePeriodeRepo(), new FakeQuotaRepo(), Demandes, Employes);
+            var finalizer = new CongeValidationFinalizer(
+                Demandes, Soldes, Employes, UnitOfWork, Publisher, new FakeWorkflow());
+            return new ChangerStatutCongeHandler(Demandes, Soldes, Employes, UnitOfWork, Publisher, regles, finalizer);
         }
 
         public ModifierCongeHandler Handler()
@@ -262,11 +367,18 @@ public class ModifierCongeTests
         public List<(Guid DemandeId, DateTime AncienDebut, DateTime AncienneFin)> Modifies { get; } = new();
         public List<JournalActionMessage> Journal { get; } = new();
 
+        public List<Guid> Valides { get; } = new();
+        public List<string> Refuses { get; } = new();
+        public List<Guid> Demandes { get; } = new();
+
         public Task PublishCongeValideAsync(
             Guid employeId, Guid demandeId, DateTime dateDebut, DateTime dateFin,
             double nombreJours, string typeConge, string? typeExceptionnel = null,
             Guid? validateurId = null, string? validateurNom = null, CancellationToken ct = default)
-            => Task.CompletedTask;
+        {
+            Valides.Add(demandeId);
+            return Task.CompletedTask;
+        }
 
         public Task PublishCongeModifieAsync(
             Guid employeId, Guid demandeId, DateTime dateDebut, DateTime dateFin,
@@ -287,12 +399,18 @@ public class ModifierCongeTests
         public Task PublishCongeRefuseAsync(
             Guid employeId, Guid demandeId, string motif,
             Guid? validateurId = null, string? validateurNom = null, CancellationToken ct = default)
-            => Task.CompletedTask;
+        {
+            Refuses.Add(motif);
+            return Task.CompletedTask;
+        }
 
         public Task PublishCongeDemandeAsync(
             Guid employeId, Guid demandeId, Guid managerId,
             DateTime dateDebut, DateTime dateFin, CancellationToken ct = default)
-            => Task.CompletedTask;
+        {
+            Demandes.Add(demandeId);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeUnitOfWork : IUnitOfWork

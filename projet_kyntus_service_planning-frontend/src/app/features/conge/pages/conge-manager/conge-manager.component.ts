@@ -527,7 +527,8 @@ export class CongeManagerComponent implements OnInit {
       [StatutDemande.EnAttenteRh]: 'badge-pending',
       [StatutDemande.Validee]:     'badge-valid',
       [StatutDemande.Refusee]:     'badge-refused',
-      [StatutDemande.Annulee]:     'badge-cancel'
+      [StatutDemande.Annulee]:     'badge-cancel',
+      [StatutDemande.Suspendue]:   'badge-pending'
     };
     return map[s] || '';
   }

@@ -11,7 +11,9 @@ export enum StatutDemande {
   Validee     = 2,
   Refusee     = 3,
   Annulee     = 4,
-  EnAttenteRh = 5
+  EnAttenteRh = 5,
+  /** v111 — congé validé gelé : jours rendus, retiré du planning, réactivable. */
+  Suspendue   = 6
 }
 
 export enum TypeCongeExceptionnel {
@@ -35,7 +37,8 @@ export const StatutDemandeLabels: Record<StatutDemande, string> = {
   [StatutDemande.Validee]:     'Validée',
   [StatutDemande.Refusee]:     'Refusée',
   [StatutDemande.Annulee]:     'Annulée',
-  [StatutDemande.EnAttenteRh]: 'En attente RH'
+  [StatutDemande.EnAttenteRh]: 'En attente RH',
+  [StatutDemande.Suspendue]:   'Suspendue'
 };
 
 export const TypeCongeExceptionnelLabels: Record<TypeCongeExceptionnel, string> = {
@@ -249,6 +252,20 @@ export interface ModifierCongeRequest {
   dateDebut: string;
   dateFin: string | null;
   commentaire: string | null;
+}
+
+/** v111 — nouveau statut d'un congé validé ou suspendu (EnAttente = « À confirmer plus tard »). */
+export interface ChangerStatutCongeRequest {
+  statut: StatutDemande;
+  commentaire: string | null;
+}
+
+export interface ChangerStatutCongeResult {
+  demandeId: string;
+  ancienStatut: StatutDemande;
+  statut: StatutDemande;
+  joursRendus: number;
+  joursDecomptes: number;
 }
 
 export interface ModifierCongeResult {

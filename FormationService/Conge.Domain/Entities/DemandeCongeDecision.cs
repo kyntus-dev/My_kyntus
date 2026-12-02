@@ -60,4 +60,12 @@ public static class DemandeCongeDecisionActions
     public const string Modification = "Modification";
     /// <summary>v95 — Congé repris de l'historique HTEL.</summary>
     public const string ImportHtel = "ImportHtel";
+    /// <summary>v111 — congé validé gelé (jours rendus, retiré du planning).</summary>
+    public const string Suspension = "Suspension";
+    /// <summary>v111 — congé suspendu remis en « Validée ».</summary>
+    public const string Reactivation = "Reactivation";
+    /// <summary>v111 — « À confirmer plus tard » : la demande revient en attente de validation.</summary>
+    public const string RemiseEnAttente = "RemiseEnAttente";
+    /// <summary>v111 — annulation d'un congé validé ou suspendu par un responsable.</summary>
+    public const string AnnulationResponsable = "AnnulationResponsable";
 }
