@@ -7,6 +7,10 @@
       <strong *ngIf="enDirect()">En direct</strong>
       <span>· GLPI lu {{ actualisation() ? 'maintenant…' : fraicheurTexte() }} · mis à jour toutes les {{ t.etat.actualisationSecondes }} s</span>
     </p>
+    <button type="button" class="ky-btn-secondary glpi-bouton-alertes" (click)="ouvrirAlertes()" title="Mails envoyés pour les nouveaux tickets RH, d'entrée, de sortie ou de formation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      Alertes mail
+    </button>
   </ky-tr-entete>
 
   <!-- GLPI momentanément injoignable : les dernières données lues restent affichées. -->
@@ -179,4 +183,75 @@
       <a *ngIf="lien(l.etat.urlWeb, tk.id) as href" [href]="href" target="_blank" rel="noopener" class="glpi-lien">Ouvrir dans GLPI ↗</a>
     </li>
   </ul>
+</ky-tr-tiroir>
+
+<!-- v93d — Alertes mail : un mail par nouveau ticket RH / entrée / sortie / formation. Rien n'est écrit dans GLPI. -->
+<ky-tr-tiroir [ouvert]="alertesOuvert()" titre="Alertes mail" [avatar]="false"
+              sousTitre="Nouveaux tickets GLPI signalés par mail, moins d'une minute après leur création"
+              (fermer)="alertesOuvert.set(false)">
+  <div class="glpi-etat" *ngIf="alertesChargement()"><span class="glpi-spinner" aria-hidden="true"></span> Chargement…</div>
+  <ng-container *ngIf="alertes() as a">
+    <div class="glpi-alerte-info" [class.is-alerte]="!a.mailConfigure" role="status">
+      <ng-container *ngIf="a.mailConfigure; else sansMail">
+        Envoi depuis <strong>{{ a.expediteur }}</strong>.
+        <span *ngIf="a.active">Alertes <strong>actives</strong>.</span>
+        <span *ngIf="!a.active">Alertes <strong>désactivées</strong>.</span>
+      </ng-container>
+      <ng-template #sansMail>
+        <strong>Serveur d'envoi de mails pas encore configuré.</strong> Les alertes partiront dès qu'il le sera
+        (à renseigner une fois, lors de l'installation).
+      </ng-template>
+    </div>
+    <div class="glpi-etat is-erreur glpi-alerte-msg" role="alert" *ngIf="a.erreur">{{ a.erreur }}</div>
+
+    <p class="glpi-alerte-regle">
+      Un mail est envoyé pour chaque <strong>nouveau</strong> ticket :
+      créé par un utilisateur au profil GLPI <strong>« {{ a.profilRh }} »</strong>,
+      ou dont le titre ou la description contient un des mots-clés ci-dessous
+      (accents et majuscules ignorés). Un seul mail par ticket.
+    </p>
+
+    <fieldset class="glpi-alerte-form" [disabled]="!a.peutConfigurer || alertesEnCours()">
+      <label class="glpi-alerte-interrupteur">
+        <input type="checkbox" [ngModel]="saisieActive()" (ngModelChange)="saisieActive.set($event)" />
+        <span>Alertes actives</span>
+      </label>
+      <label>
+        <span>Destinataires <small>(une adresse par ligne)</small></span>
+        <textarea rows="3" [ngModel]="saisieDestinataires()" (ngModelChange)="saisieDestinataires.set($event)"
+                  placeholder="prenom.nom@kyntus.com" spellcheck="false"></textarea>
+      </label>
+      <label>
+        <span>Mots-clés <small>(un par ligne)</small></span>
+        <textarea rows="6" [ngModel]="saisieMots()" (ngModelChange)="saisieMots.set($event)" spellcheck="false"></textarea>
+      </label>
+    </fieldset>
+    <p class="glpi-note" *ngIf="!a.peutConfigurer">Lecture seule : le droit « Dashboard GLPI › Configurer » est nécessaire pour modifier ces réglages.</p>
+    <p class="glpi-note" *ngIf="a.modifieLe">Modifié par {{ a.modifiePar }} le {{ fmtDate(a.modifieLe, true) }}.</p>
+
+    <div class="glpi-etat is-ok glpi-alerte-msg" role="status" *ngIf="alertesMessage()">{{ alertesMessage() }}</div>
+    <div class="glpi-etat is-erreur glpi-alerte-msg" role="alert" *ngIf="alertesErreur()">{{ alertesErreur() }}</div>
+
+    <h3 class="glpi-alerte-titre">Derniers mails</h3>
+    <p class="glpi-vide" *ngIf="!a.journal.length">Aucun mail envoyé pour l'instant.</p>
+    <ul class="glpi-alerte-journal" *ngIf="a.journal.length">
+      <li *ngFor="let j of a.journal" [class.is-echec]="!j.envoye">
+        <div class="glpi-ticket-tete">
+          <span class="glpi-id">#{{ j.ticketId }}</span>
+          <ky-tr-statut [libelle]="j.envoye ? 'Envoyé' : 'Échec'" [ton]="j.envoye ? 'ok' : 'bad'"></ky-tr-statut>
+          <small>{{ fmtDate(j.le, true) }}</small>
+        </div>
+        <strong class="glpi-titre">{{ j.titre || '(sans titre)' }}</strong>
+        <small>Détecté : {{ j.motifs }}</small>
+        <small *ngIf="!j.envoye" class="glpi-alerte-echec">{{ j.statut }}</small>
+        <a *ngIf="lien(tableau()?.etat?.urlWeb ?? null, j.ticketId) as href" [href]="href" target="_blank" rel="noopener" class="glpi-lien">Ouvrir dans GLPI ↗</a>
+      </li>
+    </ul>
+  </ng-container>
+  <div class="glpi-etat is-erreur glpi-alerte-msg" role="alert" *ngIf="!alertes() && alertesErreur()">{{ alertesErreur() }}</div>
+
+  <ng-container kyTrPied *ngIf="alertes()?.peutConfigurer">
+    <button type="button" class="ky-btn-secondary" (click)="testerAlertes()" [disabled]="alertesEnCours() || !alertes()?.mailConfigure">Envoyer un mail de test</button>
+    <button type="button" class="ky-btn-primary" (click)="enregistrerAlertes()" [disabled]="alertesEnCours()">{{ alertesEnCours() ? 'En cours…' : 'Enregistrer' }}</button>
+  </ng-container>
 </ky-tr-tiroir>

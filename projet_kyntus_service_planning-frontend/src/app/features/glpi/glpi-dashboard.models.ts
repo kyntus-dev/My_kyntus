@@ -72,3 +72,34 @@ export interface GlpiFiltres {
   categorie: number | null;
   technicien: number | null;
 }
+
+/** v93d — alertes mail sur les nouveaux tickets GLPI (réglages gardés par le service GLPI de My Kyntus). */
+export interface GlpiAlerteJournal {
+  le: string;
+  ticketId: number;
+  titre: string;
+  motifs: string;
+  envoye: boolean;
+  statut: string;
+}
+
+export interface GlpiAlertes {
+  active: boolean;
+  destinataires: string[];
+  motsCles: string[];
+  profilRh: string;
+  mailConfigure: boolean;
+  expediteur: string | null;
+  peutConfigurer: boolean;
+  modifiePar: string | null;
+  modifieLe: string | null;
+  derniereVerification: string | null;
+  erreur: string | null;
+  journal: GlpiAlerteJournal[];
+}
+
+export interface GlpiReglagesAlertes {
+  active: boolean;
+  destinataires: string[];
+  motsCles: string[];
+}

@@ -14,10 +14,10 @@ import { NgxEchartsDirective, provideEchartsCore } from 'ngx-echarts';
 import { KY_TRAITEMENT } from '../../shared/components/ky-traitement/ky-traitement.components';
 import { kyntusThemeCourant } from '../../core/theme/kyntus-theme.service';
 import { GlpiDashboardService } from './glpi-dashboard.service';
-import type { GlpiEtat, GlpiFiltres, GlpiListe, GlpiTableau } from './glpi-dashboard.models';
+import type { GlpiAlertes, GlpiEtat, GlpiFiltres, GlpiListe, GlpiTableau } from './glpi-dashboard.models';
 import {
   PERIODES_RAPIDES, type PeriodeRapide, bornesPeriode, cartesKpi, classementSupport, filtresParDefaut, formatDate,
-  formatNombre, formatPeriode, fraicheur, lienGlpi, nombreFiltres, nomPas, titreSegment,
+  adresseInvalide, formatNombre, formatPeriode, fraicheur, lienGlpi, lignes, nombreFiltres, nomPas, titreSegment,
 } from './glpi-dashboard.util';
 import {
   lireTheme, optionsCategories, optionsEtages, optionsEvolution, optionsStatuts, optionsSupport,
@@ -89,6 +89,79 @@ export class GlpiDashboardComponent {
 
   private appel?: Subscription;
   private appelListe?: Subscription;
+
+  // ── v93d — alertes mail ──
+  readonly alertesOuvert = signal(false);
+  readonly alertes = signal<GlpiAlertes | null>(null);
+  readonly alertesChargement = signal(false);
+  readonly alertesErreur = signal<string | null>(null);
+  readonly alertesMessage = signal<string | null>(null);
+  readonly alertesEnCours = signal(false);
+  readonly saisieActive = signal(true);
+  readonly saisieDestinataires = signal('');
+  readonly saisieMots = signal('');
+
+  ouvrirAlertes(): void {
+    this.alertesOuvert.set(true);
+    this.alertesMessage.set(null);
+    this.alertesErreur.set(null);
+    this.alertesChargement.set(true);
+    this.api.alertes()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (a) => { this.remplirAlertes(a); this.alertesChargement.set(false); },
+        error: (e: HttpErrorResponse) => {
+          this.alertesChargement.set(false);
+          this.alertesErreur.set(e.error?.message ?? 'Réglages des alertes indisponibles.');
+        },
+      });
+  }
+
+  private remplirAlertes(a: GlpiAlertes): void {
+    this.alertes.set(a);
+    this.saisieActive.set(a.active);
+    this.saisieDestinataires.set(a.destinataires.join('\n'));
+    this.saisieMots.set(a.motsCles.join('\n'));
+  }
+
+  enregistrerAlertes(): void {
+    const destinataires = lignes(this.saisieDestinataires());
+    const motsCles = lignes(this.saisieMots());
+    const invalide = adresseInvalide(destinataires);
+    this.alertesMessage.set(null);
+    if (invalide) { this.alertesErreur.set(`Adresse mail invalide : « ${invalide} ».`); return; }
+    if (this.saisieActive() && !destinataires.length) { this.alertesErreur.set('Indiquez au moins un destinataire.'); return; }
+    this.alertesErreur.set(null);
+    this.alertesEnCours.set(true);
+    this.api.reglerAlertes({ active: this.saisieActive(), destinataires, motsCles })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (a) => { this.remplirAlertes(a); this.alertesEnCours.set(false); this.alertesMessage.set('Réglages enregistrés.'); },
+        error: (e: HttpErrorResponse) => {
+          this.alertesEnCours.set(false);
+          this.alertesErreur.set(e.error?.message ?? 'Enregistrement impossible.');
+        },
+      });
+  }
+
+  testerAlertes(): void {
+    const destinataires = lignes(this.saisieDestinataires());
+    const invalide = adresseInvalide(destinataires);
+    this.alertesMessage.set(null);
+    if (invalide) { this.alertesErreur.set(`Adresse mail invalide : « ${invalide} ».`); return; }
+    if (!destinataires.length) { this.alertesErreur.set('Indiquez au moins un destinataire.'); return; }
+    this.alertesErreur.set(null);
+    this.alertesEnCours.set(true);
+    this.api.testerAlertes(destinataires)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (r) => { this.alertesEnCours.set(false); this.alertesMessage.set(r.message); },
+        error: (e: HttpErrorResponse) => {
+          this.alertesEnCours.set(false);
+          this.alertesErreur.set(e.error?.message ?? 'Envoi du mail de test impossible.');
+        },
+      });
+  }
 
   constructor() {
     this.charger();

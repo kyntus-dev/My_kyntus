@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GlpiFiltres, GlpiTableau } from './glpi-dashboard.models';
 import {
   bornesPeriode, cartesKpi, classementSupport, filtresParDefaut, formatDuree, formatPeriode, fraicheur, libellePas,
-  lienGlpi, nombreFiltres, parametres, titreSegment,
+  lienGlpi, nombreFiltres, parametres, titreSegment, adresseInvalide, lignes,
 } from './glpi-dashboard.util';
 
 const LUNDI_30_NOV = new Date(2026, 10, 30, 10, 0);
@@ -91,5 +91,17 @@ describe('Dashboard GLPI — affichage', () => {
   it('lien GLPI seulement si l’adresse est configurée', () => {
     expect(lienGlpi(null, 12)).toBeNull();
     expect(lienGlpi('http://10.10.10.55/glpi/', 12)).toBe('http://10.10.10.55/glpi/front/ticket.form.php?id=12');
+  });
+
+  // v93d — alertes mail
+  it('lignes : une valeur par ligne, virgule ou point-virgule, sans doublon ni vide', () => {
+    expect(lignes(' omar.elmahi@kyntus.com \nrh@kyntus.com; OMAR.ELMAHI@kyntus.com,\n\n')).toEqual(['omar.elmahi@kyntus.com', 'rh@kyntus.com']);
+    expect(lignes('')).toEqual([]);
+  });
+
+  it('adresseInvalide : renvoie la première adresse mal écrite', () => {
+    expect(adresseInvalide(['omar.elmahi@kyntus.com', 'rh@kyntus.com'])).toBe(null);
+    expect(adresseInvalide(['omar.elmahi@kyntus.com', 'omar@kyntus'])).toBe('omar@kyntus');
+    expect(adresseInvalide(['Omar <omar@kyntus.com>'])).toBe('Omar <omar@kyntus.com>');
   });
 });

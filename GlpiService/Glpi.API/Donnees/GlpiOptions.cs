@@ -31,4 +31,10 @@ public sealed class GlpiOptions
 
     /// <summary>Adresse web de GLPI pour le lien « ouvrir dans GLPI » (facultatif), ex. http://10.10.10.55/glpi.</summary>
     public string UrlWeb { get; set; } = string.Empty;
+
+    /// <summary>Serveur d'envoi des alertes mail (v93d), propre à ce service : Glpi__Smtp__….</summary>
+    public SmtpGlpi Smtp { get; set; } = new();
+
+    /// <summary>Alertes mail (v93d) : Glpi__Alertes__….</summary>
+    public AlertesGlpiOptions Alertes { get; set; } = new();
 }

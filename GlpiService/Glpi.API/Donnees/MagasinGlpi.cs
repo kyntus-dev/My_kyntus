@@ -52,7 +52,7 @@ public sealed class MagasinGlpi
 }
 
 /// <summary>Relit GLPI au démarrage puis toutes les N minutes (une seule lecture pour tous les utilisateurs).</summary>
-public sealed class ActualisationGlpi(LecteurGlpi lecteur, MagasinGlpi magasin,
+public sealed class ActualisationGlpi(LecteurGlpi lecteur, MagasinGlpi magasin, AlertesGlpi alertes,
     Microsoft.Extensions.Options.IOptions<GlpiOptions> options, ILogger<ActualisationGlpi> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -75,6 +75,8 @@ public sealed class ActualisationGlpi(LecteurGlpi lecteur, MagasinGlpi magasin,
                     "GLPI relu : {Tickets} tickets, {Passages} passages, {Membres} membres Support IT (toutes les {Secondes} s).",
                     i.Tickets.Count, i.Passages.Count, i.MembresSupport.Count, delai.TotalSeconds);
                 journaliser = false;
+                // Alertes mail : après la mise à jour du tableau, jamais bloquant pour lui (erreurs gérées dedans).
+                await alertes.TraiterAsync(i, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

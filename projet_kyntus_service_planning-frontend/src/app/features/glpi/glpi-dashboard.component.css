@@ -127,3 +127,32 @@
   .glpi-graphe { height: 240px; }
   .glpi-segments { margin-left: 0; }
 }
+
+/* v93d — Alertes mail */
+.glpi-bouton-alertes { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.glpi-bouton-alertes svg { width: 16px; height: 16px; }
+.glpi-alerte-info { padding: 10px 12px; border-radius: 10px; font-size: 13px; border: 1px solid var(--success-border, #86efac);
+  background: var(--success-bg, #f0fdf4); color: var(--success-text, #166534); }
+.glpi-alerte-info.is-alerte { border-color: var(--warning-border, #fcd34d); background: var(--warning-bg, #fffbeb); color: var(--warning-text, #92400e); }
+.glpi-alerte-regle { margin: 12px 0; font-size: 13px; line-height: 1.5; color: var(--text-secondary, var(--text-primary)); }
+.glpi-alerte-form { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.glpi-alerte-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.glpi-alerte-form small { font-weight: 400; }
+.glpi-alerte-form textarea { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-card);
+  color: var(--text-primary); font: inherit; font-size: 13px; font-weight: 500; resize: vertical; }
+.glpi-alerte-form textarea:focus-visible { outline: 2px solid var(--electric-blue); outline-offset: 1px; }
+.glpi-alerte-form[disabled] textarea { opacity: .75; }
+label.glpi-alerte-interrupteur { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--text-primary); }
+.glpi-alerte-interrupteur input { width: 16px; height: 16px; accent-color: var(--electric-blue); }
+.glpi-alerte-titre { margin: 18px 0 8px; font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.glpi-alerte-journal { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.glpi-alerte-journal li { border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.glpi-alerte-journal li.is-echec { border-color: var(--danger-border, #fca5a5); }
+.glpi-alerte-journal small { color: var(--text-muted); font-size: 11.5px; }
+.glpi-alerte-journal .glpi-ticket-tete small { margin-left: auto; }
+.glpi-alerte-echec { color: var(--danger-text, #b91c1c) !important; }
+.glpi-etat.is-ok { color: var(--success-text, #15803d); }
+.glpi-etat.glpi-alerte-msg { padding: 10px 0 0; font-size: 13px; }
+.glpi-alerte-journal .glpi-lien { align-self: flex-start; }
+::ng-deep body.theme-dark .glpi-alerte-journal .glpi-id,
+::ng-deep body.theme-dark .glpi-alerte-journal .glpi-lien { color: var(--soft-blue); }

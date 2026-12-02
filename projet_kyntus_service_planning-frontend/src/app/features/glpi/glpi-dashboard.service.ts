@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import type { GlpiEtat, GlpiFiltres, GlpiListe, GlpiTableau } from './glpi-dashboard.models';
+import type { GlpiAlertes, GlpiEtat, GlpiFiltres, GlpiListe, GlpiReglagesAlertes, GlpiTableau } from './glpi-dashboard.models';
 import { parametres } from './glpi-dashboard.util';
 
 /**
@@ -24,5 +24,18 @@ export class GlpiDashboardService {
 
   tickets(f: GlpiFiltres, segment: string): Observable<GlpiListe> {
     return this.http.get<GlpiListe>(`${this.base}/tickets`, { params: parametres(f, segment) });
+  }
+
+  /** v93d — alertes mail : réglages et derniers envois (rien n'est écrit dans GLPI). */
+  alertes(): Observable<GlpiAlertes> {
+    return this.http.get<GlpiAlertes>(`${this.base}/alertes`);
+  }
+
+  reglerAlertes(r: GlpiReglagesAlertes): Observable<GlpiAlertes> {
+    return this.http.put<GlpiAlertes>(`${this.base}/alertes`, r);
+  }
+
+  testerAlertes(destinataires: string[]): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.base}/alertes/test`, { destinataires });
   }
 }

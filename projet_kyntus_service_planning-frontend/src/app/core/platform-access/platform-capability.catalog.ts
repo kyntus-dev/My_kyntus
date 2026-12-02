@@ -208,7 +208,7 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   },
 
   // Dashboard GLPI (lecture seule) : Admin par défaut, à accorder à un rôle ou à un compte.
-  { id: 'glpi.dashboard', label: 'Dashboard GLPI', module: 'Support IT', view: ADMIN },
+  { id: 'glpi.dashboard', label: 'Dashboard GLPI', module: 'Support IT', view: ADMIN, configure: ADMIN },
 
   { id: 'pointage.self', label: 'Mon suivi de pointage', module: 'Pointage', view: SELF, defaultScope: 'Self' },
   // v67 : « Heure de sortie » n'est plus une rubrique (ni la page, ni « Accès Heure de sortie ») : seul le

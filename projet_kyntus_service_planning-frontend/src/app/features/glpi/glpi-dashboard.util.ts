@@ -179,3 +179,25 @@ export function lienGlpi(urlWeb: string | null | undefined, id: number): string 
   if (!urlWeb) return null;
   return `${urlWeb.replace(/\/+$/, '')}/front/ticket.form.php?id=${id}`;
 }
+
+// ── v93d — alertes mail ──
+
+/** Une valeur par ligne (ou séparées par , ou ;), espaces retirés, sans doublon (majuscules ignorées). */
+export function lignes(texte: string): string[] {
+  const vus = new Set<string>();
+  const out: string[] = [];
+  for (const brut of (texte ?? '').split(/[\n,;]+/)) {
+    const v = brut.trim();
+    if (!v || vus.has(v.toLowerCase())) continue;
+    vus.add(v.toLowerCase());
+    out.push(v);
+  }
+  return out;
+}
+
+const ADRESSE = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
+
+/** Première adresse mal écrite, ou null si toutes sont valides. */
+export function adresseInvalide(adresses: string[]): string | null {
+  return adresses.find((a) => !ADRESSE.test(a)) ?? null;
+}

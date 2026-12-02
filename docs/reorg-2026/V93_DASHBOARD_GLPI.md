@@ -136,3 +136,47 @@ L'installateur `installer_v93_complet.sh` applique le correctif, vérifie que GL
   - Le bouton **Actualiser** relit GLPI immédiatement, au plus une fois toutes les 10 secondes.
   - Nouveaux boutons de période **« Aujourd'hui »** et **« Hier »**. Pour une seule journée, la courbe d'évolution est **heure par heure**.
   - Les indicateurs « à l'instant » (non résolus, en cours, en attente) suivent donc GLPI à la minute près.
+
+## v93d — Alertes mail sur les nouveaux tickets (02/12/2026)
+
+**Déclenchement.** Un mail est envoyé pour chaque **nouveau** ticket GLPI qui remplit l'une des deux conditions :
+- l'auteur ou un demandeur a le profil GLPI **« RH »** (nom réglable : `KYNTUS_GLPI_PROFIL_RH`) ;
+- le titre ou la description contient un **mot-clé**. Par défaut : entrée collaborateur, arrivée, nouveau collaborateur, sortie, départ, formation.
+
+Les mots-clés sont cherchés en mots entiers, sans tenir compte des accents ni des majuscules ; le pluriel est accepté.
+
+**Délai.** Le contrôle se fait à chaque relecture de GLPI (toutes les 60 s). Le mail part donc moins d'une minute après la création du ticket.
+
+**Contenu du mail :**
+- numéro et titre du ticket ;
+- date de création ;
+- demandeur et catégorie ;
+- motif détecté ;
+- extrait de la description ;
+- bouton « Ouvrir le ticket dans GLPI ».
+
+**Un seul mail par ticket.**
+- Le service retient le dernier numéro de ticket examiné.
+- Au premier démarrage, il part du numéro le plus récent : aucun mail n'est envoyé pour les tickets existants.
+- Un ticket créé depuis plus de 24 h ne déclenche jamais de mail, par exemple après un arrêt du service.
+- Si l'envoi échoue, il est retenté au tour suivant, jusqu'à 10 fois.
+
+**Réglage depuis l'écran.** Le bouton « Alertes mail » du Dashboard GLPI permet de :
+- activer ou désactiver les alertes ;
+- choisir les destinataires (10 au plus) et les mots-clés ;
+- envoyer un mail de test ;
+- voir les 20 derniers envois.
+
+Il faut le droit **« Dashboard GLPI › Configurer »**, nouveau et accordé à l'Admin par défaut. Le droit « Voir » permet seulement de consulter.
+
+**Stockage.** Les réglages sont gardés dans le volume `glpi_alertes_data`, fichier `/data/alertes-glpi.json`. Ils ne sont jamais écrits dans GLPI ni dans une base My Kyntus.
+
+**Envoi.** Le service a son propre serveur d'envoi, réglé par les variables `KYNTUS_GLPI_SMTP_*` (Microsoft 365 : smtp.office365.com, port 587, TLS). Les réglages `KYNTUS_SMTP_*` du planning ne sont pas utilisés, pour ne pas activer par ricochet les mails du planning.
+
+**Lectures GLPI ajoutées.** Toujours en session READ ONLY, en SELECT seulement, et uniquement pour les nouveaux tickets :
+- `glpi_tickets.content` et `users_id_recipient` ;
+- les demandeurs (`glpi_tickets_users`, type 1) ;
+- leurs noms (`glpi_users`) ;
+- leur profil (`glpi_profiles_users`, `glpi_profiles`).
+
+**Sans incidence sur le tableau.** Une erreur d'alerte (structure GLPI inattendue, serveur de mails injoignable) est affichée dans le panneau « Alertes mail ». Le tableau continue de fonctionner.
