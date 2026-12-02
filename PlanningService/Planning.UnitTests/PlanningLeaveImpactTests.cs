@@ -507,6 +507,7 @@ public class PlanningLeaveImpactTests
         public Task<IReadOnlyList<EquipePlanningSummaryDto>> GetEquipePlanningsByAuthUserIdAsync(int authUserId) => NIAsync<IReadOnlyList<EquipePlanningSummaryDto>>();
         public Task<IEnumerable<PlanningNotificationDto>> GetMyNotificationsAsync(int authUserId) => NIAsync<IEnumerable<PlanningNotificationDto>>();
         public Task MarkNotificationReadAsync(int id, int authUserId) => NI();
+        public Task<bool> DeleteNotificationAsync(int id, int authUserId) => NIAsync<bool>();
         public Task MarkAllNotificationsReadAsync(int authUserId) => NI();
     }
 }

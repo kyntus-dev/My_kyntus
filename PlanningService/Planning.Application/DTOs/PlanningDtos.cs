@@ -366,6 +366,10 @@ public class PlanningNotificationDto
     public string? DeepLink { get; set; }
     /// <summary>v62 : presences, conges, documentation, affectation… (null : notification planning historique).</summary>
     public string? Categorie { get; set; }
+    /// <summary>v109 : personne qui a fait l'action (null = notification automatique).</summary>
+    public string? AuteurNom { get; set; }
+    /// <summary>v109 : compte de l'auteur (Id Auth).</summary>
+    public int? AuteurAuthId { get; set; }
 }
 
 // -- Sauvegarder la config shifts (template si WeekCode vide) --

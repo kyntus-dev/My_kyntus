@@ -90,3 +90,64 @@ export function ecrireIdsLus(cle: string, ids: Set<string>, max = 300): void {
     /* stockage plein ou interdit : sans conséquence */
   }
 }
+
+// ── v109 — carte de notification (modèle Outlook) ──
+
+/** Libellé du module d'une notification (affiché quand aucune personne n'est à l'origine). */
+export const LIBELLES_SOURCE: Record<string, string> = {
+  prime: 'PRIME',
+  parrainage: 'Parrainage',
+  contract: 'Contrat',
+  planning: 'Planning',
+  reclamation: 'Réclamation',
+  proposition: 'Proposition',
+  documentation: 'Documentation',
+  formation: 'Formation',
+  conge: 'Congés',
+  newsletter: 'Communication',
+};
+
+export function libelleSource(source: string): string {
+  return LIBELLES_SOURCE[source] ?? source;
+}
+
+export interface ExpediteurNotification {
+  /** Première ligne en gras : la personne (« Vous » si c'est soi-même), sinon le module. */
+  nom: string;
+  /** Initiales de la personne ; null = icône du module. */
+  initiales: string | null;
+  /** Teinte (0–359) de la pastille, stable pour une même personne. */
+  teinte: number;
+}
+
+/** « Mohamed BOUCHANIATA » → « MB » ; « omar.elmahi » → « OE ». */
+export function initiales(nom: string): string {
+  const mots = (nom ?? '').trim().split(/[\s._-]+/).filter((m) => /[\p{L}\p{N}]/u.test(m));
+  if (!mots.length) return '?';
+  const lettre = (m: string) => (m.match(/[\p{L}\p{N}]/u)?.[0] ?? '').toUpperCase();
+  return (mots.length === 1 ? lettre(mots[0]) : lettre(mots[0]) + lettre(mots[mots.length - 1])) || '?';
+}
+
+export function teinteDe(texte: string): number {
+  let h = 0;
+  for (const c of texte ?? '') h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h % 360;
+}
+
+export function expediteur(
+  n: { auteurNom?: string | null; auteurAuthId?: number | null; source: string; sourceLabel?: string },
+  monAuthId?: number | null,
+): ExpediteurNotification {
+  const nom = (n.auteurNom ?? '').trim();
+  if (nom) {
+    const moi = monAuthId != null && monAuthId > 0 && n.auteurAuthId === monAuthId;
+    return { nom: moi ? 'Vous' : nom, initiales: initiales(nom), teinte: teinteDe(nom) };
+  }
+  const module = n.sourceLabel || libelleSource(n.source);
+  return { nom: module, initiales: null, teinte: teinteDe(n.source) };
+}
+
+/** Clé de contenu : la même notification reçue en direct puis rechargée ne s'affiche qu'une fois. */
+export function cleContenu(n: { source: string; title: string; body: string }): string {
+  return `${n.source}|${(n.title ?? '').trim()}|${(n.body ?? '').trim()}`;
+}

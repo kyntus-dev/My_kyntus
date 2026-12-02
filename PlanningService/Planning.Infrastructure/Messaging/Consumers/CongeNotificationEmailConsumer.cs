@@ -52,7 +52,7 @@ public sealed class CongeNotificationEmailConsumer(AppDbContext db, INotificatio
             if (notifier is not null)
                 await notifier.NotifierAsync(
                     new NotificationEmailRecipients(EmployeeIds: [msg.EmployeId]),
-                    new AppNotification("conges", "Congé modifié", texte, "/mes-conges", $"CONGE-{msg.DemandeId:N}"),
+                    new AppNotification("conges", "Congé modifié", texte, "/mes-conges", $"CONGE-{msg.DemandeId:N}", msg.ValidateurNom),
                     ct: context.CancellationToken);
             await queue.EnqueueNotificationAsync(
                 new NotificationEmailRecipients(EmployeeIds: [msg.EmployeId]),
@@ -70,7 +70,7 @@ public sealed class CongeNotificationEmailConsumer(AppDbContext db, INotificatio
                 new NotificationEmailRecipients(EmployeeIds: [msg.EmployeId]),
                 new AppNotification("conges", "Congé validé",
                     $"Votre congé {Period(msg.DateDebut, msg.DateFin)} ({Days(msg.NombreJours)}) a été validé{by}. Votre planning en tient compte.",
-                    "/mes-conges", $"CONGE-{msg.DemandeId:N}"),
+                    "/mes-conges", $"CONGE-{msg.DemandeId:N}", msg.ValidateurNom),
                 ct: context.CancellationToken);
         await queue.EnqueueNotificationAsync(
             new NotificationEmailRecipients(EmployeeIds: [msg.EmployeId]),
@@ -102,7 +102,7 @@ public sealed class CongeNotificationEmailConsumer(AppDbContext db, INotificatio
             await notifier.NotifierAsync(
                 new NotificationEmailRecipients(EmployeeIds: [msg.EmployeId]),
                 new AppNotification("conges", cancelled ? "Congé annulé" : "Demande de congé refusée", body,
-                    "/mes-conges", $"CONGE-{msg.DemandeId:N}"),
+                    "/mes-conges", $"CONGE-{msg.DemandeId:N}", msg.ValidateurNom),
                 ct: context.CancellationToken);
         await queue.EnqueueNotificationAsync(
             new NotificationEmailRecipients(EmployeeIds: [msg.EmployeId]),

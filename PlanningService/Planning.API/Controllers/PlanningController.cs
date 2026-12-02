@@ -768,6 +768,16 @@ public class PlanningController(
         return NoContent();
     }
 
+    // DELETE api/planning/notifications/{id}?userId={authUserId}
+    // v109 — « Supprimer » : seulement sa propre notification (compte connecté = destinataire).
+    [HttpDelete("notifications/{id:int}")]
+    public async Task<IActionResult> DeleteNotification(int id, [FromQuery] int userId)
+    {
+        var connecte = User.GetAuthUserId();
+        if (connecte is int c && c != userId) return Forbid();
+        return await _planningService.DeleteNotificationAsync(id, userId) ? NoContent() : NotFound();
+    }
+
     // POST api/planning/notifications/read-all?userId={authUserId}
     [HttpPost("notifications/read-all")]
     public async Task<IActionResult> MarkAllNotificationsRead([FromQuery] int userId)

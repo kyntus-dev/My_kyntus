@@ -33,6 +33,8 @@ public static class DependencyInjection
         // v64 : journal d'actions (Audit et conformité).
         services.AddHttpContextAccessor();
         services.AddSingleton<Planning.Infrastructure.Persistence.JournalActions.JournalActionsInterceptor>();
+        // v109 : auteur des notifications (personne connectée qui déclenche l'action).
+        services.AddSingleton<Planning.Infrastructure.Services.Notifications.AuteurNotificationsInterceptor>();
         services.AddScoped<IJournalActionsService, JournalActionsService>();
         // v87 : historique personnel des indicateurs de l'accueil.
         services.AddScoped<IAccueilIndicateursService, AccueilIndicateursService>();
@@ -42,7 +44,9 @@ public static class DependencyInjection
             {
                 options.UseSqlite(configuration.GetConnectionString("DefaultConnection")
                     ?? "DataSource=planning_characterization_test.db");
-                options.AddInterceptors(sp.GetRequiredService<SlowQueryCommandInterceptor>());
+                options.AddInterceptors(
+                    sp.GetRequiredService<SlowQueryCommandInterceptor>(),
+                    sp.GetRequiredService<Planning.Infrastructure.Services.Notifications.AuteurNotificationsInterceptor>());
             });
         }
         else
@@ -52,7 +56,8 @@ public static class DependencyInjection
                 options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"));
                 options.AddInterceptors(
                     sp.GetRequiredService<SlowQueryCommandInterceptor>(),
-                    sp.GetRequiredService<Planning.Infrastructure.Persistence.JournalActions.JournalActionsInterceptor>());
+                    sp.GetRequiredService<Planning.Infrastructure.Persistence.JournalActions.JournalActionsInterceptor>(),
+                    sp.GetRequiredService<Planning.Infrastructure.Services.Notifications.AuteurNotificationsInterceptor>());
             });
         }
 

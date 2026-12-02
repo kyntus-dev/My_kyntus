@@ -15,7 +15,9 @@ namespace Planning.Application.Abstractions;
 /// Clé de regroupement : une notification non lue de même clé est mise à jour au lieu d'être doublée
 /// (ex. plusieurs saisies sur la même journée).
 /// </param>
-public sealed record AppNotification(string Categorie, string Titre, string Message, string Lien, string? Cle = null);
+/// <param name="AuteurNom">v109 : personne qui a fait l'action, quand elle est connue hors requête HTTP
+/// (messages entre services) ; sinon l'utilisateur connecté est retenu automatiquement.</param>
+public sealed record AppNotification(string Categorie, string Titre, string Message, string Lien, string? Cle = null, string? AuteurNom = null);
 
 public interface IAppNotifier
 {

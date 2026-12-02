@@ -2,7 +2,7 @@
   <header class="ky-entete ks-notif-center-head">
     <div>
       <h1>Centre de notifications</h1>
-      <p>Toutes vos alertes de la plateforme Kyntus, regroupées au même endroit.</p>
+      <p>Toutes vos alertes My-Kyntus, regroupées au même endroit.</p>
     </div>
     <div class="ks-notif-center-actions">
       <button type="button" class="ks-btn-secondary" (click)="markAllRead()">
@@ -36,17 +36,8 @@
       <ul class="ks-notif-list">
         @for (n of filteredNotifications(); track n.id) {
           <li>
-            <button type="button" class="ks-notif-row" [class.unread]="!n.read" (click)="openNotification(n)">
-              <span class="ks-notif-row-dot" [class.read]="n.read"></span>
-              <span class="ks-notif-row-body">
-                <span class="ks-notif-row-meta">
-                  <span class="ks-notif-source-tag">{{ n.sourceLabel || sourceLabel(n.source) }}</span>
-                  <span class="ks-notif-row-date">{{ formatDate(n.createdAt) }}</span>
-                </span>
-                <span class="ks-notif-row-title">{{ n.title }}</span>
-                <span class="ks-notif-row-msg">{{ n.body }}</span>
-              </span>
-            </button>
+            <ky-notification-ligne [n]="n" [monAuthId]="monAuthId" [maintenant]="maintenant()"
+              (ouvrir)="openNotification($event)" (marquer)="marquerLue($event)" (supprimer)="supprimer($event)" />
           </li>
         }
       </ul>

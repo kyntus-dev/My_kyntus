@@ -29,8 +29,8 @@ import type { ParrainageView } from '../../features/parrainage/state/parrainage-
 import type { AdminSection } from '../../features/prime/state/prime-section.service';
 import { isNotificationVisibleForRole, prefKeyForSource } from './kyntus-notification-role-filter';
 import { Router } from '@angular/router';
-import { KyntusToastService } from '../../shared/components/ui/kyntus-toast.service';
 import {
+  cleContenu,
   ecrireIdsLus,
   estNotificationApplication,
   libelleCategorie,
@@ -73,6 +73,9 @@ export interface KyntusNotification {
   action?: KyntusNotificationAction;
   /** v62 : rubrique précise (Présences, Affectation, Documents…) pour les notifications d'application. */
   sourceLabel?: string;
+  /** v109 : personne qui a fait l'action (carte de notification) ; absente = notification automatique. */
+  auteurNom?: string | null;
+  auteurAuthId?: number | null;
 }
 
 const PRIME_LABELS: Record<string, string> = {
@@ -102,6 +105,8 @@ interface DesktopInboxEntry {
 const CONTRACT_DISMISSED_KEY = 'kyntus_contract_notif_dismissed';
 /** v62 : demandes de congé en attente déjà lues (elles ne reviennent plus « non lues » à chaque rafraîchissement). */
 const CONGE_LUS_KEY = 'kyntus_conge_notif_lues';
+/** v109 : notifications supprimées par l'utilisateur (identifiant et contenu), pour celles calculées côté écran. */
+const SUPPRIMEES_KEY = 'kyntus_notif_supprimees';
 
 function contractDismissKey(n: ContractNotification): string {
   return `${n.contractId}:${n.type}:${n.createdAt}`;
@@ -143,8 +148,8 @@ export class KyntusNotificationHubService {
   private readonly userService = inject(UserService);
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
-  private readonly toast = inject(KyntusToastService);
   private readonly congeLus = signal<Set<string>>(lireIdsLus(CONGE_LUS_KEY));
+  private readonly supprimees = signal<Set<string>>(lireIdsLus(SUPPRIMEES_KEY));
 
   private readonly contractItems = signal<ContractNotification[]>([]);
   private readonly planningItems = signal<PlanningNotification[]>([]);
@@ -246,6 +251,8 @@ export class KyntusNotificationHubService {
           severity: severiteNotification(n.subServiceName),
           audience: 'user',
           action: { route: lienInterne(n.deepLink) },
+          auteurNom: n.auteurNom ?? null,
+          auteurAuthId: n.auteurAuthId ?? null,
         });
         continue;
       }
@@ -281,6 +288,8 @@ export class KyntusNotificationHubService {
         createdAt: n.receivedAt instanceof Date ? n.receivedAt : new Date(n.receivedAt),
         audience: isManagerAudience ? 'manager' : 'user',
         action: this.planningAction(n, src, jwtRole),
+        auteurNom: n.auteurNom ?? null,
+        auteurAuthId: n.auteurAuthId ?? null,
       });
     }
 
@@ -317,7 +326,10 @@ export class KyntusNotificationHubService {
       items.push(...this.congeItems());
     }
 
-    const filtered = items.filter((n) => isNotificationVisibleForRole(n, jwtRole));
+    const supprimees = this.supprimees();
+    const filtered = items.filter(
+      (n) => isNotificationVisibleForRole(n, jwtRole) && !supprimees.has(n.id) && !supprimees.has(cleContenu(n)),
+    );
     return filtered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   });
 
@@ -334,13 +346,8 @@ export class KyntusNotificationHubService {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((list) => this.newsletterItems.set(list));
 
-    // v62 : bandeau discret à l'arrivée d'une notification en direct.
-    this.planningNotif.recue$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((n) => {
-        const titre = estNotificationApplication(n.weekCode) ? n.titre || 'Notification' : 'Planning';
-        this.toast.info(`${titre} — ${n.message}`, 6000);
-      });
+    // v109 : l'arrivée d'une notification s'affiche en carte (KyntusNotificationCartesService),
+    // pour toutes les rubriques ; l'ancien bandeau texte n'est plus affiché.
 
     this.docNotif.updated$
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -352,6 +359,13 @@ export class KyntusNotificationHubService {
         if (this.session.isAuthenticated()) this.refreshContracts();
       });
 
+    // v109 : demandes de congé à valider relues chaque minute (au lieu de 5) : la carte arrive à chaud.
+    interval(60_000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.session.isAuthenticated() && this.userPrefs.isSourceEnabled('conge')) void this.refreshConges();
+      });
+
     interval(300_000)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
@@ -359,14 +373,28 @@ export class KyntusNotificationHubService {
         if (this.userPrefs.isSourceEnabled('parrainage')) {
           void this.refreshParrainageNotifications();
         }
-        if (this.userPrefs.isSourceEnabled('conge')) {
-          void this.refreshConges();
-        }
         if (this.userPrefs.isSourceEnabled('prime')) {
           void this.primeUi.refreshFromApi();
         }
         void this.refreshDesktopInbox();
       });
+  }
+
+  /**
+   * v109 — « Supprimer » : la notification quitte la cloche. Enregistrée côté serveur (planning, congés,
+   * présences, documents…) : supprimée de la base ; calculée côté écran : mémorisée comme supprimée.
+   */
+  supprimer(n: KyntusNotification): void {
+    if (n.id.startsWith('planning-') || n.id.startsWith('reclamation-') || n.id.startsWith('proposition-') || n.id.startsWith('formation-')) {
+      this.planningNotif.deleteOne(n.id);
+    } else if (!n.read) {
+      this.markAsRead(n.id);
+    }
+    const next = new Set(this.supprimees());
+    next.add(n.id);
+    next.add(cleContenu(n));
+    this.supprimees.set(next);
+    ecrireIdsLus(SUPPRIMEES_KEY, next, 600);
   }
 
   bootstrapAfterLogin(): void {
@@ -573,6 +601,8 @@ export class KyntusNotificationHubService {
       createdAt: new Date(d.dateDecision ?? d.dateDemande),
       severity: d.statut === StatutDemande.Refusee ? 'warning' : d.statut === StatutDemande.Validee ? 'success' : 'info',
       audience: audience === 'manager' ? 'manager' : 'user',
+      // v109 : sur la carte, la personne qui demande le congé.
+      auteurNom: [d.prenomEmploye, (d.nomEmploye ?? '').toUpperCase()].filter((x) => !!x && x.trim()).join(' ').trim() || null,
       action: {
         route: audience === 'manager' ? '/conges/validation' : '/mes-conges',
       },

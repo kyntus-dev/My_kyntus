@@ -521,6 +521,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.SubServiceName).HasMaxLength(200);
             e.Property(x => x.Lien).HasMaxLength(300);
             e.Property(x => x.Categorie).HasMaxLength(40);
+            e.Property(x => x.AuteurNom).HasMaxLength(150);
             e.HasIndex(x => x.AuthUserId);
         });
 

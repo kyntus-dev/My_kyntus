@@ -90,5 +90,7 @@ public interface IPlanningService
     // -- Notifications --
     Task<IEnumerable<PlanningNotificationDto>> GetMyNotificationsAsync(int authUserId);
     Task MarkNotificationReadAsync(int id, int authUserId);
+    /// <summary>v109 — retire une notification de la cloche de son destinataire.</summary>
+    Task<bool> DeleteNotificationAsync(int id, int authUserId);
     Task MarkAllNotificationsReadAsync(int authUserId);
 }

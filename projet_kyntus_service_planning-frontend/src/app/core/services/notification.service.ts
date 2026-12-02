@@ -20,6 +20,9 @@ export interface PlanningNotification {
   deepLink?: string;
   /** v62 : presences, conges, documentation, affectation… (notifications d'application). */
   categorie?: string;
+  /** v109 : personne qui a fait l'action (null = notification automatique). */
+  auteurNom?: string | null;
+  auteurAuthId?: number | null;
 }
 
 export interface NewsletterNotification {
@@ -163,6 +166,34 @@ export class NotificationService {
     }
   }
 
+  private rechargement?: ReturnType<typeof setTimeout>;
+
+  /** v109 : relit les notifications enregistrées (regroupe les arrivées rapprochées). */
+  rechargerPersisteesBientot(delaiMs = 400): void {
+    if (this.rechargement) clearTimeout(this.rechargement);
+    this.rechargement = setTimeout(() => {
+      this.rechargement = undefined;
+      const authUserId = this.getAuthUserIdFromToken();
+      if (authUserId) this.loadPersistedPlanningNotifications(authUserId);
+    }, delaiMs);
+  }
+
+  /** v109 — « Supprimer » : retire la notification de la cloche (et de la base si elle y est enregistrée). */
+  deleteOne(id: string): void {
+    const target = this.notificationsSubject.value.find(n => planningNotificationId(n) === id);
+    if (!target) return;
+    this.notificationsSubject.next(
+      this.notificationsSubject.value.filter(n => n !== target && !(target.id != null && n.id === target.id)),
+    );
+    this.updateUnreadCount();
+    const authUserId = this.getAuthUserIdFromToken();
+    if (target.id && authUserId) {
+      this.http
+        .delete(`${environment.apiUrl}/planning/notifications/${target.id}?userId=${authUserId}`)
+        .subscribe({ error: () => {} });
+    }
+  }
+
   markOneRead(id: string): void {
     const target = this.notificationsSubject.value.find(n => planningNotificationId(n) === id);
     const updated = this.notificationsSubject.value.map(n =>
@@ -200,6 +231,8 @@ export class NotificationService {
               icon: type === 'formation' ? 'book' : 'calendar',
               weeklyPlanningId: r.weeklyPlanningId,
               categorie: r.categorie ?? undefined,
+              auteurNom: r.auteurNom ?? null,
+              auteurAuthId: r.auteurAuthId ?? null,
               deepLink:
                 r.deepLink
                 ?? (type === 'formation'
@@ -255,6 +288,8 @@ private connectPlanningHub(): void {
       categorie?: string;
       createdAt?: string;
       isRead?: boolean;
+      auteurNom?: string | null;
+      auteurAuthId?: number | null;
     }) => {
       const type = resolvePlanningNotifType(data.weekCode ?? '', data.subServiceName);
       this.pushNotification({
@@ -268,12 +303,17 @@ private connectPlanningHub(): void {
         icon:           type === 'formation' ? 'book' : 'calendar',
         weeklyPlanningId: data.weeklyPlanningId,
         categorie: data.categorie,
+        auteurNom: data.auteurNom ?? null,
+        auteurAuthId: data.auteurAuthId ?? null,
         deepLink: type === 'formation'
           ? resolveFormationDeepLink(data.weekCode ?? '', data.deepLink)
           : data.deepLink,
       });
       // v62 : nouvelle notification reçue en direct (bandeau discret dans l'application).
       if (!data.isRead) this.recueSubject.next({ weekCode: data.weekCode ?? '', titre: data.subServiceName ?? '', message: data.message ?? '' });
+      // v109 : toutes les publications ne portent pas l'auteur en direct : la version enregistrée
+      // (avec la personne qui a fait l'action) est relue aussitôt pour la carte de notification.
+      if (!data.isRead && data.auteurNom == null) this.rechargerPersisteesBientot();
     });
 
     const joinPlanningGroups = async (): Promise<void> => {
