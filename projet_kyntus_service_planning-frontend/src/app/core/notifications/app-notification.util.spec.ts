@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cleContenu,
   depuis,
+  expediteur,
+  initiales,
+  teinteDe,
   estNotificationApplication,
   libelleCategorie,
   lienInterne,
@@ -42,5 +46,32 @@ describe('v62 : notifications d’application', () => {
     expect(depuis(new Date(2026, 10, 20, 11, 55, 0), maintenant)).toBe('il y a 5 min');
     expect(depuis(new Date(2026, 10, 20, 9, 0, 0), maintenant)).toBe('il y a 3 h');
     expect(depuis(new Date(2026, 10, 19, 10, 0, 0), maintenant)).toBe('hier');
+  });
+});
+
+describe('v109 : carte de notification', () => {
+  it('initiales de la personne', () => {
+    expect(initiales('Mohamed BOUCHANIATA')).toBe('MB');
+    expect(initiales('omar.elmahi')).toBe('OE');
+    expect(initiales('Sara')).toBe('S');
+    expect(initiales('  ')).toBe('?');
+    expect(initiales('Élodie de la Tour')).toBe('ÉT');
+  });
+
+  it('expéditeur : la personne, « Vous », ou le module', () => {
+    const p = expediteur({ auteurNom: 'Mohamed BOUCHANIATA', auteurAuthId: 42, source: 'conge' }, 7);
+    expect(p.nom).toBe('Mohamed BOUCHANIATA');
+    expect(p.initiales).toBe('MB');
+    expect(expediteur({ auteurNom: 'Mohamed BOUCHANIATA', auteurAuthId: 42, source: 'conge' }, 42).nom).toBe('Vous');
+    const m = expediteur({ auteurNom: null, source: 'planning' }, 42);
+    expect(m.nom).toBe('Planning');
+    expect(m.initiales).toBe(null);
+    expect(expediteur({ source: 'planning', sourceLabel: 'Présences' }).nom).toBe('Présences');
+    expect(teinteDe('Mohamed BOUCHANIATA')).toBe(teinteDe('Mohamed BOUCHANIATA'));
+  });
+
+  it('clé de contenu identique en direct et après rechargement', () => {
+    expect(cleContenu({ source: 'conge', title: 'Congé validé ', body: 'Votre congé…' }))
+      .toBe(cleContenu({ source: 'conge', title: 'Congé validé', body: ' Votre congé…' }));
   });
 });

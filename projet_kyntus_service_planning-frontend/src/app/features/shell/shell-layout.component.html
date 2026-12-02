@@ -9,7 +9,7 @@
       </button>
       <img
         [src]="logoSrc"
-        alt="Kyntus Morocco"
+        alt="My-Kyntus"
         class="ks-brand-logo-img"
         (error)="logoError = true"
         (load)="logoError = false"
@@ -17,8 +17,8 @@
       />
       <div class="ks-brand-logo" *ngIf="logoError">K</div>
       <div class="ks-brand-text" *ngIf="!sidebarCollapsed">
-        <strong>Kyntus</strong>
-        <span>Morocco — Plateforme RH</span>
+        <strong>My-Kyntus</strong>
+        <span>Espace collaborateurs</span>
       </div>
     </div>
 
@@ -215,3 +215,6 @@
 
 <!-- v82 — Palette de commandes : pages du menu du compte (mêmes droits) et actions d'affichage -->
 <app-command-palette [groupes]="groups()" (page)="onItemClick($event)"></app-command-palette>
+
+<!-- v109 : cartes de notification à l'arrivée (modèle Outlook). -->
+<ky-notification-cartes />

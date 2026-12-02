@@ -62,6 +62,8 @@ public sealed class AppNotifier(
                 n.Message = notification.Message.Trim();
                 n.Lien = Couper(LienSur(notification.Lien), 300);
                 n.Categorie = Couper(notification.Categorie.Trim().ToLowerInvariant(), 40);
+                if (!string.IsNullOrWhiteSpace(notification.AuteurNom))
+                    n.AuteurNom = Couper(notification.AuteurNom, 150);
                 n.CreatedAt = maintenant;
                 aPousser.Add(n);
             }
@@ -83,6 +85,8 @@ public sealed class AppNotifier(
                         categorie = n.Categorie,
                         createdAt = n.CreatedAt,
                         isRead = false,
+                        auteurNom = n.AuteurNom,
+                        auteurAuthId = n.AuteurAuthId,
                     }, ct);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

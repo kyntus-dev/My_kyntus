@@ -99,7 +99,7 @@ import { GlobalSettingsPageComponent } from '../pages/shared/global-settings-pag
         }
       </div>
       <footer class="p-8 border-t border-default text-center">
-        <p class="text-xs text-muted">© 2024 MyKyntus — Plateforme RH entreprise.</p>
+        <p class="text-xs text-muted">© My-Kyntus — Espace collaborateurs.</p>
       </footer>
     </div>
   `,

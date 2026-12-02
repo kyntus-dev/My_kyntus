@@ -30,6 +30,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { UserService } from '../users/services/user.service';
 import { personInitials } from '../../core/session/person-display-name.util';
 import { KyntusThemeService } from '../../core/theme/kyntus-theme.service';
+import { KyNotificationCartesComponent } from '../../shared/shell-controls/notification-cartes.component';
 import { LucideIconComponent } from '../../shared/lucide-icon.component';
 import { GlobalSearchComponent } from './components/global-search.component';
 import { CommandPaletteComponent } from './components/command-palette.component';
@@ -85,6 +86,7 @@ import { APP_GUIDE_ROUTE } from '../../core/navigation/microservices.config';
     ShellNotificationBadgeComponent,
     ShellNotificationDropdownComponent,
     ShellSettingsPanelComponent,
+    KyNotificationCartesComponent,
   ],
 
   templateUrl: './shell-layout.component.html',

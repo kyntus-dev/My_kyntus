@@ -40,5 +40,14 @@ namespace Planning.Domain.Entities
 
         /// <summary>v62 : presences, conges, documentation, affectation, planning…</summary>
         public string? Categorie { get; set; }
+
+        /// <summary>
+        /// v109 : personne qui a fait l'action (« Prénom NOM »), affichée sur la carte de notification.
+        /// Null = notification automatique (rappel, alerte) : l'écran affiche alors le module.
+        /// </summary>
+        public string? AuteurNom { get; set; }
+
+        /// <summary>v109 : compte (Id Auth) de l'auteur — l'écran affiche « Vous » quand c'est le destinataire.</summary>
+        public int? AuteurAuthId { get; set; }
     }
 }

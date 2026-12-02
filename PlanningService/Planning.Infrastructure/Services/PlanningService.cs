@@ -2844,7 +2844,9 @@ public partial class PlanningService : IPlanningService
             CreatedAt = n.CreatedAt,
             // v62 : lien enregistré avec la notification ; sinon déduit du type (anciennes notifications).
             DeepLink = string.IsNullOrWhiteSpace(n.Lien) ? ResolveNotificationDeepLink(n.WeekCode, n.SubServiceName, n.Message) : n.Lien,
-            Categorie = n.Categorie
+            Categorie = n.Categorie,
+            AuteurNom = n.AuteurNom,
+            AuteurAuthId = n.AuteurAuthId
         });
     }
 
@@ -2888,6 +2890,17 @@ public partial class PlanningService : IPlanningService
         notif.IsRead = true;
         notif.ReadAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
+    }
+
+    /// <summary>v109 — « Supprimer » sur une notification : retirée de la cloche de son destinataire seulement.</summary>
+    public async Task<bool> DeleteNotificationAsync(int id, int authUserId)
+    {
+        var notif = await _context.PlanningNotifications
+            .FirstOrDefaultAsync(n => n.Id == id && n.AuthUserId == authUserId);
+        if (notif is null) return false;
+        _context.PlanningNotifications.Remove(notif);
+        await _context.SaveChangesAsync();
+        return true;
     }
 
     public async Task MarkAllNotificationsReadAsync(int authUserId)

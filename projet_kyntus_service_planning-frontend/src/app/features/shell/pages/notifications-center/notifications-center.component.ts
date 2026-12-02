@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   KyntusNotificationHubService,
@@ -9,6 +9,8 @@ import { KyntusUserPreferencesService } from '../../../../core/settings/kyntus-u
 import { prefKeyForSource } from '../../../../core/notifications/kyntus-notification-role-filter';
 import { LucideIconComponent } from '../../../../shared/lucide-icon.component';
 import { Bell, CheckCheck } from 'lucide';
+import { KyntusSessionService } from '../../../../core/session/kyntus-session.service';
+import { KyNotificationLigneComponent } from '../../../../shared/shell-controls/notification-ligne.component';
 
 const SOURCE_LABELS: Record<KyntusNotificationSource, string> = {
   planning: 'Planning',
@@ -40,7 +42,7 @@ const ALL_FILTER_OPTIONS: { id: KyntusNotificationSource | 'all'; label: string 
 @Component({
   selector: 'app-notifications-center',
   standalone: true,
-  imports: [RouterLink, LucideIconComponent],
+  imports: [RouterLink, LucideIconComponent, KyNotificationLigneComponent],
   templateUrl: './notifications-center.component.html',
   styleUrl: './notifications-center.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,6 +101,23 @@ export class NotificationsCenterComponent {
 
   async openNotification(n: KyntusNotification): Promise<void> {
     await this.hub.openNotification(n);
+  }
+
+  // v109 : présentation des cartes (personne, titre, message) et actions au survol.
+  readonly monAuthId = inject(KyntusSessionService).getAuthUserId() || null;
+  readonly maintenant = signal(Date.now());
+  private readonly horloge = (() => {
+    const h = setInterval(() => this.maintenant.set(Date.now()), 30_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(h));
+    return h;
+  })();
+
+  marquerLue(n: KyntusNotification): void {
+    this.hub.markAsRead(n.id);
+  }
+
+  supprimer(n: KyntusNotification): void {
+    this.hub.supprimer(n);
   }
 
   markAllRead(): void {
