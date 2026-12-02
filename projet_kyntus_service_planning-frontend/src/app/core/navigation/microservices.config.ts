@@ -102,6 +102,11 @@ export interface Microservice {
    * entrées du module suivent ensuite leurs propres réglages).
    */
   ouvertureIam?: string;
+  /**
+   * Entrée directe : le groupe n'a qu'une page ; un clic sur son titre l'ouvre, sans sous-menu à déplier.
+   * (Si plusieurs entrées deviennent visibles, le groupe s'affiche normalement.)
+   */
+  lienDirect?: boolean;
   children: MenuItem[];
 }
 
@@ -440,10 +445,12 @@ export const MICROSERVICES: Microservice[] = [
     ],
   },
   {
-    // Support IT — Dashboard GLPI (lecture seule). Visible seulement avec le droit « Dashboard GLPI ».
+    // Dashboard GLPI (lecture seule) — entrée directe dans le menu. Visible seulement avec le droit
+    // « Dashboard GLPI » (Accès par rôle / par compte, module « Support IT »).
     id: 'support-it',
-    label: 'Support IT',
+    label: 'Dashboard GLPI',
     icon: ICONS.chartBars,
+    lienDirect: true,
     children: [
       { label: 'Dashboard GLPI', route: '/support-it/glpi', roles: [KyntusRoleNames.Admin], hat: 'both', capability: 'glpi.dashboard' },
     ],
