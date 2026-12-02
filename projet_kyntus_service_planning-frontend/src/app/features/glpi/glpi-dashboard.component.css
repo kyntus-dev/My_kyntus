@@ -4,6 +4,10 @@
 
 .glpi-source { display: inline-flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 12.5px; color: var(--text-muted); }
 .glpi-pastille { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px var(--success-bg, rgba(22,163,74,.15)); }
+.glpi-pastille.is-direct { animation: glpi-pulse 2s ease-in-out infinite; }
+@keyframes glpi-pulse { 0%, 100% { box-shadow: 0 0 0 3px var(--success-bg, rgba(22,163,74,.15)); } 50% { box-shadow: 0 0 0 6px rgba(22,163,74,.05); } }
+@media (prefers-reduced-motion: reduce) { .glpi-pastille.is-direct { animation: none; } }
+.glpi-source strong { color: var(--success-text, #15803d); font-weight: 700; }
 .glpi-pastille.is-alerte { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-bg, rgba(217,119,6,.15)); }
 
 .glpi-bandeau { padding: 10px 14px; border-radius: 10px; font-size: 13px;

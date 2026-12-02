@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import type { GlpiFiltres, GlpiListe, GlpiTableau } from './glpi-dashboard.models';
+import type { GlpiEtat, GlpiFiltres, GlpiListe, GlpiTableau } from './glpi-dashboard.models';
 import { parametres } from './glpi-dashboard.util';
 
 /**
@@ -15,6 +15,11 @@ export class GlpiDashboardService {
 
   tableau(f: GlpiFiltres): Observable<GlpiTableau> {
     return this.http.get<GlpiTableau>(`${this.base}/tableau`, { params: parametres(f) });
+  }
+
+  /** Relit GLPI tout de suite (au plus toutes les 10 s côté serveur), puis renvoie l'état. */
+  actualiser(): Observable<GlpiEtat> {
+    return this.http.get<GlpiEtat>(`${this.base}/actualiser`);
   }
 
   tickets(f: GlpiFiltres, segment: string): Observable<GlpiListe> {

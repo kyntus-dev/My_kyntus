@@ -88,6 +88,10 @@ public class CalculsTests
         Assert.False(Calculs.DansPeriode(new DateTime(2026, 12, 1), f));
         Assert.False(Calculs.DansPeriode(null, f));
         Assert.Equal("jour", Calculs.Pas(f));
+        var unJour = new FiltresGlpi(new DateTime(2026, 12, 2), new DateTime(2026, 12, 3));
+        Assert.Equal("heure", Calculs.Pas(unJour));
+        Assert.Equal(new DateTime(2026, 12, 2, 9, 0, 0), Calculs.DebutDuPas(new DateTime(2026, 12, 2, 9, 41, 7), "heure"));
+        Assert.Equal("2026-12-02T09:00", Calculs.CleDuPas(new DateTime(2026, 12, 2, 9, 0, 0), "heure"));
         Assert.Equal("mois", Calculs.Pas(f with { Debut = new DateTime(2026, 1, 1) }));
     }
 }

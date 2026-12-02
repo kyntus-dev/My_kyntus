@@ -3,7 +3,7 @@
 export interface GlpiEtat {
   configure: boolean;
   luLe: string | null;
-  actualisationMinutes: number;
+  actualisationSecondes: number;
   erreur: string | null;
   groupeSupport: string;
   urlWeb: string | null;
@@ -23,6 +23,8 @@ export interface GlpiKpis {
   crees: number;
 }
 
+export type PasGlpi = 'heure' | 'jour' | 'semaine' | 'mois';
+
 export interface GlpiCompte { cle: string; libelle: string; tickets: number }
 export interface GlpiPas { debut: string; crees: number; resolus: number; clos: number }
 export interface GlpiTechnicien { id: number; nom: string; resolus: number; clos: number; tous: number }
@@ -30,7 +32,7 @@ export interface GlpiCategorie { id: number; libelle: string; incidents: number;
 
 export interface GlpiTableau {
   etat: GlpiEtat;
-  periode: { debut: string; fin: string; pas: 'jour' | 'semaine' | 'mois' };
+  periode: { debut: string; fin: string; pas: PasGlpi };
   kpis: GlpiKpis;
   parEtage: GlpiCompte[];
   parStatut: GlpiCompte[];

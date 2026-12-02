@@ -121,15 +121,20 @@ public static partial class Calculs
         return v.Length % 2 == 1 ? v[m] : (v[m - 1] + v[m]) / 2;
     }
 
-    /// <summary>Pas des courbes : jour (≤ 31 j), semaine (≤ 183 j), sinon mois.</summary>
+    /// <summary>Pas des courbes : heure (une seule journée), jour (≤ 31 j), semaine (≤ 183 j), sinon mois.</summary>
     public static string Pas(FiltresGlpi f)
     {
         var jours = (f.FinExclusive - f.Debut).TotalDays;
-        return jours <= 31 ? "jour" : jours <= 183 ? "semaine" : "mois";
+        return jours <= 1 ? "heure" : jours <= 31 ? "jour" : jours <= 183 ? "semaine" : "mois";
     }
+
+    /// <summary>Libellé technique d'un pas (« 2026-12-02 » ou « 2026-12-02T09:00 » pour les heures).</summary>
+    public static string CleDuPas(DateTime d, string pas) =>
+        pas == "heure" ? d.ToString("yyyy-MM-dd'T'HH:00", CultureInfo.InvariantCulture) : d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     public static DateTime DebutDuPas(DateTime d, string pas) => pas switch
     {
+        "heure" => new DateTime(d.Year, d.Month, d.Day, d.Hour, 0, 0),
         "jour" => d.Date,
         "semaine" => d.Date.AddDays(-(((int)d.DayOfWeek + 6) % 7)),
         _ => new DateTime(d.Year, d.Month, 1),
@@ -137,6 +142,7 @@ public static partial class Calculs
 
     public static DateTime PasSuivant(DateTime d, string pas) => pas switch
     {
+        "heure" => d.AddHours(1),
         "jour" => d.AddDays(1),
         "semaine" => d.AddDays(7),
         _ => d.AddMonths(1),

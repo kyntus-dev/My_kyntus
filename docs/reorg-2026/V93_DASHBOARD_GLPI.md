@@ -124,3 +124,15 @@ L'installateur `installer_v93_complet.sh` applique le correctif, vérifie que GL
 - Règles de calcul : tests unitaires `GlpiService/Glpi.Tests`, couvrant les étages, les statuts, la médiane, le technicien et les bornes de période. À lancer avec `dotnet test` (pas de SDK .NET dans l'environnement de préparation).
 - Frontend : tests du module (`glpi-dashboard.util.spec.ts`, 12 réussis) ; vérification stricte des types.
 - Aperçus clair, sombre et mobile. **Les aperçus utilisent des données d'exemple** : l'écran réel n'affiche que les chiffres lus dans GLPI.
+
+## Compléments du 02/12/2026
+
+- **v93b** :
+  - Les routes `/api/glpi` sont ajoutées au fichier de routes que la passerelle lit réellement : `init/ocelot.gateway.json`, monté par docker-compose. C'est ce qui corrige l'erreur 404.
+  - Le menu affiche « Dashboard GLPI » comme une **entrée directe**, dans la rubrique Pilotage : un clic ouvre la page.
+- **v93c — tableau à chaud et filtre jour** :
+  - GLPI est relu **toutes les 60 secondes** (réglage `Glpi__ActualisationSecondes`, de 15 à 3600). C'est toujours une seule lecture pour tous les utilisateurs, et toujours en lecture seule.
+  - L'écran se met à jour **tout seul**, sans voile de chargement, tant que l'onglet est visible. Il est marqué « En direct ».
+  - Le bouton **Actualiser** relit GLPI immédiatement, au plus une fois toutes les 10 secondes.
+  - Nouveaux boutons de période **« Aujourd'hui »** et **« Hier »**. Pour une seule journée, la courbe d'évolution est **heure par heure**.
+  - Les indicateurs « à l'instant » (non résolus, en cours, en attente) suivent donc GLPI à la minute près.

@@ -48,7 +48,7 @@ public sealed class GlpiDashboardController(
     {
         configure = !string.IsNullOrWhiteSpace(options.Value.ConnectionString),
         luLe = c?.Source.LuLe,
-        actualisationMinutes = options.Value.ActualisationMinutes,
+        actualisationSecondes = options.Value.DelaiActualisation(),
         erreur = magasin.DerniereErreur,
         groupeSupport = options.Value.GroupeSupport,
         urlWeb = string.IsNullOrWhiteSpace(options.Value.UrlWeb) ? null : options.Value.UrlWeb.TrimEnd('/'),
@@ -122,7 +122,7 @@ public sealed class GlpiDashboardController(
             var bf = f with { Debut = b < f.Debut ? f.Debut : b, FinExclusive = fin2 > f.FinExclusive ? f.FinExclusive : fin2 };
             evolution.Add(new
             {
-                debut = b.ToString("yyyy-MM-dd"),
+                debut = Calculs.CleDuPas(b, pas),
                 crees = tickets.Count(t => Calculs.DansPeriode(t.Creation, bf)),
                 resolus = tickets.Count(t => Calculs.DansPeriode(t.Resolution, bf)),
                 clos = tickets.Count(t => Calculs.DansPeriode(t.Cloture, bf)),
@@ -254,6 +254,23 @@ public sealed class GlpiDashboardController(
             .Select(p => p.TicketId)
             .ToHashSet();
         return tickets.Where(t => ids.Contains(t.Id));
+    }
+
+    /// <summary>
+    /// « Actualiser » : relit GLPI tout de suite (au plus une fois toutes les 10 secondes, pour ne jamais
+    /// solliciter GLPI à chaque clic) et attend la nouvelle lecture, 20 secondes au plus. Lecture seule.
+    /// </summary>
+    [HttpGet("actualiser")]
+    public async Task<IActionResult> Actualiser(CancellationToken ct)
+    {
+        if (await RefusAsync(ct) is { } refus) return refus;
+        var avant = magasin.Courant?.LuLe;
+        if (avant is null || DateTime.UtcNow - avant.Value > TimeSpan.FromSeconds(10))
+        {
+            magasin.DemanderLecture();
+            await magasin.AttendreLectureAsync(avant, TimeSpan.FromSeconds(20), ct);
+        }
+        return Ok(Etat(ContexteCourant()));
     }
 
     /// <summary>État de la connexion GLPI (pour le bandeau de l'écran), sous le même droit.</summary>

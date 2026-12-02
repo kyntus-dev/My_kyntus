@@ -1,13 +1,15 @@
-import type { GlpiFiltres, GlpiTableau, GlpiTechnicien } from './glpi-dashboard.models';
+import type { GlpiFiltres, GlpiTableau, GlpiTechnicien, PasGlpi } from './glpi-dashboard.models';
 
 /**
  * Dashboard GLPI — fonctions pures (aucun appel, aucun calcul métier : les chiffres viennent du serveur,
  * qui applique les règles validées). Ici : filtres, libellés, formats et mise en forme des graphiques.
  */
 
-export type PeriodeRapide = '7j' | '30j' | 'mois' | 'mois-precedent' | '90j' | 'annee';
+export type PeriodeRapide = 'aujourdhui' | 'hier' | '7j' | '30j' | 'mois' | 'mois-precedent' | '90j' | 'annee';
 
 export const PERIODES_RAPIDES: readonly { cle: PeriodeRapide; libelle: string }[] = [
+  { cle: 'aujourdhui', libelle: 'Aujourd’hui' },
+  { cle: 'hier', libelle: 'Hier' },
   { cle: '7j', libelle: '7 jours' },
   { cle: '30j', libelle: '30 jours' },
   { cle: 'mois', libelle: 'Ce mois' },
@@ -26,6 +28,8 @@ export function bornesPeriode(cle: PeriodeRapide, aujourdhui: Date): { debut: st
   const j = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth(), aujourdhui.getDate());
   const moins = (n: number) => new Date(j.getFullYear(), j.getMonth(), j.getDate() - n);
   switch (cle) {
+    case 'aujourdhui': return { debut: isoJour(j), fin: isoJour(j) };
+    case 'hier': return { debut: isoJour(moins(1)), fin: isoJour(moins(1)) };
     case '7j': return { debut: isoJour(moins(6)), fin: isoJour(j) };
     case '30j': return { debut: isoJour(moins(29)), fin: isoJour(j) };
     case '90j': return { debut: isoJour(moins(89)), fin: isoJour(j) };
@@ -82,12 +86,18 @@ export function formatDate(iso: string | null | undefined, avecHeure = false): s
 }
 
 export function formatPeriode(debut: string, fin: string): string {
-  return `du ${formatDate(debut)} au ${formatDate(fin)}`;
+  return debut === fin ? `le ${formatDate(debut)}` : `du ${formatDate(debut)} au ${formatDate(fin)}`;
 }
 
-/** Libellé d'un pas de courbe (jour, semaine, mois). */
-export function libellePas(debut: string, pas: 'jour' | 'semaine' | 'mois'): string {
-  const [a, m, j] = debut.split('-').map(Number);
+/** Nom du pas affiché sous la courbe. */
+export function nomPas(pas: PasGlpi): string {
+  return { heure: 'heure', jour: 'jour', semaine: 'semaine', mois: 'mois' }[pas];
+}
+
+/** Libellé d'un pas de courbe (heure, jour, semaine, mois). */
+export function libellePas(debut: string, pas: PasGlpi): string {
+  if (pas === 'heure') return `${debut.slice(11, 13)}h`;
+  const [a, m, j] = debut.slice(0, 10).split('-').map(Number);
   const d = new Date(a, m - 1, j);
   if (pas === 'mois') return d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
   if (pas === 'semaine') return `sem. ${d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}`;
@@ -155,8 +165,10 @@ export function classementSupport(liste: readonly GlpiTechnicien[], mode: 'resol
 /** Données lues il y a combien de temps (pour le bandeau « actualisé il y a … »). */
 export function fraicheur(luLe: string | null, maintenant: Date): string {
   if (!luLe) return 'jamais lues';
-  const min = Math.max(0, Math.round((maintenant.getTime() - new Date(luLe).getTime()) / 60000));
-  if (min < 1) return "à l'instant";
+  const sec = Math.max(0, Math.round((maintenant.getTime() - new Date(luLe).getTime()) / 1000));
+  if (sec < 10) return "à l'instant";
+  if (sec < 60) return `il y a ${sec} s`;
+  const min = Math.round(sec / 60);
   if (min < 60) return `il y a ${min} min`;
   const h = Math.floor(min / 60);
   return h < 24 ? `il y a ${h} h` : `le ${formatDate(luLe, true)}`;

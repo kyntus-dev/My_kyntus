@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -16,7 +17,7 @@ import { GlpiDashboardService } from './glpi-dashboard.service';
 import type { GlpiEtat, GlpiFiltres, GlpiListe, GlpiTableau } from './glpi-dashboard.models';
 import {
   PERIODES_RAPIDES, type PeriodeRapide, bornesPeriode, cartesKpi, classementSupport, filtresParDefaut, formatDate,
-  formatNombre, formatPeriode, fraicheur, lienGlpi, nombreFiltres, titreSegment,
+  formatNombre, formatPeriode, fraicheur, lienGlpi, nombreFiltres, nomPas, titreSegment,
 } from './glpi-dashboard.util';
 import {
   lireTheme, optionsCategories, optionsEtages, optionsEvolution, optionsStatuts, optionsSupport,
@@ -45,6 +46,11 @@ export class GlpiDashboardComponent {
   readonly fmt = formatNombre;
   readonly fmtDate = formatDate;
   readonly lien = lienGlpi;
+  readonly nomPas = nomPas;
+  private readonly document = inject(DOCUMENT);
+  /** Horloge de l'écran : fait vivre « actualisé il y a … » entre deux lectures. */
+  private readonly maintenant = signal(Date.now());
+  readonly actualisation = signal(false);
 
   readonly filtres = signal<GlpiFiltres>(filtresParDefaut(new Date()));
   readonly periodeRapide = signal<PeriodeRapide | null>('30j');
@@ -63,7 +69,8 @@ export class GlpiDashboardComponent {
   readonly cartes = computed(() => (this.tableau() ? cartesKpi(this.tableau()!) : []));
   readonly nbFiltres = computed(() => nombreFiltres(this.filtres()));
   readonly libellePeriode = computed(() => formatPeriode(this.filtres().debut, this.filtres().fin));
-  readonly fraicheurTexte = computed(() => fraicheur(this.tableau()?.etat.luLe ?? null, new Date()));
+  readonly fraicheurTexte = computed(() => fraicheur(this.tableau()?.etat.luLe ?? null, new Date(this.maintenant())));
+  readonly enDirect = computed(() => !!this.tableau() && !this.tableau()!.etat.erreur);
   readonly titreListe = computed(() => (this.segment() ? titreSegment(this.segment()!, this.tableau()) : ''));
   readonly classement = computed(() => classementSupport(this.tableau()?.supportIt ?? [], this.modeSupport()));
   readonly totalSupport = computed(() => this.classement().reduce((n, m) => n + m[this.modeSupport()], 0));
@@ -85,22 +92,62 @@ export class GlpiDashboardComponent {
 
   constructor() {
     this.charger();
+    // À chaud : le tableau se recharge tout seul au rythme des relectures de GLPI (60 s par défaut),
+    // seulement quand l'onglet est visible ; sans voile de chargement, les chiffres changent en place.
+    let derniere = Date.now();
+    const minuterie = setInterval(() => {
+      this.maintenant.set(Date.now());
+      const rythme = (this.tableau()?.etat.actualisationSecondes ?? 60) * 1000;
+      if (this.document.visibilityState !== 'visible' || this.chargement() || this.actualisation()) return;
+      if (Date.now() - derniere >= rythme) {
+        derniere = Date.now();
+        this.charger(true);
+      }
+    }, 5000);
+    const auRetour = () => {
+      if (this.document.visibilityState === 'visible' && this.tableau()) {
+        derniere = Date.now();
+        this.charger(true);
+      }
+    };
+    this.document.addEventListener('visibilitychange', auRetour);
+    this.destroyRef.onDestroy(() => {
+      clearInterval(minuterie);
+      this.document.removeEventListener('visibilitychange', auRetour);
+    });
   }
 
-  charger(): void {
+  /** « Actualiser » : relit GLPI tout de suite, puis recharge le tableau. */
+  actualiserMaintenant(): void {
+    if (this.actualisation()) return;
+    this.actualisation.set(true);
+    this.api.actualiser()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => { this.actualisation.set(false); this.charger(); },
+        error: () => { this.actualisation.set(false); this.charger(); },
+      });
+  }
+
+  /** silencieux = mise à jour automatique : pas de voile, et une erreur passagère garde les derniers chiffres. */
+  charger(silencieux = false): void {
     this.appel?.unsubscribe();
-    this.chargement.set(true);
-    this.erreur.set(null);
+    if (!silencieux) {
+      this.chargement.set(true);
+      this.erreur.set(null);
+    }
     this.appel = this.api.tableau(this.filtres())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (t) => {
           this.tableau.set(t);
           this.etatIndispo.set(null);
+          this.erreur.set(null);
           this.chargement.set(false);
         },
         error: (e: HttpErrorResponse) => {
           this.chargement.set(false);
+          if (silencieux && this.tableau()) return;
           if (e.status === 503) {
             this.etatIndispo.set((e.error?.etat as GlpiEtat) ?? null);
             this.erreur.set(e.error?.message ?? 'Données GLPI indisponibles.');

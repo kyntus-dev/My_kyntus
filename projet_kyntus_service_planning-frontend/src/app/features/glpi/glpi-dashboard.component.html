@@ -1,10 +1,11 @@
 <section class="glpi" [attr.aria-busy]="chargement()">
   <ky-tr-entete ariane="Pilotage" titre="Dashboard GLPI"
                 sousTitre="Suivi des tickets GLPI — lecture seule, aucune modification de GLPI"
-                (actualiser)="charger()">
-    <p kyTrTexte class="glpi-source" *ngIf="tableau() as t">
-      <span class="glpi-pastille" [class.is-alerte]="!!t.etat.erreur" aria-hidden="true"></span>
-      Données lues {{ fraicheurTexte() }} · relues toutes les {{ t.etat.actualisationMinutes }} min
+                (actualiser)="actualiserMaintenant()">
+    <p kyTrTexte class="glpi-source" *ngIf="tableau() as t" aria-live="polite">
+      <span class="glpi-pastille" [class.is-alerte]="!!t.etat.erreur" [class.is-direct]="enDirect()" aria-hidden="true"></span>
+      <strong *ngIf="enDirect()">En direct</strong>
+      <span>· GLPI lu {{ actualisation() ? 'maintenant…' : fraicheurTexte() }} · mis à jour toutes les {{ t.etat.actualisationSecondes }} s</span>
     </p>
   </ky-tr-entete>
 
@@ -73,7 +74,7 @@
   <div class="glpi-etat ky-card is-erreur" role="alert" *ngIf="!tableau() && !chargement() && erreur()">
     <strong>{{ erreur() }}</strong>
     <p *ngIf="etatIndispo() && !etatIndispo()!.configure">La connexion à GLPI (compte en lecture seule) n’est pas encore configurée sur le serveur.</p>
-    <p *ngIf="etatIndispo()?.configure">Le service réessaie automatiquement toutes les {{ etatIndispo()!.actualisationMinutes }} minutes.</p>
+    <p *ngIf="etatIndispo()?.configure">Le service réessaie automatiquement toutes les {{ etatIndispo()!.actualisationSecondes }} secondes.</p>
     <button type="button" class="glpi-lien" (click)="charger()">Réessayer</button>
   </div>
   <div class="glpi-etat ky-card is-erreur" role="alert" *ngIf="tableau() && erreur()">
@@ -106,7 +107,7 @@
       </article>
 
       <article class="glpi-carte ky-card glpi-large">
-        <header><h2>Évolution dans le temps</h2><small>Par {{ t.periode.pas }} · créés, résolus et clôturés</small></header>
+        <header><h2>Évolution dans le temps</h2><small>Par {{ nomPas(t.periode.pas) }} · créés, résolus et clôturés</small></header>
         <div echarts class="glpi-graphe" [options]="optEvolution()" [initOpts]="chartInit" [autoResize]="true"
              (chartClick)="clicGraphique($event)" role="img" aria-label="Évolution des tickets"></div>
       </article>

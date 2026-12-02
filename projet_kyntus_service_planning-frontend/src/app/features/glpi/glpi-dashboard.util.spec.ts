@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { GlpiFiltres, GlpiTableau } from './glpi-dashboard.models';
 import {
-  bornesPeriode, cartesKpi, classementSupport, filtresParDefaut, formatDuree, fraicheur, lienGlpi, nombreFiltres,
-  parametres, titreSegment,
+  bornesPeriode, cartesKpi, classementSupport, filtresParDefaut, formatDuree, formatPeriode, fraicheur, libellePas,
+  lienGlpi, nombreFiltres, parametres, titreSegment,
 } from './glpi-dashboard.util';
 
 const LUNDI_30_NOV = new Date(2026, 10, 30, 10, 0);
 
 function tableau(): GlpiTableau {
   return {
-    etat: { configure: true, luLe: null, actualisationMinutes: 5, erreur: null, groupeSupport: 'Groupe IT', urlWeb: null },
+    etat: { configure: true, luLe: null, actualisationSecondes: 60, erreur: null, groupeSupport: 'Groupe IT', urlWeb: null },
     periode: { debut: '2026-11-01', fin: '2026-11-30', pas: 'jour' },
     kpis: { nonResolus: 37, enCours: 35, enAttente: 2, resolus: 120, resolusNonClos: 1, clos: 118, dureeMoyenneJours: 2.46, dureeMedianeJours: 0.25, incidents: 60, demandes: 70, crees: 130 },
     parEtage: [{ cle: '1', libelle: 'Étage 1', tickets: 10 }],
@@ -33,6 +33,15 @@ describe('Dashboard GLPI — périodes', () => {
   });
   it('cette année démarre au 1er janvier', () => {
     expect(bornesPeriode('annee', LUNDI_30_NOV).debut).toBe('2026-01-01');
+  });
+  it('aujourd’hui et hier : une seule journée', () => {
+    expect(bornesPeriode('aujourdhui', LUNDI_30_NOV)).toEqual({ debut: '2026-11-30', fin: '2026-11-30' });
+    expect(bornesPeriode('hier', LUNDI_30_NOV)).toEqual({ debut: '2026-11-29', fin: '2026-11-29' });
+    expect(bornesPeriode('hier', new Date(2026, 11, 1))).toEqual({ debut: '2026-11-30', fin: '2026-11-30' });
+  });
+  it('courbe heure par heure pour une journée', () => {
+    expect(libellePas('2026-12-02T09:00', 'heure')).toBe('09h');
+    expect(formatPeriode('2026-12-02', '2026-12-02')).toBe('le 02/12/2026');
   });
   it('mois précédent en janvier = décembre de l’année d’avant', () => {
     expect(bornesPeriode('mois-precedent', new Date(2027, 0, 15))).toEqual({ debut: '2026-12-01', fin: '2026-12-31' });
@@ -77,6 +86,7 @@ describe('Dashboard GLPI — affichage', () => {
   it('fraîcheur des données', () => {
     expect(fraicheur(null, LUNDI_30_NOV)).toBe('jamais lues');
     expect(fraicheur(new Date(LUNDI_30_NOV.getTime() - 4 * 60000).toISOString(), LUNDI_30_NOV)).toBe('il y a 4 min');
+    expect(fraicheur(new Date(LUNDI_30_NOV.getTime() - 35000).toISOString(), LUNDI_30_NOV)).toBe('il y a 35 s');
   });
   it('lien GLPI seulement si l’adresse est configurée', () => {
     expect(lienGlpi(null, 12)).toBeNull();
