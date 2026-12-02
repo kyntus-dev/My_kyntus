@@ -373,7 +373,7 @@
     {
       "UpstreamPathTemplate": "/api/glpi",
       "RouteIsCaseSensitive": true,
-      "UpstreamHttpMethod": [ "GET" ],
+      "UpstreamHttpMethod": [ "GET", "PUT", "POST" ],
       "DownstreamPathTemplate": "/api/glpi",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
@@ -386,7 +386,7 @@
     {
       "UpstreamPathTemplate": "/api/glpi/{everything}",
       "RouteIsCaseSensitive": true,
-      "UpstreamHttpMethod": [ "GET" ],
+      "UpstreamHttpMethod": [ "GET", "PUT", "POST" ],
       "DownstreamPathTemplate": "/api/glpi/{everything}",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
