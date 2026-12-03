@@ -227,4 +227,49 @@ public class CongeQuotaCatalogTests
         public Task<IReadOnlyList<Guid>> GetResponsibleIdsAsync(string kind, string nodeId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Guid>>([]);
     }
+
+    [Fact]
+    public async Task V113_tous_les_services_de_la_cellule_sont_proposes_meme_sans_agent()
+    {
+        const string celluleId = "cell-support";
+        const string avecAgent = "svc-hotline";
+        const string sansAgent = "svc-terrain";
+        const string autreCellule = "cell-autre";
+        const string serviceAutre = "svc-autre";
+        var superviseurId = Guid.NewGuid();
+        var empRepo = new FakeEmployeRepo();
+        empRepo.Employees.Add(EmployeSnapshot.Creer(
+            superviseurId, "Sup", "S", "s@t.com", Guid.Empty, Guid.Empty, "",
+            DateTime.UtcNow.AddYears(-3), false, "Superviseur", null, celluleId, null));
+        empRepo.Employees.Add(EmployeSnapshot.Creer(
+            Guid.NewGuid(), "A", "A", "a@t.com", superviseurId, Guid.Empty, "Hotline",
+            DateTime.UtcNow.AddYears(-1), false, "Employee", null, celluleId, avecAgent));
+
+        var catalog = new FakeCatalog(new DirectoryOrgCatalogSnapshot(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                [celluleId] = "Support", [avecAgent] = "Hotline", [sansAgent] = "Terrain",
+                [autreCellule] = "Autre", [serviceAutre] = "Service d'une autre cellule",
+            },
+            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { [celluleId] = 2 },
+            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { [avecAgent] = 1 },
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                [avecAgent] = celluleId, [sansAgent] = celluleId, [serviceAutre] = autreCellule,
+            }));
+        var rebac = new FakeRebac(new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Superviseur"] = new[] { celluleId },
+            ["ReferentTechnique"] = Array.Empty<string>()
+        });
+
+        var rows = await new GetQuotasServiceHandler(empRepo, new FakeQuotaRepo(), catalog, rebac)
+            .Handle(new GetQuotasServiceQuery(superviseurId), CancellationToken.None);
+
+        Assert.Contains(rows, r => r.ScopeKind == QuotaScopeKinds.Service && r.ServiceId == avecAgent);
+        var terrain = Assert.Single(rows, r => r.ServiceId == sansAgent);
+        Assert.Equal(QuotaScopeKinds.Service, terrain.ScopeKind);
+        Assert.Equal("Terrain", terrain.ServiceNom);
+        Assert.DoesNotContain(rows, r => r.ServiceId == serviceAutre);
+    }
 }
