@@ -544,6 +544,14 @@
       }
     },
     {
+      "UpstreamPathTemplate": "/api/users/import-employes",
+      "UpstreamHttpMethod": [ "POST" ],
+      "DownstreamPathTemplate": "/api/users/import-employes",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "planning-backend", "Port": 8080 } ],
+      "QoSOptions": { "TimeoutValue": 600000 }
+    },
+    {
       "UpstreamPathTemplate": "/api/users/{everything}",
       "UpstreamHttpMethod": [ "GET", "POST", "PUT", "PATCH", "DELETE" ],
       "DownstreamPathTemplate": "/api/users/{everything}",

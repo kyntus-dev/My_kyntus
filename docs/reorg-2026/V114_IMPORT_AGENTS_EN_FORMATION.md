@@ -34,3 +34,11 @@
 ## Services
 
 planning-backend, planning-frontend.
+
+## v114b — Délai de la passerelle
+
+L'import de 23 agents dépassait le délai par défaut de la passerelle (90 s) : la page affichait
+« Le service est temporairement indisponible » et la demande était interrompue. La route
+`/api/users/import-employes` reçoit 10 minutes (comme `/api/users/import/v2`). Installateur
+`installer_v114b_passerelle.sh` : diagnostic en lecture seule, puis ajout de la route (sauvegarde du
+fichier, passerelle recréée). Relancer le même fichier ne crée aucun doublon (CIN reconnu).
