@@ -65,6 +65,8 @@ public partial class UserService
 
             try
             {
+                // v114 : la formation vient de la ligne (fichier « agents en formation »), sinon du lot.
+                var formation = FormationImportEmploye.Resoudre(ligne, request);
                 var dto = new CreateUserDto
                 {
                     RoleId = request.RoleId,
@@ -84,8 +86,10 @@ public partial class UserService
                         Adresse = Vide(ligne.Adresse),
                         EmailPersonnel = Vide(ligne.EmailPersonnel),
                         Telephone1 = Vide(ligne.Telephone),
-                        EnFormation = request.EnFormation,
-                        TypeFormation = request.EnFormation ? request.TypeFormation : null,
+                        EnFormation = formation.EnFormation,
+                        TypeFormation = formation.Type,
+                        DateDebutFormation = formation.Debut,
+                        DateFinFormationPrevue = formation.FinPrevue,
                     },
                 };
 
