@@ -1529,6 +1529,17 @@ public static class PlanningSchemaPatches
             ct);
     }
 
+    /// <summary>v120 — Horaires saisis à la main sur une journée (samedi) : colonnes ajoutées, nulles par défaut.</summary>
+    public static async Task EnsureHorairesManuelsAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE "ShiftAssignments" ADD COLUMN IF NOT EXISTS "HeureDebutManuelle" time without time zone NULL;
+            ALTER TABLE "ShiftAssignments" ADD COLUMN IF NOT EXISTS "HeureFinManuelle" time without time zone NULL;
+            """,
+            ct);
+    }
+
     /// <summary>v31 : types de manquement et d'élément variable de paie ajoutés à la main.</summary>
     public static async Task EnsurePresenceTypesAsync(AppDbContext db, CancellationToken ct = default)
     {

@@ -183,6 +183,9 @@ public class AppDbContext : DbContext
             .HasIndex(sa => new { sa.UserId, sa.AssignedDate })
             .IsUnique();
 
+        // v120 — horaires saisis à la main (colonnes ajoutées par PlanningSchemaPatches.EnsureHorairesManuelsAsync).
+        modelBuilder.Entity<ShiftAssignment>().Ignore(a => a.HorairesManuels);
+
         modelBuilder.Entity<ShiftAssignment>()
             .HasOne(a => a.User)
             .WithMany(u => u.ShiftAssignments)

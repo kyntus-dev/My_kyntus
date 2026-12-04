@@ -134,6 +134,84 @@ public static class RotationSamedi
     }
 
     /// <summary>
+    /// v120 — La fin de service du samedi est toujours tenue : quand aucun agent qui travaille ce samedi
+    /// (dans ce mode) n'est sur l'horaire de fin de service, un agent y est placé.
+    /// <para>
+    /// Il est pris sur l'horaire le plus fourni (d'abord un horaire qui garde au moins une personne, l'ouverture
+    /// en dernier), parmi les journées que la génération peut modifier : jamais une case corrigée à la main,
+    /// une demande exceptionnelle, un renfort, un switch de mode, une demi-journée débutant, un congé, un férié,
+    /// ni un agent en formation plateau sur une fermeture. À choix égal : celui qui a le moins fermé le samedi
+    /// (historique), puis celui dont le vendredi n'est pas déjà sur cet horaire. La rotation des samedis
+    /// (<see cref="Equilibrer"/>) passe ensuite et peut échanger cette fin de service avec un collègue du même
+    /// niveau pour l'équité. Retourne le nombre d'agents déplacés (0 ou 1).
+    /// </para>
+    /// </summary>
+    /// <param name="samedi">Toutes les journées du samedi de ce mode, figées comprises (elles comptent dans la couverture).</param>
+    /// <param name="semaine">Toutes les journées de la semaine (vendredi).</param>
+    public static int GarantirFinDeService(
+        IReadOnlyList<ShiftAssignment> samedi,
+        IReadOnlyList<ShiftAssignment> semaine,
+        IReadOnlyDictionary<int, SubServiceShiftConfig> configsSamedi,
+        IReadOnlyDictionary<int, User> agents,
+        IReadOnlyDictionary<int, double> historique)
+    {
+        var fins = RotationFinJournee.HorairesDeFin(configsSamedi.Values);
+        if (fins.Count == 0 || fins.Count >= configsSamedi.Count) return 0;
+
+        var travaillent = samedi
+            .Where(a => a.IsSaturday && !a.IsOnLeave && !a.IsHoliday && !a.IsHalfDaySaturday
+                        && a.SubServiceShiftConfigId is int id && configsSamedi.ContainsKey(id))
+            .ToList();
+        if (travaillent.Count == 0) return 0;
+        if (travaillent.Any(a => fins.Contains(a.SubServiceShiftConfigId!.Value))) return 0;
+
+        // Horaire de fin visé : celui qui demande le plus de monde le samedi, puis le plus tardif.
+        var cible = fins.Select(id => configsSamedi[id])
+            .OrderByDescending(ShiftDispersionSelector.EffectiveSaturdayQuota)
+            .ThenByDescending(RotationFinJournee.FinMinutes)
+            .ThenBy(c => c.Id)
+            .First();
+
+        var ouvertures = HorairesDOuverture(configsSamedi.Values);
+        var effectif = travaillent.GroupBy(a => a.SubServiceShiftConfigId!.Value).ToDictionary(g => g.Key, g => g.Count());
+        var vendredi = semaine
+            .Where(x => x.AssignedDate.DayOfWeek == System.DayOfWeek.Friday && !x.IsSaturday && !x.IsOnLeave && !x.IsHoliday)
+            .GroupBy(x => x.UserId)
+            .ToDictionary(g => g.Key, g => g.First().SubServiceShiftConfigId);
+
+        bool PlateauRefuse(int userId) =>
+            cible.ShiftKind == ShiftKind.Closing && agents.TryGetValue(userId, out var u) && u.IsPlateauTraining;
+
+        var choisi = travaillent
+            .Where(a => !Figee(a) && !PlateauRefuse(a.UserId))
+            .OrderByDescending(a => effectif[a.SubServiceShiftConfigId!.Value] >= 2)
+            .ThenBy(a => ouvertures.Contains(a.SubServiceShiftConfigId!.Value))
+            .ThenByDescending(a => effectif[a.SubServiceShiftConfigId!.Value])
+            .ThenBy(a => historique.GetValueOrDefault(a.UserId))
+            .ThenBy(a => !cible.AppliesToSaturday && vendredi.TryGetValue(a.UserId, out var v) && v == cible.Id)
+            .ThenBy(a => a.UserId)
+            .FirstOrDefault();
+        if (choisi is null) return 0;
+
+        choisi.SubServiceShiftConfigId = cible.Id;
+        return 1;
+    }
+
+    /// <summary>
+    /// v120 — Horaires d'ouverture du samedi : ceux typés « Ouverture » s'il y en a, sinon le ou les horaires
+    /// qui commencent le plus tôt (quand ils commencent avant les autres).
+    /// </summary>
+    public static HashSet<int> HorairesDOuverture(IEnumerable<SubServiceShiftConfig> configs)
+    {
+        var liste = configs.ToList();
+        var ouvertures = liste.Where(c => c.ShiftKind == ShiftKind.Opening).Select(c => c.Id).ToHashSet();
+        if (ouvertures.Count > 0 || liste.Count < 2) return ouvertures;
+        var debutMin = liste.Min(c => c.StartTime);
+        var plusTot = liste.Where(c => c.StartTime == debutMin).Select(c => c.Id).ToHashSet();
+        return plusTot.Count < liste.Count ? plusTot : new HashSet<int>();
+    }
+
+    /// <summary>
     /// Charge passée le samedi à partir des samedis travaillés (plus anciens d'abord) : somme des écarts
     /// entre l'heure de fin de chaque samedi et l'heure de fin moyenne des horaires de ce samedi-là, et
     /// écart du dernier samedi (pour départager). Une demi-journée débutant n'est pas comptée.

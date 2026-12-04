@@ -50,6 +50,16 @@ describe('planningOverrideShiftOptions', () => {
     expect(opts.saturday).toEqual(saturday);
   });
 
+  it('v120.1 — Saturday manual choice: Saturday shifts first, then weekday ones (e.g. 10h), no duplicates', () => {
+    const h = (id: number, start: string, saturday = false) => ({ ...cfg(id, `S${id}`, saturday), startTime: start });
+    const weekday = [h(3, '10:00'), h(1, '08:00')];
+    const saturday = [h(11, '12:00', true), h(10, '08:00', true)];
+    const opts = planningOverrideShiftOptions(response({ shifts: weekday, saturdayShifts: saturday }));
+    expect(opts.saturdayChoix.map(s => s.id)).toEqual([10, 11, 1, 3]);
+    const sansSamedi = planningOverrideShiftOptions(response({ shifts: weekday }));
+    expect(sansSamedi.saturdayChoix.map(s => s.id)).toEqual([1, 3]);
+  });
+
   it('returns empty lists when the config payload is missing', () => {
     const opts = planningOverrideShiftOptions(null);
     expect(opts.weekday).toEqual([]);

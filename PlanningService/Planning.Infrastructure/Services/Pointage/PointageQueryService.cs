@@ -476,14 +476,18 @@ public sealed class PointageQueryService(
     /// </summary>
     private PlanningJour ToPlanningJour(ShiftAssignment a, RegimeEffectif? regime) =>
         new(
-            a.IsOnLeave || a.IsHoliday ? null : a.SubServiceShiftConfig?.StartTime ?? a.Shift?.StartTime,
+            // v120 — horaires saisis à la main (samedi) : début réel et production = amplitude − pause de l'horaire.
+            a.IsOnLeave || a.IsHoliday ? null : a.HeureDebutManuelle ?? a.SubServiceShiftConfig?.StartTime ?? a.Shift?.StartTime,
             O.PauseSelonShift
                 ? a.SubServiceShiftConfig?.BreakDurationMinutes ?? O.PauseParDefautMinutes
                 : regime?.PauseAutoriseeMinutes ?? O.PauseAutoriseeMinutes,
             a.IsOnLeave,
             a.IsHoliday,
             a.SubServiceShiftConfig?.Label ?? a.Shift?.Label,
-            a.SubServiceShiftConfig is { WorkHours: > 0 } c ? c.WorkHours * 60 : null,
+            a.HorairesManuels
+                ? (int?)HorairesSamediManuels.MinutesTravaillees(a.HeureDebutManuelle!.Value, a.HeureFinManuelle!.Value,
+                    a.SubServiceShiftConfig?.BreakDurationMinutes ?? 0)
+                : a.SubServiceShiftConfig is { WorkHours: > 0 } c ? c.WorkHours * 60 : null,
             PlanningSources.Publie);
 
     private static PointageJourDto ToDto(PointageJourResult r, string? libelle, string? source) =>

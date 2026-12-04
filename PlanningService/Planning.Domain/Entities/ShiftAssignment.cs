@@ -38,4 +38,17 @@ public class ShiftAssignment
 
     /// <summary>True si le mode du jour vient d’un switch approuvé (override protégé à la regen).</summary>
     public bool IsModeOverride { get; set; }
+
+    /// <summary>
+    /// v120 — Horaires saisis à la main (samedi) : début et fin réels de la journée, à la place de ceux de
+    /// l'horaire. L'horaire (<see cref="SubServiceShiftConfigId"/>) reste celui dont la journée est la plus
+    /// proche, pour les effectifs et la pause. Null = horaire prévu.
+    /// </summary>
+    public TimeOnly? HeureDebutManuelle { get; set; }
+
+    /// <inheritdoc cref="HeureDebutManuelle"/>
+    public TimeOnly? HeureFinManuelle { get; set; }
+
+    /// <summary>v120 — Vrai quand des horaires ont été saisis à la main pour cette journée.</summary>
+    public bool HorairesManuels => HeureDebutManuelle.HasValue && HeureFinManuelle.HasValue;
 }

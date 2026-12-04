@@ -276,6 +276,17 @@ public class OverrideSaturdayDto
     public int NewSubServiceShiftConfigId { get; set; }
     public int WeeklyPlanningId { get; set; }           // requis quand ShiftAssignmentId = 0
     public int UserId { get; set; }                     // requis quand ShiftAssignmentId = 0
+
+    /// <summary>
+    /// v120 — Horaires saisis à la main pour ce samedi (« HH:mm »), les deux ou aucun. Sans horaire choisi
+    /// (<see cref="NewSubServiceShiftConfigId"/> = 0), la journée garde son horaire, ou prend l'horaire du samedi
+    /// le plus proche.
+    /// </summary>
+    public string? HeureDebut { get; set; }
+    public string? HeureFin { get; set; }
+
+    /// <summary>v120 — Revenir à l'horaire prévu (efface les horaires saisis à la main).</summary>
+    public bool EffacerHorairesManuels { get; set; }
 }
 
 // -- Config shift (% et count) --
@@ -324,6 +335,8 @@ public class DayAssignmentDto
     public int? ShiftModeProfileId { get; set; }
     public string? ShiftModeTitle { get; set; }
     public bool IsModeOverride { get; set; }
+    /// <summary>v120 — Horaires saisis à la main : <see cref="StartTime"/> / <see cref="EndTime"/> sont les leurs.</summary>
+    public bool HorairesManuels { get; set; }
 }
 
 // -- Vue employ� (son propre planning) --

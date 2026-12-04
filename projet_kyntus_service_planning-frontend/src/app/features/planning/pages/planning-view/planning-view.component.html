@@ -512,8 +512,9 @@
                              ? 'Modification manuelle réservée à la RH / Admin'
                              : 'Consultation — modification réservée à la RH / Admin')"
                          (click)="canEdit ? (day === 'Saturday' ? openSaturdayOverride(row.emp, $event) : openOverride(row.emp, day, $event)) : null">
-                      <span class="sp-time">{{ a.startTime }}</span>
-                      <span class="sp-label">{{ getShiftNumber(a.shiftLabel) }}</span>
+                      <span class="sp-time">{{ a.horairesManuels ? a.startTime + '–' + a.endTime : a.startTime }}</span>
+                      <span class="sp-label" *ngIf="!a.horairesManuels">{{ getShiftNumber(a.shiftLabel) }}</span>
+                      <span class="sp-manuel" *ngIf="a.horairesManuels" title="Horaires saisis à la main">Manuel</span>
                       <span class="sp-mode-switch" *ngIf="a.isModeOverride" title="Override de mode">Switch</span>
                       <span class="sp-de" *ngIf="a.isExceptionalRequest" title="Demande exceptionnelle appliquée">DE</span>
                       <span class="sp-ren" *ngIf="a.isReinforcement && !a.isExceptionalRequest" title="Renfort samedi">REN</span>
@@ -856,11 +857,48 @@
           <div class="select-wrap">
             <select class="ky-input" [(ngModel)]="selectedSaturdayShiftId">
               <option [ngValue]="0" disabled>Sélectionner…</option>
-              <option *ngFor="let s of saturdayShiftConfigs" [ngValue]="s.id">{{ s.label }} ({{ s.startTime }})</option>
+              <option *ngFor="let s of saturdayChoixShifts" [ngValue]="s.id">{{ s.label }} ({{ s.startTime }}{{ s.endTime ? ' – ' + s.endTime : '' }}){{ s.appliesToSaturday ? '' : ' · semaine' }}</option>
             </select>
             <svg class="select-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
-          <small class="field-warn" *ngIf="saturdayShiftConfigs.length === 0">Aucun shift samedi configuré pour cette semaine.</small>
+          <small class="field-warn" *ngIf="saturdayChoixShifts.length === 0">Aucun shift configuré pour cette semaine.</small>
+        </div>
+        <!-- v120 — horaires saisis à la main, en cas de besoin -->
+        <div class="field" *ngIf="selectedSaturdayAction === 'work'">
+          <label class="field-label sam-manuel-check">
+            <input type="checkbox" [(ngModel)]="saisieManuelleSamedi" />
+            Saisir les horaires à la main
+          </label>
+          <div class="sam-manuel-heures" *ngIf="saisieManuelleSamedi">
+            <label>Début <input class="ky-input" type="time" [(ngModel)]="heureDebutSamedi" /></label>
+            <label>Fin <input class="ky-input" type="time" [(ngModel)]="heureFinSamedi" /></label>
+          </div>
+          <small class="field-hint" *ngIf="saisieManuelleSamedi">Sans shift choisi, le shift le plus proche de ces heures est retenu pour les effectifs.</small>
+        </div>
+        <div class="field" *ngIf="selectedSaturdayAction === 'off'">
+          <label class="field-label">Ou modifier son samedi</label>
+          <div class="select-wrap">
+            <select class="ky-input" [(ngModel)]="selectedSaturdayShiftId">
+              <option [ngValue]="0">Garder le shift actuel</option>
+              <option *ngFor="let s of saturdayChoixShifts" [ngValue]="s.id">{{ s.label }} ({{ s.startTime }}{{ s.endTime ? ' – ' + s.endTime : '' }}){{ s.appliesToSaturday ? '' : ' · semaine' }}</option>
+            </select>
+            <svg class="select-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+          <label class="field-label sam-manuel-check">
+            <input type="checkbox" [(ngModel)]="saisieManuelleSamedi" />
+            Saisir les horaires à la main
+          </label>
+          <div class="sam-manuel-heures" *ngIf="saisieManuelleSamedi">
+            <label>Début <input class="ky-input" type="time" [(ngModel)]="heureDebutSamedi" /></label>
+            <label>Fin <input class="ky-input" type="time" [(ngModel)]="heureFinSamedi" /></label>
+          </div>
+          <small class="field-hint" *ngIf="saisieManuelleSamedi && !selectedSaturdayShiftId">Le shift le plus proche de ces heures est retenu pour les effectifs.</small>
+          <small class="field-hint" *ngIf="horairesManuelsActuels && !saisieManuelleSamedi">Décoché : retour à l'horaire du shift.</small>
+          <div class="sam-manuel-actions">
+            <button class="ky-btn-primary" type="button"
+                    [disabled]="savingSaturday || !samediModifiable"
+                    (click)="enregistrerHorairesSamedi()">Enregistrer</button>
+          </div>
         </div>
       </div>
       <div class="modal-footer">
@@ -868,7 +906,7 @@
         <button class="ky-btn-primary btn-confirm btn-confirm-danger" *ngIf="selectedSaturdayAction === 'off'"
                 (click)="confirmSaturdayOverride()">Mettre OFF</button>
         <button class="ky-btn-primary btn-confirm" *ngIf="selectedSaturdayAction === 'work'"
-                [disabled]="!selectedSaturdayShiftId"
+                [disabled]="!samediPretATravailler || savingSaturday"
                 (click)="confirmSaturdayOverride()">Faire travailler</button>
       </div>
     </div>

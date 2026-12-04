@@ -1612,7 +1612,9 @@ public partial class PlanningService : IPlanningService
         IsHoliday = a.IsHoliday,
         SubServiceShiftConfigId = a.SubServiceShiftConfigId,
         ShiftModeProfileId = a.ShiftModeProfileId,
-        IsModeOverride = a.IsModeOverride
+        IsModeOverride = a.IsModeOverride,
+        HeureDebutManuelle = a.HeureDebutManuelle,
+        HeureFinManuelle = a.HeureFinManuelle
     };
 
     // ----------------------------------------------------
@@ -3173,6 +3175,13 @@ public partial class PlanningService : IPlanningService
     {
         ShiftAssignment assignment;
 
+        // v120 — horaires saisis à la main pour ce samedi (les deux ou aucun). Un horaire choisi dans la liste
+        // sans horaires saisis efface ceux qui avaient été saisis.
+        var manuels = dto.EffacerHorairesManuels ? null : HorairesSamediManuels.Lire(dto.HeureDebut, dto.HeureFin);
+        var gardeHoraire = dto.NewSubServiceShiftConfigId <= 0 && (manuels is not null || dto.EffacerHorairesManuels);
+        if (dto.NewSubServiceShiftConfigId <= 0 && !gardeHoraire)
+            throw new Exception("Choisissez un horaire ou saisissez les heures de début et de fin.");
+
         if (dto.ShiftAssignmentId > 0)
         {
             assignment = await _context.ShiftAssignments
@@ -3180,11 +3189,23 @@ public partial class PlanningService : IPlanningService
                 .FirstOrDefaultAsync(a => a.Id == dto.ShiftAssignmentId)
                 ?? throw new Exception("Assignment introuvable.");
 
+            // v120.1 — heures saisies sans shift choisi : le shift le plus proche de ces heures (ex. 10h) ;
+            // retour à l'horaire prévu : le shift de la case est gardé.
+            if (gardeHoraire)
+                dto.NewSubServiceShiftConfigId = manuels is not null
+                    ? await HoraireSamediLePlusProcheAsync(assignment.WeeklyPlanningId, manuels)
+                    : assignment.SubServiceShiftConfigId ?? 0;
+            if (dto.NewSubServiceShiftConfigId <= 0)
+                throw new Exception("Choisissez un shift pour ce samedi.");
+
             // v64 : aucun shift avant la date d'entrée ni après la date de sortie.
             if (dto.NewSubServiceShiftConfigId > 0)
                 await RefuserSiHorsContratAsync(assignment.UserId, assignment.AssignedDate);
             assignment.SubServiceShiftConfigId = dto.NewSubServiceShiftConfigId;
             assignment.IsManagerOverride = true;
+            // v120.1 — « Faire travailler » sur une case en congé : la journée redevient travaillée (comme
+            // quand la case est retrouvée par planning et agent).
+            assignment.IsOnLeave = false;
         }
         else
         {
@@ -3196,14 +3217,22 @@ public partial class PlanningService : IPlanningService
                 .FirstOrDefaultAsync(p => p.Id == dto.WeeklyPlanningId)
                 ?? throw new Exception("Planning introuvable.");
 
-            if (dto.NewSubServiceShiftConfigId > 0)
-                await RefuserSiHorsContratAsync(dto.UserId, planning.WeekStartDate.AddDays(5));
-
             var existing = await _context.ShiftAssignments
                 .FirstOrDefaultAsync(a =>
                     a.WeeklyPlanningId == dto.WeeklyPlanningId &&
                     a.UserId == dto.UserId &&
                     a.IsSaturday);
+
+            // v120 — horaires saisis sans horaire choisi : celui de la case, sinon le plus proche du samedi.
+            if (gardeHoraire)
+                dto.NewSubServiceShiftConfigId = manuels is not null
+                    ? await HoraireSamediLePlusProcheAsync(dto.WeeklyPlanningId, manuels)
+                    : existing?.SubServiceShiftConfigId ?? 0;
+            if (dto.NewSubServiceShiftConfigId <= 0)
+                throw new Exception("Choisissez un shift pour ce samedi.");
+
+            if (dto.NewSubServiceShiftConfigId > 0)
+                await RefuserSiHorsContratAsync(dto.UserId, planning.WeekStartDate.AddDays(5));
 
             if (existing != null)
             {
@@ -3234,6 +3263,10 @@ public partial class PlanningService : IPlanningService
             }
         }
 
+        // v120 — horaires saisis à la main (ou effacés : retour à l'horaire prévu).
+        assignment.HeureDebutManuelle = manuels?.Debut;
+        assignment.HeureFinManuelle = manuels?.Fin;
+
         await ReopenPublishedForRepublishAsync(assignment.WeeklyPlanningId);
         await _context.SaveChangesAsync();
 
@@ -3242,8 +3275,27 @@ public partial class PlanningService : IPlanningService
             .Reference(a => a.SubServiceShiftConfig)
             .LoadAsync();
 
+        // v120.1 — shift d'un autre mode (ex. shift de semaine choisi pour le samedi) : la case suit son mode.
+        if (assignment.SubServiceShiftConfig?.ShiftModeProfileId is int modeDuShift && assignment.ShiftModeProfileId != modeDuShift)
+        {
+            assignment.ShiftModeProfileId = modeDuShift;
+            await _context.SaveChangesAsync();
+        }
+
+        // v120 — pause hors des heures saisies : la première plage de l'horaire qui tombe dedans, sinon aucune.
+        if (manuels is { } hm && assignment.SubServiceShiftConfig != null
+            && !HorairesSamediManuels.PauseDansLaJournee(assignment.BreakTime, hm.Debut, hm.Fin))
+        {
+            var dedans = BreakSlotPlanner.ResolveBreakSlots(assignment.SubServiceShiftConfig)
+                .Where(s => HorairesSamediManuels.PauseDansLaJournee(s, hm.Debut, hm.Fin))
+                .ToList();
+            assignment.BreakTime = dedans.Count > 0 ? dedans[0] : null;
+            await _context.SaveChangesAsync();
+            return MapToDayDtoNew(assignment);
+        }
+
         // FIX � Assigner une pause si elle n existe pas encore
-        if (assignment.SubServiceShiftConfig != null && assignment.BreakTime == null)
+        if (manuels is null && assignment.SubServiceShiftConfig != null && assignment.BreakTime == null)
         {
             var slots = BreakSlotPlanner.ResolveBreakSlots(assignment.SubServiceShiftConfig);
 
@@ -3255,6 +3307,25 @@ public partial class PlanningService : IPlanningService
         }
 
         return MapToDayDtoNew(assignment);
+    }
+
+    /// <summary>
+    /// v120 — Shift de la semaine du planning le plus proche des heures saisies. v120.1 : parmi tous les shifts
+    /// de la semaine (samedi et lundi-vendredi), pour qu'une saisie 10h-18h retienne le shift de 10h.
+    /// </summary>
+    private async Task<int> HoraireSamediLePlusProcheAsync(int weeklyPlanningId, (TimeOnly Debut, TimeOnly Fin)? manuels)
+    {
+        if (manuels is not { } m)
+            throw new Exception("Choisissez un horaire ou saisissez les heures de début et de fin.");
+        var planning = await _context.WeeklyPlannings.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == weeklyPlanningId)
+            ?? throw new Exception("Planning introuvable.");
+        var configs = await _context.SubServiceShiftConfigs.AsNoTracking()
+            .Where(c => c.SubServiceId == planning.SubServiceId && !c.IsTemplate && c.WeekCode == planning.WeekCode)
+            .ToListAsync();
+        var cfg = HorairesSamediManuels.PlusProche(configs, m.Debut, m.Fin)
+                  ?? throw new Exception("Aucun shift configuré pour cette semaine.");
+        return cfg.Id;
     }
 
     // ----------------------------------------------------
@@ -4389,6 +4460,14 @@ public partial class PlanningService : IPlanningService
 
         var endTime = a.SubServiceShiftConfig?.EndTime.ToString("HH:mm") ?? "";
 
+        // v120 — horaires saisis à la main : ce sont eux qui s'affichent.
+        var horairesManuels = !surLeave && !a.IsHoliday && a.HorairesManuels;
+        if (horairesManuels)
+        {
+            startTime = a.HeureDebutManuelle!.Value.ToString("HH:mm");
+            endTime = a.HeureFinManuelle!.Value.ToString("HH:mm");
+        }
+
         // ? Trouver le type d'absence
         string? absenceType = null;
         if (surLeave && conges != null)
@@ -4433,7 +4512,8 @@ public partial class PlanningService : IPlanningService
                 : string.Empty,
             ShiftModeProfileId = a.ShiftModeProfileId,
             ShiftModeTitle = a.ShiftModeProfile?.Title,
-            IsModeOverride = a.IsModeOverride
+            IsModeOverride = a.IsModeOverride,
+            HorairesManuels = horairesManuels
         };
     }
 
@@ -4787,7 +4867,7 @@ public partial class PlanningService : IPlanningService
 
         // ── 1. Samedi (v92) ──────────────────────────────────────────────────────────────────
         var samedisATraiter = assignments.Where(a => a.IsSaturday && !RotationSamedi.Figee(a)).ToList();
-        if (samedisATraiter.Count > 1)
+        if (samedisATraiter.Count > 0)
         {
             var idsSamedi = samedisATraiter.Select(a => a.UserId).Distinct().ToList();
             var debutSamedis = planning.WeekStartDate.AddDays(-182);
@@ -4815,6 +4895,11 @@ public partial class PlanningService : IPlanningService
             foreach (var modeConfigs in parMode)
             {
                 var configsSamedi = ShiftConfigScope.Saturday(modeConfigs.Values).ToDictionary(c => c.Id);
+                // v120 — la fin de service du samedi est toujours tenue (figées comprises dans la couverture),
+                // avant la rotation, qui peut ensuite l'échanger entre agents du même niveau.
+                RotationSamedi.GarantirFinDeService(
+                    semaine.Where(a => a.IsSaturday && a.SubServiceShiftConfigId is int sid && configsSamedi.ContainsKey(sid)).ToList(),
+                    semaine, configsSamedi, usersById, historiqueSamedi);
                 RotationSamedi.Equilibrer(
                     samedisATraiter.Where(a => a.SubServiceShiftConfigId is int id && configsSamedi.ContainsKey(id)).ToList(),
                     semaine, configsSamedi, usersById, historiqueSamedi, dernierSamedi);
