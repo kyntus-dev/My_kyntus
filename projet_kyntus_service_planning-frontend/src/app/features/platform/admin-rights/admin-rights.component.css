@@ -94,3 +94,6 @@
 .adr-footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
 .adr-footer .adr-muted { margin-right: auto; }
 .adr-refus h2 { margin: 0 0 4px; }
+
+/* v115 — fonctionnalité du seul Super Admin : non réglable */
+.adr-reserve { color: var(--ku-muted, #94a3b8); cursor: default; }

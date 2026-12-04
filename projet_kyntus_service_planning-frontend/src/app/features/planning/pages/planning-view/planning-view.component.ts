@@ -189,24 +189,19 @@ selectedHolidayShiftId      = 0;
   ) {}
 
   ngOnInit(): void {
-    const role = this.session.getRole();
-    const isAdminRh = role === 'Admin' || role === 'RH';
-    // RH/Admin : correction manuelle des brouillons même si le catalogue IAM
-    // est incomplet. La publication reste canValidate (bouton Valider).
-    // Superviseur : « Valider les plannings › Valider » sur son périmètre (contrôlé côté serveur).
-    this.canValidate = isAdminRh
-      || (this.access.hasCatalog()
-        && (this.access.canValidate('planning.publish') || this.access.canValidate('planning.validation')));
-    // v54 : générer / régénérer relève du droit « Générer le planning », que le RP (chef de projet)
-    // possède sur son périmètre. La publication reste au droit de validation.
-    this.canGenerer = this.canValidate
-      || (this.access.hasCatalog() && this.access.canAct('planning.generate'));
-
     const qp = this.route.snapshot.queryParamMap;
     const from = (qp.get('from') || '').toLowerCase();
     this.fromSource =
       from === 'equipe' ? 'equipe' : from === 'validation' ? 'validation' : 'other';
-    this.readOnlyBanner = this.fromSource === 'equipe' || !this.canValidate;
+    this.calculerDroits();
+    // v115 — Les droits « Accès par rôle / par compte » se chargent en arrière-plan : lus avant la fin
+    // du chargement, ils cachaient « Valider » à tout compte autre qu'Admin / RH (chef de projet,
+    // superviseur) arrivé directement sur la page (lien, notification, rechargement).
+    void this.access.ensureLoaded().catch(() => undefined).then(() => {
+      this.calculerDroits();
+      if (this.planning) this.canEdit = this.canEditPublishedOrDraft(this.planning.status);
+      this.cdr.detectChanges();
+    });
 
     const ha = Number(qp.get('highlightAssignmentId'));
     const hu = Number(qp.get('highlightUserId'));
@@ -241,6 +236,24 @@ selectedHolidayShiftId      = 0;
       this.loadShifts();
     }
     this.breakSlotOptions = this.planningService.getBreakSlotOptions();
+  }
+
+  /**
+   * Droits de la page. RH/Admin : correction manuelle des brouillons même si le catalogue IAM est
+   * incomplet ; la publication reste canValidate (bouton Valider). Superviseur et chef de projet :
+   * « Valider les plannings › Valider » sur leur périmètre (contrôlé côté serveur).
+   */
+  private calculerDroits(): void {
+    const role = this.session.getRole();
+    const isAdminRh = role === 'Admin' || role === 'RH';
+    this.canValidate = isAdminRh
+      || (this.access.hasCatalog()
+        && (this.access.canValidate('planning.publish') || this.access.canValidate('planning.validation')));
+    // v54 : générer / régénérer relève du droit « Générer le planning », que le RP (chef de projet)
+    // possède sur son périmètre. La publication reste au droit de validation.
+    this.canGenerer = this.canValidate
+      || (this.access.hasCatalog() && this.access.canAct('planning.generate'));
+    this.readOnlyBanner = this.fromSource === 'equipe' || !this.canValidate;
   }
 
   // ── Chargement planning ────────────────────────────

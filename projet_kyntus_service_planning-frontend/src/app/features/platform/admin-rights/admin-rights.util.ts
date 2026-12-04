@@ -3,6 +3,7 @@ import {
   type EtatRestriction,
   VERBES_ADMIN,
   type VerbeAdmin,
+  verbeReglable,
 } from '../../../core/platform-access/admin-restrictions.model';
 
 /** v60 — Libellés des verbes administrateur. */
@@ -92,7 +93,8 @@ export function regler(
 ): Map<string, EtatRestriction> {
   const m = new Map(etats);
   for (const e of ecrans) {
-    for (const v of VERBES_ADMIN) m.set(action(e, v), etatPour(action(e, v), voulu, globales));
+    // v115 : les fonctionnalités du seul Super Admin ne s'enregistrent jamais.
+    for (const v of VERBES_ADMIN) if (verbeReglable(e, v)) m.set(action(e, v), etatPour(action(e, v), voulu, globales));
   }
   return m;
 }
@@ -125,6 +127,6 @@ export function nombreRetraits(
   globales: ReadonlyMap<string, boolean> | null,
 ): number {
   let n = 0;
-  for (const s of screens) for (const v of VERBES_ADMIN) if (!permis(s.id, v, etats, globales)) n++;
+  for (const s of screens) for (const v of VERBES_ADMIN) if (verbeReglable(s.id, v) && !permis(s.id, v, etats, globales)) n++;
   return n;
 }

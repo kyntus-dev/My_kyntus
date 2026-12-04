@@ -1,5 +1,6 @@
 ﻿using Conge.Application.Abstractions;
 using Conge.Application.Commands.AnnulerConge;
+using Conge.Application.Commands.ChangerStatutConge;
 using Conge.Application.Commands.ConfigConge;
 using Conge.Application.Commands.DemanderConge;
 using Conge.Application.Commands.ModifierConge;
@@ -597,6 +598,48 @@ public class CongesController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// PUT /api/conges/{id}/statut — v111 : congé validé ou suspendu → Validé, Suspendu, À confirmer plus tard
+    /// (« EnAttente ») ou Annulé. Même droit et même périmètre que la modification des dates.
+    /// </summary>
+    [HttpPut("{id:guid}/statut")]
+    public async Task<IActionResult> ChangerStatut(
+        Guid id,
+        [FromBody] ChangerStatutCongeRequest request,
+        CancellationToken ct)
+    {
+        var actorId = RequireActorId();
+        if (actorId is null)
+            return Unauthorized(new { message = "Sujet JWT manquant." });
+        if (request is null || request.Statut is not (StatutDemande.Validee or StatutDemande.Suspendue or StatutDemande.EnAttente or StatutDemande.Annulee))
+            return BadRequest(new { message = "Statut attendu : Validé, Suspendu, À confirmer plus tard ou Annulé." });
+        if (request.Commentaire is { Length: > 300 })
+            return BadRequest(new { message = "Le commentaire ne doit pas dépasser 300 caractères." });
+
+        var perimetre = await PerimetreCongesAsync("conges.modification.Act", ct);
+        if (perimetre.Error is not null)
+            return perimetre.Error;
+
+        var demande = await _demandeRepo.GetByIdAsync(id, ct);
+        if (demande is null)
+            return NotFound();
+        if (perimetre.EmployeIds is not null && !perimetre.EmployeIds.Contains(demande.EmployeId))
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "Cette demande ne fait pas partie de votre périmètre.",
+            });
+
+        var result = await _mediator.Send(new ChangerStatutCongeCommand(
+            id,
+            request.Statut,
+            request.Commentaire,
+            actorId.Value,
+            User.GetAuthRole(),
+            User.GetEmail(),
+            KyntusAdminClaims.IsSuperAdmin(User)), ct);
+        return Ok(result);
+    }
+
     /// <summary>PUT /api/conges/{id}/annuler — Annuler une demande (employé)</summary>
     [HttpPut("{id:guid}/annuler")]
     public async Task<IActionResult> Annuler(Guid id, [FromQuery] Guid employeId, CancellationToken ct)
@@ -808,6 +851,9 @@ public class CongesController : ControllerBase
 public record ValiderCongeRequest(string? Commentaire);
 public record RefuserCongeRequest(string Commentaire);
 public record ModifierCongeRequest(DateTime DateDebut, DateTime? DateFin, string? Commentaire);
+
+/// <summary>v111 — nouveau statut d'un congé validé ou suspendu.</summary>
+public record ChangerStatutCongeRequest(StatutDemande Statut, string? Commentaire);
 public record UpdatePeriodesInterditesRequest(
     IReadOnlyList<int>? Mois,
     Guid? UpdatedBy = null,

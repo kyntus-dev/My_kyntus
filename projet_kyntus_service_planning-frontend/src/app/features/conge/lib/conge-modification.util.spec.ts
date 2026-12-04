@@ -3,7 +3,10 @@ import { StatutDemande, TypeConge, TypeCongeExceptionnel } from '../../../core/m
 import {
   apercuModification,
   controlerModification,
+  effetChangementStatut,
   estModifiable,
+  estOuvrable,
+  statutsPossibles,
   finExceptionnelle,
   joursOuvrables,
   type DemandeModifiable,
@@ -50,5 +53,28 @@ describe('conge-modification.util (v64.2)', () => {
     const d = { ...annuel(), dateDebut: '2026-11-16', dateFin: '2026-11-27' };
     expect(controlerModification(d, '2026-11-16', '2026-11-20', '2026-11-23')).toBeNull();
     expect(apercuModification(d, '2026-11-16', '2026-11-20').jours).toBe(5);
+  });
+});
+
+describe('v111 : statut d’un congé validé', () => {
+  it('propose Validé, Suspendu, À confirmer plus tard, Annulé pour un congé validé ou suspendu seulement', () => {
+    expect(statutsPossibles(StatutDemande.Validee).map((c) => c.libelle)).toEqual(['Validé', 'Suspendu', 'À confirmer plus tard', 'Annulé']);
+    expect(statutsPossibles(StatutDemande.Suspendue).length).toBe(4);
+    expect(statutsPossibles(StatutDemande.EnAttente)).toEqual([]);
+    expect(statutsPossibles(StatutDemande.Refusee)).toEqual([]);
+  });
+
+  it('un congé suspendu s’ouvre (statut) mais ses dates ne se modifient pas', () => {
+    expect(estOuvrable(annuel(StatutDemande.Suspendue))).toBe(true);
+    expect(estModifiable(annuel(StatutDemande.Suspendue))).toBe(false);
+    expect(estOuvrable(annuel(StatutDemande.Annulee))).toBe(false);
+  });
+
+  it('explique chaque changement, rien si le statut ne change pas', () => {
+    expect(effetChangementStatut(StatutDemande.Validee, StatutDemande.Validee)).toBe(null);
+    expect(effetChangementStatut(StatutDemande.Validee, StatutDemande.Suspendue)).toContain('réactivé');
+    expect(effetChangementStatut(StatutDemande.Suspendue, StatutDemande.Validee)).toContain('de nouveau décomptés');
+    expect(effetChangementStatut(StatutDemande.Validee, StatutDemande.EnAttente)).toContain('jours rendus');
+    expect(effetChangementStatut(StatutDemande.Suspendue, StatutDemande.Annulee)).toContain('déjà rendus');
   });
 });

@@ -233,7 +233,12 @@ public static class AdminFeatureRouteMap
         yield return R("/api/planning/*/consult", "planning.self|planning.equipe|planning.validation|planning.publish", Methods.All, "View");
         yield return R("/api/planning/change-requests", "planning.change-requests");
         yield return R("/api/planning/exceptional-requests", "planning.exceptional-requests");
-        yield return R("/api/planning/reinforcement-requests", "planning.reinforcement|planning.renforts-self");
+        // v115 — Une seule rubrique « Renforts samedi » : répondre à un appel = Consulter ; créer, choisir,
+        // annuler = Modifier (le service vérifie aussi le rôle et le périmètre).
+        yield return R("/api/planning/reinforcement-requests", "planning.reinforcement");
+        yield return R("/api/planning/reinforcement-requests/my", "planning.reinforcement", Methods.Read, "View");
+        yield return R("/api/planning/reinforcement-requests/*/volunteer-accept", "planning.reinforcement", Methods.All, "View");
+        yield return R("/api/planning/reinforcement-requests/*/volunteer-decline", "planning.reinforcement", Methods.All, "View");
         // v72 — Demandes de l'agent lui-même (« Mes plannings », « Mes changements d'horaire », « Mes demandes
         // exceptionnelles ») : ouvertes avec « Mes plannings ». Traiter (approuver / refuser) reste réservé aux
         // rubriques « Traiter les changements » / « Traiter les demandes exceptionnelles ».
@@ -352,6 +357,7 @@ public static class AdminFeatureRouteMap
         yield return R("/api/conges/*/refuser", "conges.validation", Methods.All, "Validate");
         yield return R("/api/conges/*/annuler", "conges.self|conges.validation", Methods.All, "Act");
         yield return R("/api/conges/*/modifier", "conges.modification", Methods.All, "Act"); // v64.2
+        yield return R("/api/conges/*/statut", "conges.modification", Methods.All, "Act"); // v111
         yield return R("/api/conges/subservice", "conges.equipe|conges.validation|conges.planning", Methods.Read, "View");
         yield return R("/api/conges/new-employees", "conges.equipe|conges.validation", Methods.Read, "View");
         yield return R("/api/conges/saturday-slot", "conges.validation", Methods.All, "Act");

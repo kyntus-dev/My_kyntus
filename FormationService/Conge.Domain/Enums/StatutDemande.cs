@@ -7,5 +7,9 @@ public enum StatutDemande
     Refusee = 3,
     Annulee = 4,
     /// <summary>Validée par le superviseur, en attente de validation RH.</summary>
-    EnAttenteRh = 5
+    EnAttenteRh = 5,
+    /// <summary>
+    /// v111 — Congé validé gelé : jours rendus au solde, retiré du planning ; réactivable (→ Validée).
+    /// </summary>
+    Suspendue = 6
 }

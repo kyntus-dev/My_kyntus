@@ -63,6 +63,7 @@
         <option [ngValue]="StatutDemande.Validee">Validée</option>
         <option [ngValue]="StatutDemande.Refusee">Refusée</option>
         <option [ngValue]="StatutDemande.Annulee">Annulée</option>
+        <option [ngValue]="StatutDemande.Suspendue">Suspendue</option>
       </select>
 
       <span class="filter-divider" aria-hidden="true"></span>
@@ -210,6 +211,27 @@
           Période actuelle : du {{ formatDate(d.dateDebut) }} au {{ formatDate(d.dateFin) }} ({{ d.nombreJours }} j).
         </p>
 
+        <!-- v111 : statut d'un congé validé ou suspendu. -->
+        @if (statutsPossibles(d.statut); as choix) {
+          @if (choix.length) {
+            <div class="form-group">
+              <span class="statut-choix-label" id="modif-statut-label">Statut</span>
+              <div class="statut-choix" role="radiogroup" aria-labelledby="modif-statut-label">
+                @for (c of choix; track c.statut) {
+                  <button type="button" role="radio" class="statut-choix-btn" [attr.aria-checked]="editStatut === c.statut"
+                          [class.is-actif]="editStatut === c.statut" [disabled]="editSaving" (click)="choisirStatut(c.statut)">
+                    {{ c.libelle }}@if (c.statut === d.statut) { <small>(actuel)</small> }
+                  </button>
+                }
+              </div>
+              @if (editEffetStatut; as effet) {
+                <p class="statut-effet" role="status">{{ effet }}</p>
+              }
+            </div>
+          }
+        }
+
+        @if (editDatesModifiables) {
         <div class="form-row">
           <div class="form-group">
             <label for="modif-debut">Date de début <span class="req">*</span></label>
@@ -256,16 +278,17 @@
             et il est prévenu. Les mois interdits, le quota de la cellule et les autres demandes sont vérifiés.
           </p>
         }
+        }
 
         <div class="form-group form-group--last">
           <label for="modif-commentaire">Commentaire <span class="optional">(optionnel, conservé dans l’historique)</span></label>
-          <input id="modif-commentaire" class="ky-input" type="text" maxlength="300" [(ngModel)]="editCommentaire" [disabled]="editSaving" placeholder="Raison de la modification…" />
+          <input id="modif-commentaire" class="ky-input" type="text" maxlength="300" [(ngModel)]="editCommentaire" [disabled]="editSaving" [placeholder]="editChangeStatut ? 'Raison du changement de statut…' : 'Raison de la modification…'" />
         </div>
       </div>
 
       <div class="modal-footer">
         <button type="button" class="ky-btn-secondary" (click)="fermerModification()" [disabled]="editSaving">Annuler</button>
-        <button type="button" class="ky-btn-primary" (click)="enregistrerModification()" [disabled]="editSaving || !!editControle">
+        <button type="button" class="ky-btn-primary" (click)="enregistrerModification()" [disabled]="editBloque">
           {{ editSaving ? 'Enregistrement…' : 'Enregistrer' }}
         </button>
       </div>

@@ -140,6 +140,9 @@
                 </span>
                 @for (v of verbes; track v) {
                   <span role="cell" class="adr-col">
+                    @if (!reglable(s.id, v)) {
+                      <span class="adr-reserve" title="Réservé au Super Admin">—</span>
+                    } @else {
                     <button
                       type="button"
                       class="adr-toggle"
@@ -151,6 +154,7 @@
                       [title]="titre(s, v)"
                       (click)="basculer(s, v)"
                     >{{ permis(s.id, v) ? '✓' : '✕' }}</button>
+                    }
                   </span>
                 }
                 <span class="adr-col-actions" role="cell">

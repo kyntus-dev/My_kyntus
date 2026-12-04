@@ -4,6 +4,14 @@
 export const VERBES_ADMIN = ['View', 'Act', 'Validate', 'Configure', 'Delete', 'Export'] as const;
 export type VerbeAdmin = (typeof VERBES_ADMIN)[number];
 
+/**
+ * v115 — Fonctionnalités du seul Super Admin : ni réglables dans les droits des administrateurs, ni
+ * dans « Accès par rôle » / « Accès par compte » (« Supprimer les régimes horaires »).
+ */
+export const ACTIONS_SUPER_ADMIN: ReadonlySet<string> = new Set(['pointage.regimes.Delete']);
+
+export const verbeReglable = (ecran: string, verbe: VerbeAdmin): boolean => !ACTIONS_SUPER_ADMIN.has(`${ecran}.${verbe}`);
+
 /** Identifiant réservé : réglages qui s'appliquent à tous les administrateurs. */
 export const TOUS_LES_ADMINS = '00000000-0000-0000-0000-000000000000';
 

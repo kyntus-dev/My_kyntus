@@ -188,11 +188,12 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   { id: 'audit.reporting', label: 'Reporting', module: 'Audit', view: ADMIN_AUDIT, serveur: SRV_ADMIN_AUDIT },
 
   { id: 'planning.self', label: 'Mes plannings', module: 'Planification', view: SELF, defaultScope: 'Self' },
-  { id: 'planning.renforts-self', label: 'Mes renforts samedi', module: 'Planification', view: SELF, defaultScope: 'Self' },
   { id: 'planning.equipe', label: 'Planning de l’équipe', module: 'Planification', view: TEAM_LEAD, defaultScope: 'Cellule' },
   { id: 'planning.change-requests', label: 'Traiter les changements', module: 'Planification', view: TEAM_LEAD, act: TEAM_LEAD },
   { id: 'planning.exceptional-requests', label: 'Demandes exceptionnelles', module: 'Planification', view: TEAM_LEAD, act: TEAM_LEAD },
-  { id: 'planning.reinforcement', label: 'Renforts samedi', module: 'Planification', view: TEAM_LEAD, act: TEAM_LEAD },
+  // v115 — Une seule rubrique (« Mes renforts samedi » faisait doublon) : Consulter = recevoir les appels et
+  // y répondre ; Modifier = créer et traiter les demandes de son périmètre.
+  { id: 'planning.reinforcement', label: 'Renforts samedi', module: 'Planification', view: SELF, act: TEAM_LEAD },
   { id: 'planning.generate', label: 'Générer le planning', module: 'Planification', view: PLANNING_GENERATE, act: PLANNING_GENERATE, defaultScope: 'Cellule' },
   { id: 'planning.shift-config', label: 'Configuration des horaires', module: 'Planification', view: PLANNING_SHIFT_CONFIG, configure: PLANNING_SHIFT_CONFIG, defaultScope: 'Cellule' },
   { id: 'planning.validation', label: 'Valider les plannings', module: 'Planification', view: PLANNING_VALIDATION, validate: PLANNING_VALIDATION },

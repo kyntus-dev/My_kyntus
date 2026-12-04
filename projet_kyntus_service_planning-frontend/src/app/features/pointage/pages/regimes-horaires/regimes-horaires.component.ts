@@ -18,6 +18,7 @@ import {
   type RegimeForm,
 } from '../../lib/regime.util';
 import { PlatformAccessService } from '../../../../core/platform-access/platform-access.service';
+import { KyntusSessionService } from '../../../../core/session/kyntus-session.service';
 
 /**
  * Régimes horaires (Admin ; RH en lecture) : heures fixes par jour de semaine, pause autorisée,
@@ -38,6 +39,7 @@ export class RegimesHorairesComponent implements OnInit {
   private readonly svc = inject(RegimeHoraireService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(KyntusToastService);
+  private readonly session = inject(KyntusSessionService);
 
   readonly jours = JOURS_SEMAINE;
   readonly cibleLabels = CIBLE_LABELS;
@@ -49,6 +51,8 @@ export class RegimesHorairesComponent implements OnInit {
   private readonly roleAdmin = signal(false);
   /** v72 — Créer / affecter / retirer : Admin ET « Régimes horaires › Configurer » (contrôlé par le serveur). */
   readonly estAdmin = computed(() => this.roleAdmin() && this.droits.autorise('pointage.regimes', 'Configure'));
+  /** v115 — Supprimer un régime : réservé au Super Admin (refusé par le serveur à tout autre compte). */
+  readonly peutSupprimer = computed(() => this.estAdmin() && this.session.isSuperAdmin());
   readonly regimes = signal<RegimeHoraireDto[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -146,6 +150,7 @@ export class RegimesHorairesComponent implements OnInit {
   }
 
   supprimer(r: RegimeHoraireDto): void {
+    if (!this.peutSupprimer()) return;
     if (r.affectations.length) {
       this.toast.error('Retirez d’abord les affectations de ce régime.');
       return;

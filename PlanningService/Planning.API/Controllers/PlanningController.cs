@@ -17,8 +17,10 @@ public class PlanningController(
     IPlanningPendingRequestsAlertService pendingAlerts,
     IPolicyEvaluator policyEvaluator,
     IRebacClient rebacClient,
-    IPlanningEmailSender planningEmails) : ControllerBase
+    IPlanningEmailSender planningEmails,
+    ICellulePlanningLookup cellules) : ControllerBase
 {
+    private readonly ICellulePlanningLookup _cellules = cellules;
     private readonly IPlanningService _planningService = planningService;
     private readonly IUserService _userService = userService;
     private readonly IPlanningPendingRequestsAlertService _pendingAlerts = pendingAlerts;
@@ -112,6 +114,44 @@ public class PlanningController(
         }
     }
 
+    /// <summary>Rôles de l'encadrement du planning (anciens noms compris).</summary>
+    private static readonly string[] RolesEncadrement =
+        ["Admin", "RH", "Superviseur", "Manager", "Référent technique", "Referent technique", "Coach", "RP", "Chef de projet", "ChefDeProjet"];
+
+    /// <summary>
+    /// v115 — Écritures sur la grille et les réglages du samedi (corrections, commentaires, groupes,
+    /// cas particuliers, suppression…) : réservées à l'encadrement (ou à un rôle à qui « Valider les
+    /// plannings », « Publier » ou « Configuration des horaires » a été accordé), et limitées à la cellule
+    /// de son périmètre. Avant, ces routes ne vérifiaient rien : n'importe quel compte connecté pouvait
+    /// modifier un planning en appelant l'API directement.
+    /// </summary>
+    private async Task<IActionResult?> ForbidEcritureAsync(int? subServiceId, CancellationToken ct = default)
+    {
+        var role = User.GetAuthRole() ?? string.Empty;
+        var encadrant = RolesEncadrement.Any(r => string.Equals(r, role, StringComparison.OrdinalIgnoreCase));
+        if (!encadrant)
+        {
+            var subject = User.GetSubjectId() ?? Guid.Empty;
+            foreach (var cap in new[] { CapValidateSuperviseur, CapPublish, CapShiftConfigure })
+            {
+                if ((await _policyEvaluator.EvaluateAsync(new PolicyRequest(subject, role, cap, "platform"), ct)).Allowed)
+                {
+                    encadrant = true;
+                    break;
+                }
+            }
+        }
+        if (!encadrant) return Refus("Action réservée à l'encadrement du planning.");
+        if (subServiceId is int s && s > 0) return await ForbidOutsidePerimeterAsync(s, CapGenerate);
+        return null;
+    }
+
+    private Task<int?> SousServiceDuPlanningAsync(int planningId) => _cellules.DuPlanningAsync(planningId);
+
+    private Task<int?> SousServiceDeLAffectationAsync(int assignmentId) => _cellules.DeLAffectationAsync(assignmentId);
+
+    private Task<int?> SousServiceDeLAgentAsync(int userId) => _cellules.DeLAgentAsync(userId);
+
     private async Task<IActionResult?> ForbidUnlessAsync(string action, CancellationToken ct = default)
     {
         var role = User.GetAuthRole() ?? "Employee";
@@ -137,6 +177,7 @@ public class PlanningController(
     [HttpGet("subservice/{subServiceId}")]
     public async Task<IActionResult> GetBySubService(int subServiceId)
     {
+        if (await ForbidLectureHorsPerimetreAsync(subServiceId) is { } refus) return refus;
         var result = await _planningService.GetPlanningsBySubServiceAsync(subServiceId);
         return Ok(result);
     }
@@ -146,7 +187,40 @@ public class PlanningController(
     public async Task<IActionResult> GetById(int id)
     {
         var result = await _planningService.GetPlanningByIdAsync(id);
-        return result == null ? NotFound() : Ok(result);
+        if (result == null) return NotFound();
+        if (await ForbidLectureHorsPerimetreAsync(result.SubServiceId) is { } refus) return refus;
+        return Ok(result);
+    }
+
+    /// <summary>Rôles qui lisent les plannings de toutes les cellules (agents en formation, contrôle).</summary>
+    private static readonly string[] LecteursToutesCellules = ["Admin", "RH", "Audit", "Formateur", "Equipe_Formation", "Equipe formation"];
+
+    /// <summary>
+    /// v115 — Lecture d'un planning de cellule : périmètre du lecteur (responsabilités inscrites dans
+    /// Organisation RH), sa propre cellule, ou une vue globale (rôles ci-dessus, « Voir les périmètres
+    /// des autres encadrants », droit accordé avec la portée « Toute l'entreprise »). Avant, n'importe
+    /// quel compte connecté lisait le planning de n'importe quelle cellule en changeant l'adresse.
+    /// </summary>
+    private async Task<IActionResult?> ForbidLectureHorsPerimetreAsync(int subServiceId, CancellationToken ct = default)
+    {
+        var role = User.GetAuthRole() ?? string.Empty;
+        if (LecteursToutesCellules.Any(r => string.Equals(r, role, StringComparison.OrdinalIgnoreCase))) return null;
+        var authUserId = User.GetAuthUserId();
+        if (authUserId is not > 0) return null;
+        var moi = await _userService.GetUserByAuthIdAsync(authUserId.Value);
+        if (moi is null) return null;
+        if (moi.SubServiceId == subServiceId) return null;
+        if (await VoitTousLesPerimetresAsync(ct)) return null;
+        if (await PorteeGlobaleAsync("planning.equipe.View", ct) || await PorteeGlobaleAsync("planning.validation.View", ct)) return null;
+        try
+        {
+            await _planningService.EnsureViewerCanManageSubServiceAsync(moi.Id, subServiceId);
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Refus("Ce planning n'est pas dans votre périmètre.");
+        }
     }
 
     // GET api/planning/equipe?authUserId=13
@@ -181,6 +255,7 @@ public class PlanningController(
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
+        if (await ForbidEcritureAsync(await SousServiceDuPlanningAsync(id)) is { } refusEcriture) return refusEcriture;
         try
         {
             await _planningService.DeletePlanningAsync(id);
@@ -267,6 +342,7 @@ public class PlanningController(
     [HttpPut("config/weekly-modes")]
     public async Task<IActionResult> SaveWeeklyShiftModes([FromBody] SaveWeeklyShiftModePlanDto dto)
     {
+        if (await ForbidEcritureAsync(dto?.SubServiceId) is { } refusEcriture) return refusEcriture;
         try
         {
             if (dto.ActorUserId is null or <= 0)
@@ -589,6 +665,7 @@ public class PlanningController(
     [HttpPut("override")]
     public async Task<IActionResult> OverrideShift([FromBody] OverrideShiftDto dto)
     {
+        if (await ForbidEcritureAsync(await SousServiceDeLAffectationAsync(dto?.ShiftAssignmentId ?? 0)) is { } refusEcriture) return refusEcriture;
         try
         {
             var result = await _planningService.OverrideShiftAsync(dto);
@@ -608,6 +685,7 @@ public class PlanningController(
     [HttpPost("saturday-groups/auto/{subServiceId}")]
     public async Task<IActionResult> AutoAssignGroups(int subServiceId)
     {
+        if (await ForbidEcritureAsync(subServiceId) is { } refusEcriture) return refusEcriture;
         await _planningService.AutoAssignSaturdayGroupsAsync(subServiceId);
         return Ok(new { message = "Groupes samedi assign�s automatiquement." });
     }
@@ -616,6 +694,7 @@ public class PlanningController(
     [HttpPost("saturday-group")]
     public async Task<IActionResult> SetSaturdayGroup([FromBody] SetSaturdayGroupDto dto)
     {
+        if (await ForbidEcritureAsync(await SousServiceDeLAgentAsync(dto?.UserId ?? 0)) is { } refusEcriture) return refusEcriture;
         await _planningService.SetSaturdayGroupAsync(dto);
         return Ok(new { message = "Groupe samedi configuré." });
     }
@@ -624,6 +703,7 @@ public class PlanningController(
     [HttpPut("saturday-mode")]
     public async Task<IActionResult> SetSaturdayWorkMode([FromBody] SetSaturdayWorkModeDto dto)
     {
+        if (await ForbidEcritureAsync(await SousServiceDeLAgentAsync(dto?.UserId ?? 0)) is { } refusEcriture) return refusEcriture;
         try
         {
             await _planningService.SetSaturdayWorkModeAsync(dto);
@@ -639,6 +719,7 @@ public class PlanningController(
     [HttpPut("special-case")]
     public async Task<IActionResult> SetEmployeeSpecialCase([FromBody] SetEmployeeSpecialCaseDto dto)
     {
+        if (await ForbidEcritureAsync(await SousServiceDeLAgentAsync(dto?.UserId ?? 0)) is { } refusEcriture) return refusEcriture;
         try
         {
             await _planningService.SetEmployeeSpecialCaseAsync(dto);
@@ -654,6 +735,7 @@ public class PlanningController(
     [HttpPut("plateau-training")]
     public async Task<IActionResult> SetEmployeePlateauTraining([FromBody] SetEmployeePlateauTrainingDto dto)
     {
+        if (await ForbidEcritureAsync(await SousServiceDeLAgentAsync(dto?.UserId ?? 0)) is { } refusEcriture) return refusEcriture;
         try
         {
             await _planningService.SetEmployeePlateauTrainingAsync(dto);
@@ -679,6 +761,7 @@ public class PlanningController(
         int subServiceId,
         [FromQuery] int authUserId)
     {
+        if (await ForbidEcritureAsync(subServiceId) is { } refusEcriture) return refusEcriture;
         if (authUserId <= 0)
             return BadRequest(new { message = "authUserId requis." });
         var count = await _planningService.NotifySaturdayImbalanceAsync(subServiceId, authUserId);
@@ -790,6 +873,7 @@ public class PlanningController(
     [HttpPost("comment")]
     public async Task<IActionResult> SaveComment([FromBody] SavePlanningCommentDto dto)
     {
+        if (await ForbidEcritureAsync(await SousServiceDuPlanningAsync(dto?.WeeklyPlanningId ?? 0)) is { } refusEcriture) return refusEcriture;
         try
         {
             var result = await _planningService.SaveCommentAsync(dto);
@@ -809,6 +893,7 @@ public class PlanningController(
     [HttpDelete("{planningId}/comment/{userId}")]
     public async Task<IActionResult> DeleteComment(int planningId, int userId)
     {
+        if (await ForbidEcritureAsync(await SousServiceDuPlanningAsync(planningId)) is { } refusEcriture) return refusEcriture;
         await _planningService.DeleteCommentAsync(planningId, userId);
         return NoContent();
     }
@@ -825,6 +910,7 @@ public class PlanningController(
     public async Task<IActionResult> OverrideBreak(
     [FromBody] OverrideBreakDto dto)
     {
+        if (await ForbidEcritureAsync(dto is null ? null : dto.ShiftAssignmentId > 0 ? await SousServiceDeLAffectationAsync(dto.ShiftAssignmentId) : await SousServiceDuPlanningAsync(dto.WeeklyPlanningId)) is { } refusEcriture) return refusEcriture;
         try
         {
             var result = await _planningService.OverrideBreakAsync(dto);
@@ -854,6 +940,7 @@ public class PlanningController(
     public async Task<IActionResult> SaveSaturdayHistory(
         [FromBody] SetSaturdayHistoryDto dto)
     {
+        if (await ForbidEcritureAsync(dto?.SubServiceId) is { } refusEcriture) return refusEcriture;
         await _planningService.SaveSaturdayHistoryAsync(dto, true);
         return Ok(new { message = "Historique samedi sauvegardé." });
     }
@@ -862,6 +949,7 @@ public class PlanningController(
     public async Task<IActionResult> OverrideSaturdayShift(
         [FromBody] OverrideSaturdayDto dto)
     {
+        if (await ForbidEcritureAsync(dto is null ? null : dto.ShiftAssignmentId > 0 ? await SousServiceDeLAffectationAsync(dto.ShiftAssignmentId) : await SousServiceDuPlanningAsync(dto.WeeklyPlanningId)) is { } refusEcriture) return refusEcriture;
         try
         {
             var result = await _planningService.OverrideSaturdayShiftAsync(dto);
@@ -875,6 +963,7 @@ public class PlanningController(
     [HttpDelete("{planningId}/saturday/{userId}/off")]
     public async Task<IActionResult> SetSaturdayOff(int planningId, int userId)
     {
+        if (await ForbidEcritureAsync(await SousServiceDuPlanningAsync(planningId)) is { } refusEcriture) return refusEcriture;
         try
         {
             await _planningService.SetSaturdayOffAsync(planningId, userId);

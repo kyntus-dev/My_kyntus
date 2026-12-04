@@ -56,7 +56,7 @@ describe('AuthGuard — « Accès par rôle » fait foi', () => {
   it('retire une page à un rôle de la liste quand « Accès par rôle » ne l’accorde plus', async () => {
     // Rôle présent dans la liste par défaut (Ingénieur), mais renforts samedi retirés dans Accès par rôle.
     const { guard, navigate } = garde(['planning.self']);
-    expect(await guard.canActivate(route({ roles: ['Ingénieur'], ouvertureIam: 'planning.renforts-self' }))).toBe(false);
+    expect(await guard.canActivate(route({ roles: ['Ingénieur'], ouvertureIam: 'planning.reinforcement' }))).toBe(false);
     expect(navigate).toHaveBeenCalledWith(['/unauthorized']);
   });
 

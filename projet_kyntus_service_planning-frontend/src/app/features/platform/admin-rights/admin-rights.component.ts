@@ -12,6 +12,7 @@ import {
   type AdminRestrictionSummaryDto,
   type EtatRestriction,
   type VerbeAdmin,
+  verbeReglable,
 } from '../../../core/platform-access/admin-restrictions-api.service';
 import { PlatformAccessService } from '../../../core/platform-access/platform-access.service';
 import { KyntusSessionService } from '../../../core/session/kyntus-session.service';
@@ -117,7 +118,7 @@ export class AdminRightsComponent implements OnInit {
     const groupes = new Map<string, AdminRestrictionScreenDto[]>();
     for (const s of d.screens) {
       if (q && !normaliser(`${s.label} ${s.module} ${s.id}`).includes(q)) continue;
-      if (this.filtre() === 'retirees' && VERBES_ADMIN.every((v) => permis(s.id, v, etats, globales))) continue;
+      if (this.filtre() === 'retirees' && VERBES_ADMIN.every((v) => !verbeReglable(s.id, v) || permis(s.id, v, etats, globales))) continue;
       if (this.filtre() === 'modifiees'
         && VERBES_ADMIN.every((v) => (initial.get(action(s.id, v)) ?? 'herite') === (etats.get(action(s.id, v)) ?? 'herite'))) continue;
       groupes.set(s.module, [...(groupes.get(s.module) ?? []), s]);
@@ -179,6 +180,11 @@ export class AdminRightsComponent implements OnInit {
         this.erreur.set(err?.status === 403 ? 'Réservé au Super Admin.' : 'Impossible de charger les droits de cet administrateur.');
       },
     });
+  }
+
+  /** v115 — Faux pour une fonctionnalité du seul Super Admin (cellule « — », non réglable). */
+  reglable(ecran: string, verbe: VerbeAdmin): boolean {
+    return verbeReglable(ecran, verbe);
   }
 
   permis(ecran: string, verbe: VerbeAdmin): boolean {
