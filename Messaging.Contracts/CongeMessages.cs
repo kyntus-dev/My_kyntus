@@ -30,6 +30,13 @@ public record CongeValideMessage
     /// pour le tableau de paie, mais ne régénère aucun planning déjà publié, et personne n'est notifié.
     /// </summary>
     public bool HistoriqueImporte { get; init; }
+
+    /// <summary>
+    /// v119 — congé validé dans HTEL (calendrier de présence), à venir ou en cours, repris
+    /// automatiquement : Planning pose l'absence (tableau de présence) et marque les journées des
+    /// plannings existants en congé, sans régénération ni dépublication ; personne n'est notifié.
+    /// </summary>
+    public bool SynchroHtel { get; init; }
 }
 
 /// <summary>
@@ -57,4 +64,10 @@ public record CongeRefuseMessage
 
     /// <summary>v96 — retrait d'un congé repris de l'historique : silencieux, personne n'est notifié.</summary>
     public bool HistoriqueImporte { get; init; }
+
+    /// <summary>
+    /// v119 — congé HTEL à venir retiré de HTEL : l'absence est retirée et les journées rendues au
+    /// planning (sans régénération), silencieusement.
+    /// </summary>
+    public bool SynchroHtel { get; init; }
 }

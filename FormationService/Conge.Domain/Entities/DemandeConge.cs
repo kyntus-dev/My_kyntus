@@ -114,7 +114,8 @@ public class DemandeConge
         double nombreJours,
         string motif,
         Guid importeurId,
-        string? importeurNom)
+        string? importeurNom,
+        string? commentaire = null)
     {
         if (nombreJours <= 0)
             throw new ArgumentException("Le nombre de jours doit être positif.");
@@ -140,7 +141,8 @@ public class DemandeConge
             DateDemande = debutUtc,
             DateDecision = DateTime.UtcNow,
             RhDecideurId = importeurId,
-            CommentaireRh = "Repris de l'historique HTEL",
+            // v119 : un congé HTEL à venir porte son propre commentaire.
+            CommentaireRh = commentaire ?? "Repris de l'historique HTEL",
         };
         demande.AppendDecision(
             importeurId,
@@ -149,7 +151,7 @@ public class DemandeConge
             DemandeCongeDecisionActions.ImportHtel,
             StatutDemande.Validee,
             StatutDemande.Validee,
-            "Repris de l'historique HTEL (calendrier de présence)");
+            commentaire is null ? "Repris de l'historique HTEL (calendrier de présence)" : commentaire);
         return demande;
     }
 

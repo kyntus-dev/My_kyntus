@@ -39,6 +39,22 @@ public sealed class CongeRefuseConsumer(
             rows.Count,
             msg.Motif);
 
+        // v119 — Congé HTEL à venir retiré de HTEL : journées rendues au planning, sans régénération.
+        if (msg.SynchroHtel && !msg.HistoriqueImporte)
+        {
+            try
+            {
+                await Planning.Infrastructure.Services.CongesHtelPlanning.RendreAsync(
+                    db, userId, start, end, context.CancellationToken);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Congé HTEL retiré : journées non rendues au planning (demande {DemandeId}, user {UserId}).",
+                    msg.DemandeId, userId);
+            }
+            return;
+        }
+
         try
         {
             await leaveImpact.SyncAfterAbsenceChangeAsync(

@@ -87,6 +87,27 @@ public sealed class CongeValideConsumer(
             start,
             end);
 
+        // v119 — Congé HTEL à venir (repris automatiquement de HTEL) : les journées des plannings déjà
+        // générés passent en congé, sans régénération ni dépublication ; les semaines encore à générer
+        // tiennent compte de l'absence comme de tout congé validé.
+        if (msg.SynchroHtel && !msg.HistoriqueImporte)
+        {
+            try
+            {
+                var marquees = await Planning.Infrastructure.Services.CongesHtelPlanning.PoserAsync(
+                    db, user.Id, start, end, anciennePeriode, context.CancellationToken);
+                logger.LogInformation(
+                    "Congé HTEL à venir pour {EmployeId} (demande {DemandeId}) du {Debut} au {Fin} : {N} journée(s) de planning marquée(s), sans régénération.",
+                    msg.EmployeId, msg.DemandeId, start, end, marquees);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Congé HTEL à venir : marquage du planning échoué (demande {DemandeId}, user {UserId}).",
+                    msg.DemandeId, user.Id);
+            }
+            return;
+        }
+
         // v96 — Historique repris (HTEL) : l'absence est enregistrée pour le tableau de paie, mais les
         // plannings déjà publiés de ces semaines passées ne sont pas régénérés.
         if (msg.HistoriqueImporte)

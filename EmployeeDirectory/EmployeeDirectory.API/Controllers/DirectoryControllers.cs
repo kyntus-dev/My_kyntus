@@ -1087,6 +1087,27 @@ public class DirectoryHtelController(IHtelFusionService htelFusion) : Controller
     public sealed record HtelCorrespondanceCongesDto(
         Guid Id, string FirstName, string LastName, string Email, bool IsActive, int? IdTechnicien);
 
+    /// <summary>
+    /// v119 — Même correspondance, pour la synchronisation automatique des congés HTEL à venir (Conge.API,
+    /// sans utilisateur connecté). Réservée au service Congés : en-tête X-Conges-Htel-Key égal à la clé
+    /// <c>CongesHtel:CleInterne</c> ; clé non configurée = point d'accès fermé.
+    /// </summary>
+    [HttpGet("correspondance-conges/interne")]
+    [AllowAnonymous]
+    public async Task<ActionResult<IReadOnlyList<HtelCorrespondanceCongesDto>>> CorrespondanceCongesInterne(
+        [FromServices] EmployeeDirectory.Infrastructure.Persistence.DirectoryDbContext db,
+        [FromServices] IConfiguration configuration,
+        CancellationToken ct)
+    {
+        var attendue = configuration["CongesHtel:CleInterne"]?.Trim();
+        var recue = Request.Headers["X-Conges-Htel-Key"].ToString().Trim();
+        if (string.IsNullOrEmpty(attendue) || recue.Length == 0
+            || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.UTF8.GetBytes(attendue), System.Text.Encoding.UTF8.GetBytes(recue)))
+            return Unauthorized();
+        return await CorrespondanceConges(db, ct);
+    }
+
     [HttpGet("liaisons")]
     [Authorize(Roles = "Admin,RH")]
     public async Task<ActionResult<HtelLiaisonsReportDto>> Liaisons(CancellationToken ct)

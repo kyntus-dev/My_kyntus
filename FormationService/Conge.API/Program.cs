@@ -69,6 +69,18 @@ builder.Services.AddScoped<IEmployeSnapshotEnsure, EmployeSnapshotEnsure>();
 // v95 — Reprise de l'historique des congés HTEL (Admin / RH) : lecture de l'API HTEL, aucun envoi.
 builder.Services.AddHttpClient("htel-conges", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddScoped<Conge.Infrastructure.Services.ImportCongesHtelService>();
+// v119 — Congés HTEL à venir : annuaire lu sans utilisateur connecté (tâche de fond) avec une clé propre au
+// service Congés (CongesHtel:CleInterne) ; synchronisation automatique seulement après activation par les RH.
+builder.Services.AddHttpClient(Conge.Infrastructure.Services.ImportCongesHtelService.ClientDirectoryInterne, c =>
+{
+    c.BaseAddress = new Uri(directoryBaseUrl.TrimEnd('/') + "/");
+    c.Timeout = TimeSpan.FromSeconds(60);
+    var cleInterne = builder.Configuration["CongesHtel:CleInterne"]?.Trim();
+    if (!string.IsNullOrEmpty(cleInterne))
+        c.DefaultRequestHeaders.TryAddWithoutValidation("X-Conges-Htel-Key", cleInterne);
+});
+if (!isTesting)
+    builder.Services.AddHostedService<Conge.Infrastructure.Services.SynchroCongesHtelHostedService>();
 // v99 — Décompte des congés : samedis travaillés lus dans le Planning (jeton de l'utilisateur transmis).
 // Planning injoignable → aucun samedi décompté, comme avant ; jamais un congé bloqué.
 builder.Services.AddScoped<Conge.Application.Services.DecompteCongeService>();
