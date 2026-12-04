@@ -127,10 +127,14 @@ public class CongesController : ControllerBase
             return Ok(await _mediator.Send(new GetCongesEquipeQuery(year, null, "Toute l'entreprise"), ct));
 
         var role = User.GetAuthRole();
+        // v118 : un rôle à qui « Congés de l'équipe » ou « Valider les congés » est accordé (Accès par rôle /
+        // par compte) ouvre aussi la liste de son équipe (périmètre Organisation RH).
         if (!KyntusRoleNames.IsSuperviseur(role)
             && !KyntusRoleNames.IsReferentTechnique(role)
             && !KyntusRoleNames.IsChefDeProjet(role)
-            && !KyntusRoleNames.IsSupportManager(role))
+            && !KyntusRoleNames.IsSupportManager(role)
+            && !await DroitAccordeAsync("conges.equipe.View", ct)
+            && !await DroitAccordeAsync("conges.validation.Validate", ct))
             return Forbid();
         if (_rebac is null)
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Organisation RH indisponible." });
@@ -418,7 +422,8 @@ public class CongesController : ControllerBase
 
     /// <summary>PUT /api/conges/{id}/valider-superviseur</summary>
     [HttpPut("{id:guid}/valider-superviseur")]
-    [Authorize(Roles = "Admin,RH,Superviseur,Manager,RP,Chef de projet")]
+    // v118 : plus de liste de rôles figée — « Valider les congés › Valider » (Accès par rôle / par compte)
+    // et le périmètre (Organisation RH) décident, comme l'écran.
     public async Task<IActionResult> ValiderSuperviseur(
         Guid id,
         [FromBody] ValiderCongeRequest? request,
@@ -469,7 +474,8 @@ public class CongesController : ControllerBase
 
     /// <summary>PUT /api/conges/{id}/valider — Compat (oriente selon statut)</summary>
     [HttpPut("{id:guid}/valider")]
-    [Authorize(Roles = "Admin,RH,Superviseur,Manager,RP,Chef de projet")]
+    // v118 : plus de liste de rôles figée — « Valider les congés › Valider » (Accès par rôle / par compte)
+    // et le périmètre (Organisation RH) décident, comme l'écran.
     public async Task<IActionResult> Valider(
         Guid id,
         [FromBody] ValiderCongeRequest? request,
@@ -511,7 +517,8 @@ public class CongesController : ControllerBase
 
     /// <summary>PUT /api/conges/{id}/refuser — Refuser une demande</summary>
     [HttpPut("{id:guid}/refuser")]
-    [Authorize(Roles = "Admin,RH,Superviseur,Manager,RP,Chef de projet")]
+    // v118 : plus de liste de rôles figée — « Valider les congés › Valider » (Accès par rôle / par compte)
+    // et le périmètre (Organisation RH) décident, comme l'écran.
     public async Task<IActionResult> Refuser(
         Guid id,
         [FromBody] RefuserCongeRequest request,
@@ -706,6 +713,9 @@ public class CongesController : ControllerBase
     }
 
     private Guid? RequireActorId() => User.GetSubjectId();
+
+    private async Task<bool> DroitAccordeAsync(string action, CancellationToken ct) =>
+        (await _policy.EvaluateAsync(new PolicyRequest(RequireActorId() ?? Guid.Empty, User.GetAuthRole() ?? "", action, "platform"), ct)).Allowed;
 
     private async Task<IActionResult?> EnsureLeaveValidationIamAsync(CancellationToken ct)
     {
