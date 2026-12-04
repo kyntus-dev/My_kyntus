@@ -41,6 +41,8 @@ public static class PlatformAccessCatalog
     /// <summary>v100 — Planning de l'encadrement : l'encadrement lui-même, formation et qualité comprises.</summary>
     private static readonly string[] PlanningEncadrementVoir =
         ["Admin", "RH", "Audit", "RP", "Superviseur", "Référent technique", "Formateur", "Equipe_Formation", "Qualiticien"];
+    /// <summary>v116 — Planning managérial : corriger les lignes (Admin : tout ; CP et superviseurs : référents).</summary>
+    private static readonly string[] PlanningEncadrementModifier = ["Admin", "RP", "Superviseur"];
     private static readonly string[] TeamLead =
     [
         "Admin", "RH", "Manager", "Superviseur", "Coach", "Référent technique", "RP"
@@ -154,7 +156,10 @@ public static class PlatformAccessCatalog
         // v100 — Planning managérial (v101 : nouveau nom du planning de l'encadrement), un par pôle (RP, superviseurs, référents techniques, formateurs,
         // qualiticiens) : chacun consulte les semaines publiées de son pôle ; Agir = générer, corriger,
         // publier ; Configurer = horaires, minimums et membres du pôle.
-        S("planning-encadrement", "Planning managérial", "Planification", View: PlanningEncadrementVoir, Act: RhChefProjet, Configure: RhChefProjet),
+        // v116 — Trois plannings (Encadrement, Formation, Qualité), chacun voit son périmètre. Modifier : l'Admin
+        // (tout), les chefs de projet et superviseurs (référents de leur périmètre) ; Configurer et générer :
+        // l'Admin (et les responsables Formation / Qualité qu'il désigne). La RH consulte.
+        S("planning-encadrement", "Planning managérial", "Planification", View: PlanningEncadrementVoir, Act: PlanningEncadrementModifier, Configure: Admin),
 
         // Dashboard GLPI (lecture seule sur GLPI) : réservé à l'Admin par défaut ; à accorder ensuite à un rôle
         // (« Accès par rôle ») ou à un compte (« Accès par compte »). v93d — Configurer = régler les alertes mail

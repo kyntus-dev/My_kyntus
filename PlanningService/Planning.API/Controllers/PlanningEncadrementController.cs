@@ -10,10 +10,10 @@ using Planning.Infrastructure.Services.Encadrement;
 namespace Planning.API.Controllers;
 
 /// <summary>
-/// v100 — Planning de l'encadrement (RP, superviseurs, référents techniques, formateurs, qualiticiens),
-/// un par pôle. Droits lus dans « Accès par rôle / par compte » (écran « planning-encadrement ») :
-/// Voir = consulter les semaines publiées de ses pôles, Agir = générer, corriger, publier,
-/// Configurer = horaires, minimums et membres du pôle.
+/// v100 — Planning de l'encadrement. v116 : trois plannings (Encadrement, Formation, Qualité). L'accès à la
+/// page suit « Accès par rôle / par compte » (écran « planning-encadrement › Consulter ») ; ce que chacun voit
+/// et corrige suit les règles de <see cref="DroitsManagerial"/> (périmètre, catégorie de la ligne,
+/// responsables Formation / Qualité). Un droit retiré explicitement reste bloqué à l'entrée de l'API.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -25,43 +25,54 @@ public sealed class PlanningEncadrementController(
 {
     public sealed record DroitsEncadrement(bool Voir, bool Agir, bool Configurer);
 
-    public sealed record PolesReponse(IReadOnlyList<PoleEncadrementDto> Poles, bool PeutModifier, bool PeutConfigurer);
+    /// <summary>
+    /// v116 — Plannings visibles (Encadrement, Formation, Qualité). <see cref="PeutModifier"/> /
+    /// <see cref="PeutConfigurer"/> : vrais si le lecteur gère au moins un de ces plannings (le détail par
+    /// planning et par ligne vient avec la semaine). <see cref="PeutDesignerResponsables"/> : Admin.
+    /// </summary>
+    public sealed record PolesReponse(IReadOnlyList<PoleEncadrementDto> Poles, bool PeutModifier, bool PeutConfigurer, bool PeutDesignerResponsables = false);
 
     public sealed record SemaineRequest(int PoleId, string Lundi);
+
+    public sealed record ResponsablesRequest(List<int> UserIds);
 
     [HttpGet("poles")]
     public async Task<IActionResult> Poles(CancellationToken ct)
     {
         var d = await DroitsAsync(ct);
         if (!d.Voir) return Forbid();
-        // v102 : un seul planning managérial commun (plus de choix de pôle).
-        var commun = new PoleEncadrementDto(PlanningEncadrementService.Commun, "Planning managérial", null, "Planning managérial");
-        return Ok(new PolesReponse([commun], d.Agir, d.Configurer));
+        var l = await LecteurAsync(ct);
+        var plannings = PlanningEncadrementService.PlanningsVisibles(l);
+        return Ok(new PolesReponse(
+            plannings,
+            plannings.Any(p => DroitsManagerial.Genere(l, p.Id)),
+            plannings.Any(p => DroitsManagerial.Configure(l, p.Id)),
+            DroitsManagerial.EstAdmin(l)));
     }
 
     [HttpGet("semaine")]
     public async Task<IActionResult> Semaine([FromQuery] int pole, [FromQuery] DateOnly? lundi, CancellationToken ct)
     {
         var d = await DroitsAsync(ct);
-        if (!d.Voir || !await PoleVisibleAsync(pole, ct)) return Forbid();
+        if (!d.Voir || !PoleVisible(pole)) return Forbid();
         var jour = lundi ?? DateOnly.FromDateTime(DateTime.UtcNow);
-        return await Essayer(async () => Ok(await service.SemaineAsync(pole, jour, d.Agir, ct)));
+        return await Essayer(async () => Ok(await service.SemaineAsync(pole, jour, await LecteurAsync(ct), ct)));
     }
 
     [HttpPost("generer")]
     public async Task<IActionResult> Generer([FromBody] SemaineRequest body, CancellationToken ct)
     {
         var d = await DroitsAsync(ct);
-        if (!d.Agir || !await PoleVisibleAsync(body.PoleId, ct)) return Forbid();
-        return await Essayer(async () => Ok(await service.GenererAsync(body.PoleId, Lundi(body.Lundi), await MeAsync(ct), ct)));
+        if (!d.Voir || !PoleVisible(body.PoleId)) return Forbid();
+        return await Essayer(async () => Ok(await service.GenererAsync(body.PoleId, Lundi(body.Lundi), await LecteurAsync(ct), await MeAsync(ct), ct)));
     }
 
     [HttpPut("case")]
     public async Task<IActionResult> Case([FromBody] CaseEncadrementRequest body, CancellationToken ct)
     {
         var d = await DroitsAsync(ct);
-        if (!d.Agir || !await PoleVisibleAsync(body.PoleId, ct)) return Forbid();
-        return await Essayer(async () => { await service.ModifierCaseAsync(body, await MeAsync(ct), ct); return NoContent(); });
+        if (!d.Voir || !PoleVisible(body.PoleId)) return Forbid();
+        return await Essayer(async () => { await service.ModifierCaseAsync(body, await LecteurAsync(ct), await MeAsync(ct), ct); return NoContent(); });
     }
 
     [HttpPost("publier")]
@@ -74,36 +85,53 @@ public sealed class PlanningEncadrementController(
     public async Task<IActionResult> Config([FromQuery] int pole, CancellationToken ct)
     {
         var d = await DroitsAsync(ct);
-        if (!d.Voir || !await PoleVisibleAsync(pole, ct)) return Forbid();
-        return await Essayer(async () => Ok(await service.ConfigAsync(pole, ct)));
+        if (!d.Voir || !PoleVisible(pole)) return Forbid();
+        return await Essayer(async () => Ok(await service.ConfigAsync(pole, await LecteurAsync(ct), ct)));
     }
 
     [HttpPut("horaires")]
     public async Task<IActionResult> Horaires([FromQuery] int pole, [FromBody] List<HoraireEncadrementDto> body, CancellationToken ct)
     {
         var d = await DroitsAsync(ct);
-        if (!d.Configurer || !await PoleVisibleAsync(pole, ct)) return Forbid();
-        return await Essayer(async () => { await service.EnregistrerHorairesAsync(pole, body ?? [], ct); return Ok(await service.ConfigAsync(pole, ct)); });
+        if (!d.Voir || !PoleVisible(pole)) return Forbid();
+        return await Essayer(async () => { await service.EnregistrerHorairesAsync(pole, body ?? [], await LecteurAsync(ct), ct); return Ok(await service.ConfigAsync(pole, ct)); });
     }
 
     [HttpGet("candidats")]
     public async Task<IActionResult> Candidats([FromQuery] int pole, CancellationToken ct)
     {
         var d = await DroitsAsync(ct);
-        if (!d.Configurer || !await PoleVisibleAsync(pole, ct)) return Forbid();
-        return await Essayer(async () => Ok(await service.CandidatsAsync(pole, ct)));
+        if (!d.Voir || !PoleVisible(pole)) return Forbid();
+        return await Essayer(async () => Ok(await service.CandidatsAsync(pole, await LecteurAsync(ct), ct)));
     }
 
     [HttpPut("membres")]
     public async Task<IActionResult> Membres([FromQuery] int pole, [FromBody] List<MembreEncadrementDto> body, CancellationToken ct)
     {
         var d = await DroitsAsync(ct);
-        if (!d.Configurer || !await PoleVisibleAsync(pole, ct)) return Forbid();
+        if (!d.Voir || !PoleVisible(pole)) return Forbid();
         return await Essayer(async () =>
         {
-            await service.EnregistrerMembresAsync(pole, body ?? [], await MeAsync(ct), ct);
+            await service.EnregistrerMembresAsync(pole, body ?? [], await LecteurAsync(ct), await MeAsync(ct), ct);
             return Ok(await service.ConfigAsync(pole, ct));
         });
+    }
+
+    /// <summary>v116 — Responsables (superviseurs) des plannings Formation / Qualité.</summary>
+    [HttpGet("responsables")]
+    public async Task<IActionResult> Responsables([FromQuery] int pole, CancellationToken ct)
+    {
+        var d = await DroitsAsync(ct);
+        if (!d.Voir || !PoleVisible(pole)) return Forbid();
+        return await Essayer(async () => Ok(await service.ResponsablesAsync(pole, await LecteurAsync(ct), ct)));
+    }
+
+    [HttpPut("responsables")]
+    public async Task<IActionResult> EnregistrerResponsables([FromQuery] int pole, [FromBody] ResponsablesRequest body, CancellationToken ct)
+    {
+        var d = await DroitsAsync(ct);
+        if (!d.Voir || !PoleVisible(pole)) return Forbid();
+        return await Essayer(async () => Ok(await service.EnregistrerResponsablesAsync(pole, body?.UserIds ?? [], await LecteurAsync(ct), await MeAsync(ct), ct)));
     }
 
     // ───────────── Interne ─────────────
@@ -111,11 +139,12 @@ public sealed class PlanningEncadrementController(
     private async Task<IActionResult> Publication(SemaineRequest body, bool publier, CancellationToken ct)
     {
         var d = await DroitsAsync(ct);
-        if (!d.Agir || !await PoleVisibleAsync(body.PoleId, ct)) return Forbid();
+        if (!d.Voir || !PoleVisible(body.PoleId)) return Forbid();
         return await Essayer(async () =>
         {
-            await service.PublierAsync(body.PoleId, Lundi(body.Lundi), publier, await MeAsync(ct), ct);
-            return Ok(await service.SemaineAsync(body.PoleId, Lundi(body.Lundi), true, ct));
+            var l = await LecteurAsync(ct);
+            await service.PublierAsync(body.PoleId, Lundi(body.Lundi), publier, l, await MeAsync(ct), ct);
+            return Ok(await service.SemaineAsync(body.PoleId, Lundi(body.Lundi), l, ct));
         });
     }
 
@@ -129,6 +158,10 @@ public sealed class PlanningEncadrementController(
         {
             return BadRequest(new { message = e.Message });
         }
+        catch (EncadrementInterditException e)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = e.Message });
+        }
     }
 
     private static DateOnly Lundi(string? texte) =>
@@ -138,8 +171,28 @@ public sealed class PlanningEncadrementController(
 
     private string Role => User.GetAuthRole() ?? "Employee";
 
-    /// <summary>v102 — Seul le planning commun est ouvert : les anciens plannings par pôle restent en base, inutilisés.</summary>
-    private Task<bool> PoleVisibleAsync(int pole, CancellationToken ct) => Task.FromResult(pole == PlanningEncadrementService.Commun);
+    /// <summary>
+    /// v102 — Seul le planning commun était ouvert ; v116 : les plannings Encadrement, Formation et Qualité
+    /// (les anciens plannings par pôle restent en base, inutilisés). Qui voit quoi : <see cref="DroitsManagerial"/>.
+    /// </summary>
+    private static bool PoleVisible(int pole) => DroitsManagerial.EstPlanning(pole);
+
+    /// <summary>Rôles qui voient tous les plannings managériaux et toutes leurs lignes.</summary>
+    private static readonly string[] RolesGlobaux = ["Admin", "RH", "Audit"];
+
+    private DroitsManagerial.Lecteur? _lecteur;
+
+    /// <summary>
+    /// v116 — Lecteur : rôle, périmètre (Organisation RH), plannings dont il est responsable ou membre. Vue
+    /// globale : Admin, RH, Audit, ou « Voir les périmètres des autres encadrants » accordé.
+    /// </summary>
+    private async Task<DroitsManagerial.Lecteur> LecteurAsync(CancellationToken ct)
+    {
+        if (_lecteur is not null) return _lecteur;
+        var global = RolesGlobaux.Any(r => string.Equals(r, Role, StringComparison.OrdinalIgnoreCase))
+            || (await policy.EvaluateAsync(new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, Role, "perimetre.global.View", "platform"), ct)).Allowed;
+        return _lecteur = await service.LecteurAsync(await MeAsync(ct), Role, global, ct);
+    }
 
     private DroitsEncadrement? _droits;
 

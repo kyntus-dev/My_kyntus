@@ -8,6 +8,7 @@ import type {
   HoraireEncadrementDto,
   MembreEncadrementDto,
   PolesEncadrementDto,
+  ResponsablesEncadrementDto,
   SemaineEncadrementDto,
 } from '../models/planning-encadrement.models';
 
@@ -51,5 +52,14 @@ export class PlanningEncadrementService {
 
   enregistrerMembres(pole: number, membres: MembreEncadrementDto[]): Observable<ConfigEncadrementDto> {
     return this.http.put<ConfigEncadrementDto>(`${this.base}/membres`, membres, { params: { pole } });
+  }
+
+  /** v116 — Responsables des plannings Formation / Qualité. */
+  responsables(pole: number): Observable<ResponsablesEncadrementDto> {
+    return this.http.get<ResponsablesEncadrementDto>(`${this.base}/responsables`, { params: { pole } });
+  }
+
+  enregistrerResponsables(pole: number, userIds: number[]): Observable<ResponsablesEncadrementDto> {
+    return this.http.put<ResponsablesEncadrementDto>(`${this.base}/responsables`, { userIds }, { params: { pole } });
   }
 }
