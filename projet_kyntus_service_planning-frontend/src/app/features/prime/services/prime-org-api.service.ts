@@ -163,6 +163,49 @@ interface DirectoryOverviewResponse {
   coachPilot: CoachPilotLinkDto[];
 }
 
+/** v117 — Réponse de l'annuaire (vue d'ensemble de l'organisation) → modèle des écrans. */
+function versOverview(d: DirectoryOverviewResponse): OrgAssignmentsOverview {
+  return {
+    etages: d.etages ?? [],
+    services: (d.services ?? []).map((s) => ({
+      id: s.id,
+      name: s.name,
+      etageId: (s as { etageId?: string }).etageId ?? '',
+    })),
+    sousServices: (d.sousServices ?? []).map((s) => ({
+      id: s.id,
+      name: s.name,
+      serviceId: (s as { serviceId?: string }).serviceId ?? '',
+    })),
+    employees: (d.employees ?? []).map((e) => ({
+      ...e,
+      id: (e as { id?: string }).id ?? '',
+      poleId: (e as { poleId?: string }).poleId ?? '',
+      celluleId: (e as { celluleId?: string }).celluleId ?? '',
+      serviceId: (e as { serviceId?: string }).serviceId ?? '',
+    })),
+    departments: d.departments ?? [],
+    operationalDepartments: d.operationalDepartments ?? [],
+    unassignedPoles: d.unassignedPoles ?? [],
+    managerEtage: d.managerEtage ?? [],
+    supervisorService: (d.supervisorService ?? []).map((a) => ({
+      id: a.id,
+      userId: a.userId,
+      celluleId: a.celluleId ?? (a as { serviceId?: string }).serviceId,
+      serviceId: (a.celluleId ?? (a as { serviceId?: string }).serviceId ?? '').trim(),
+    })),
+    coachSousService: (d.coachSousService ?? []).map((a) => {
+      const sid = (
+        (a as { serviceId?: string }).serviceId ??
+        (a as { sousServiceId?: string }).sousServiceId ??
+        ''
+      ).trim();
+      return { id: a.id, userId: a.userId, serviceId: sid, sousServiceId: sid };
+    }),
+    coachPilot: d.coachPilot ?? [],
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class PrimeOrgApiService {
   private readonly http = inject(HttpClient);
@@ -179,47 +222,12 @@ export class PrimeOrgApiService {
   }
 
   loadOverview(): Observable<OrgAssignmentsOverview> {
-    return this.directoryFacade.getOrgOverview<DirectoryOverviewResponse>().pipe(
-      map((d) => ({
-        etages: d.etages ?? [],
-        services: (d.services ?? []).map((s) => ({
-          id: s.id,
-          name: s.name,
-          etageId: (s as { etageId?: string }).etageId ?? '',
-        })),
-        sousServices: (d.sousServices ?? []).map((s) => ({
-          id: s.id,
-          name: s.name,
-          serviceId: (s as { serviceId?: string }).serviceId ?? '',
-        })),
-        employees: (d.employees ?? []).map((e) => ({
-          ...e,
-          id: (e as { id?: string }).id ?? '',
-          poleId: (e as { poleId?: string }).poleId ?? '',
-          celluleId: (e as { celluleId?: string }).celluleId ?? '',
-          serviceId: (e as { serviceId?: string }).serviceId ?? '',
-        })),
-        departments: d.departments ?? [],
-        operationalDepartments: d.operationalDepartments ?? [],
-        unassignedPoles: d.unassignedPoles ?? [],
-        managerEtage: d.managerEtage ?? [],
-        supervisorService: (d.supervisorService ?? []).map((a) => ({
-          id: a.id,
-          userId: a.userId,
-          celluleId: a.celluleId ?? (a as { serviceId?: string }).serviceId,
-          serviceId: (a.celluleId ?? (a as { serviceId?: string }).serviceId ?? '').trim(),
-        })),
-        coachSousService: (d.coachSousService ?? []).map((a) => {
-          const sid = (
-            (a as { serviceId?: string }).serviceId ??
-            (a as { sousServiceId?: string }).sousServiceId ??
-            ''
-          ).trim();
-          return { id: a.id, userId: a.userId, serviceId: sid, sousServiceId: sid };
-        }),
-        coachPilot: d.coachPilot ?? [],
-      })),
-    );
+    return this.directoryFacade.getOrgOverview<DirectoryOverviewResponse>().pipe(map(versOverview));
+  }
+
+  /** v117 — Organisation limitée au périmètre du lecteur (filtrée par le serveur). */
+  loadOverviewPerimetre(): Observable<OrgAssignmentsOverview> {
+    return this.directoryFacade.getOrgOverviewPerimetre<DirectoryOverviewResponse>().pipe(map(versOverview));
   }
 
   ensureEmployeeFromPlanning(dto: EnsureEmployeeFromPlanningDto): Observable<{ employeeId: string }> {

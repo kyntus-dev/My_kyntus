@@ -2369,7 +2369,8 @@ export class OrganisationManagementComponent implements OnInit {
     this.error.set(null);
     if (!silent) this.loading.set(true);
     this.orgApi
-      .loadOverview()
+      // v117 : contrats, pôles, cellules et services du périmètre du lecteur (filtrés par le serveur).
+      .loadOverviewPerimetre()
       .pipe(finalize(() => (!silent ? this.loading.set(false) : void 0)))
       .subscribe({
         next: (d) => {

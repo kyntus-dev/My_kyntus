@@ -291,7 +291,7 @@ export class OrganisationHarmonisationComponent implements OnInit {
   /** État actuel d'Organisation RH (lecture fraîche, sans cache). */
   private async lireEtat(): Promise<EtatOrganisation> {
     this.prime.invalidateOverviewCache();
-    const o = await firstValueFrom(this.prime.loadOverview());
+    const o = await firstValueFrom(this.prime.loadOverviewPerimetre()); // v117 : périmètre du lecteur
     const poles = (ps: typeof o.unassignedPoles) => ps.map((p) => ({
       id: p.id,
       nom: p.name,

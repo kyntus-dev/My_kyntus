@@ -3,10 +3,12 @@
     title="Contrats"
     subtitle="Suivi des contrats, périodes d'essai et alertes d'échéance — {{ filteredContracts.length }} contrat(s) affiché(s)">
     <div actions>
-      <button type="button" class="ky-btn-primary" (click)="goToCreate()">
-        <app-lucide-icon [icon]="icons.add" className="w-4 h-4" />
-        Nouveau contrat
-      </button>
+      @if (peutModifier) {
+        <button type="button" class="ky-btn-primary" (click)="goToCreate()">
+          <app-lucide-icon [icon]="icons.add" className="w-4 h-4" />
+          Nouveau contrat
+        </button>
+      }
     </div>
   </app-kyntus-page-header>
 
@@ -192,12 +194,14 @@
                   <button type="button" class="icon-btn" title="Détails" (click)="goToDetail(c.id)">
                     <app-lucide-icon [icon]="icons.eye" className="w-4 h-4" />
                   </button>
-                  <button type="button" class="icon-btn" title="Modifier" (click)="goToEdit(c.id)">
-                    <app-lucide-icon [icon]="icons.edit" className="w-4 h-4" />
-                  </button>
-                  <button type="button" class="icon-btn danger" title="Supprimer" (click)="openDeleteModal(c)">
-                    <app-lucide-icon [icon]="icons.trash" className="w-4 h-4" />
-                  </button>
+                  @if (peutModifier) {
+                    <button type="button" class="icon-btn" title="Modifier" (click)="goToEdit(c.id)">
+                      <app-lucide-icon [icon]="icons.edit" className="w-4 h-4" />
+                    </button>
+                    <button type="button" class="icon-btn danger" title="Supprimer" (click)="openDeleteModal(c)">
+                      <app-lucide-icon [icon]="icons.trash" className="w-4 h-4" />
+                    </button>
+                  }
                 </td>
               </tr>
             }

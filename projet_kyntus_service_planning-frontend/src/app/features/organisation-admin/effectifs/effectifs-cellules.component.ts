@@ -310,7 +310,7 @@ export class EffectifsCellulesComponent implements OnInit {
     this.chargement.set(true);
     this.erreur.set(null);
     this.org.invalidateOverviewCache();
-    this.org.loadOverview().subscribe({
+    this.org.loadOverviewPerimetre().subscribe({ // v117 : périmètre du lecteur
       next: (o) => {
         this.depts.set(o.operationalDepartments ?? []);
         this.sansContrat.set(o.unassignedPoles ?? []);

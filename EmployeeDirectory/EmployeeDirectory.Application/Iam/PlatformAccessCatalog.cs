@@ -115,7 +115,9 @@ public static class PlatformAccessCatalog
         S("admin.roles", "Rôles (création, suppression)", "Administration", View: Admin, Act: Admin),
         S("admin.users", "Utilisateurs", "Administration", View: AdminRh, Act: AdminRh),
         // v21 : changement de service d'un agent (de A vers B). Modifier = réaffecter.
-        S("rh.contrats", "Contrats", "Ressources humaines", View: TeamLead),
+        // v117 — Contrats de travail : Consulter = ceux de son périmètre (Admin, RH : tous) ; Modifier = créer,
+        // modifier, supprimer, confirmer la période d'essai (Admin, RH, Superviseur — comme l'écran jusque-là).
+        S("rh.contrats", "Contrats", "Ressources humaines", View: TeamLead, Act: ["Admin", "RH", "Superviseur"]),
         S("rh.affectations", "Réaffecter les agents (service, pôle, contrat, poste)", "Ressources humaines", View: AdminRh, Act: AdminRh),
         // v26 : désactiver / réactiver les comptes des agents de son périmètre.
         S("rh.activation", "Activer / désactiver les comptes", "Ressources humaines", View: AdminRh, Act: AdminRh),
@@ -341,6 +343,12 @@ public static class PlatformAccessCatalog
     /// rôle ni par compte : seul le Super Admin l'accorde, compte par compte, avec l'horaire 07h40 /
     /// 08h40 (page « Accès Heure de sortie »).
     /// </summary>
+    /// <summary>
+    /// v117 — Verbes ajoutés à une rubrique existante : leurs droits par défaut sont posés une seule fois, tant
+    /// qu'aucune ligne n'existe pour ce verbe (« Contrats › Modifier »).
+    /// </summary>
+    public static readonly string[] VerbesAjoutes = ["rh.contrats.Act"];
+
     public static readonly string[] RubriquesRetirees = ["pointage.heure-sortie", "pointage.acces-sortie", "planning.renforts-self"];
 
     /// <summary>
