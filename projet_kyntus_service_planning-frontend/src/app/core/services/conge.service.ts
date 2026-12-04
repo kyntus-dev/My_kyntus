@@ -7,8 +7,7 @@ import {
   ValiderCongeRequest, RefuserCongeRequest, StatutDemande,
   PeriodesInterditesDto, PeriodesInterditesScopesDto, QuotaCongeServiceDto, CongeDisponibiliteDto,
   EquipeCongesDto, CongeDisponibiliteMoisDto, CelluleCongesDto, CongeWorkflowDto,
-  ModifierCongeRequest, ModifierCongeResult,
-} from '../models/conge.models';
+  ModifierCongeRequest, ModifierCongeResult, ChangerStatutCongeRequest, ChangerStatutCongeResult } from '../models/conge.models';
 
 @Injectable({ providedIn: 'root' })
 export class CongeService {
@@ -172,6 +171,11 @@ export class CongeService {
   /** v64.2 — Modifier les dates d'une demande (en attente ou validée) : Admin / RH, droit « Modifier les demandes de congé ». */
   modifierConge(demandeId: string, req: ModifierCongeRequest): Observable<ModifierCongeResult> {
     return this.http.put<ModifierCongeResult>(`${this.base}/${demandeId}/modifier`, req);
+  }
+
+  /** v111 — congé validé ou suspendu → Validé, Suspendu, À confirmer plus tard ou Annulé. */
+  changerStatutConge(demandeId: string, req: ChangerStatutCongeRequest): Observable<ChangerStatutCongeResult> {
+    return this.http.put<ChangerStatutCongeResult>(`${this.base}/${demandeId}/statut`, req);
   }
 
   refuserConge(demandeId: string, req: RefuserCongeRequest): Observable<void> {
