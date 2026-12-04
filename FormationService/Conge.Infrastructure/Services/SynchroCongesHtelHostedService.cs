@@ -8,8 +8,8 @@ namespace Conge.Infrastructure.Services;
 
 /// <summary>
 /// v119 — Synchronisation automatique des congés HTEL à venir, toutes les <c>Htel:SynchroAVenir:IntervalleHeures</c>
-/// heures (4 par défaut). Ne fait rien tant que les RH n'ont pas coché « Synchroniser automatiquement » dans
-/// Congés › Historique, ni sans clé interne des services (l'annuaire est lu sans utilisateur connecté).
+/// heures (4 par défaut). v121 : active par défaut, coupée si les RH décochent « Synchroniser automatiquement »
+/// dans Congés › Historique ; impossible sans clé interne (l'annuaire est lu sans utilisateur connecté).
 /// <c>Htel:SynchroAVenir:Actif=false</c> coupe la tâche entièrement.
 /// </summary>
 public sealed class SynchroCongesHtelHostedService(
@@ -39,6 +39,9 @@ public sealed class SynchroCongesHtelHostedService(
             try
             {
                 using var scope = scopes.CreateScope();
+                // v121 — avant toute résolution : l'annuaire est lu avec la clé du service Congés (fiches Congés
+                // créées sans utilisateur connecté).
+                scope.ServiceProvider.GetRequiredService<ContexteServiceInterne>().Actif = true;
                 var db = scope.ServiceProvider.GetRequiredService<CongeDbContext>();
                 if (await SynchroHtelParametres.AutoAsync(db, stoppingToken))
                 {

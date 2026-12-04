@@ -522,6 +522,8 @@ public sealed partial class ImportCongesHtelService(
         [JsonPropertyName("id")] public int Id { get; set; }
         [JsonPropertyName("nom")] public string? Nom { get; set; }
         [JsonPropertyName("code_personnel")] public string? CodePersonnel { get; set; }
+        /// <summary>v121 — e-mail de la fiche HTEL : rattachement quand la liaison HTEL manque.</summary>
+        [JsonPropertyName("mail")] public string? Mail { get; set; }
         [JsonPropertyName("conges")] public CongesHtel? Conges { get; set; }
         [JsonIgnore] public List<PeriodeHtel> Periodes => Conges?.Periodes ?? [];
     }
@@ -566,8 +568,9 @@ public sealed partial class ImportCongesHtelService(
     }
 
     /// <summary>
-    /// Rattache chaque fiche HTEL à un agent MyKyntus : par la liaison HTEL d'abord, sinon par le nom
-    /// (nom prénom ou prénom nom, sans accents) quand il ne désigne qu'un agent.
+    /// Rattache chaque fiche HTEL à un agent MyKyntus : par la liaison HTEL d'abord, puis (v121) par l'e-mail
+    /// quand il ne désigne qu'un agent sans autre liaison, sinon par le nom (nom prénom ou prénom nom, sans
+    /// accents) quand il ne désigne qu'un agent.
     /// </summary>
     private static (List<(FicheHtel Fiche, AgentDirectory Agent)> Rattachees, List<ImportHtelPersonne> NonRattachees, int ViaLiaison, int ViaNom)
         Rattacher(List<FicheHtel> fiches, List<AgentDirectory> agents)
@@ -582,6 +585,12 @@ public sealed partial class ImportCongesHtelService(
                 if (l.All(x => x.Id != a.Id)) l.Add(a);
             }
 
+        // v121 — e-mail : seulement les agents sans liaison HTEL (ou liés à cette même fiche).
+        var parEmail = agents
+            .Where(a => !string.IsNullOrWhiteSpace(a.Email))
+            .GroupBy(a => a.Email.Trim().ToLowerInvariant())
+            .ToDictionary(g => g.Key, g => g.ToList());
+
         int viaLiaison = 0, viaNom = 0;
         var nonRattachees = new List<ImportHtelPersonne>();
         var rattachees = new List<(FicheHtel Fiche, AgentDirectory Agent)>();
@@ -591,6 +600,15 @@ public sealed partial class ImportCongesHtelService(
             if (parLiaison.TryGetValue(f.Id, out l) && l.Count > 1)
             {
                 nonRattachees.Add(new(f.Id, f.Nom ?? "", f.CodePersonnel, f.Periodes.Count, "Liaison HTEL portée par plusieurs fiches"));
+                continue;
+            }
+            if (!string.IsNullOrWhiteSpace(f.Mail)
+                && parEmail.TryGetValue(f.Mail.Trim().ToLowerInvariant(), out var parMail)
+                && parMail.Count == 1
+                && parMail[0].IdTechnicien is null or <= 0)
+            {
+                rattachees.Add((f, parMail[0]));
+                viaNom++;
                 continue;
             }
             var candidats = parNom.TryGetValue(Normaliser(f.Nom), out var n) ? n : [];

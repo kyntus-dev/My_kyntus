@@ -30,7 +30,9 @@ public sealed record SynchroHtelAVenirRapport(
     IReadOnlyList<CongeHtelAVenir> Retires,
     IReadOnlyList<CongeHtelAVenir> DejaDansMyKyntus,
     IReadOnlyList<ImportHtelPersonne> NonRattachees,
-    IReadOnlyList<string> Erreurs);
+    IReadOnlyList<string> Erreurs,
+    DateTime? DepuisLe = null,
+    int Reconfirmes = 0);
 
 /// <summary>v119 — Dernière synchronisation enregistrée (affichée aux RH).</summary>
 public sealed record SynchroHtelAVenirEtat(bool Auto, bool CleInterne, DateTime? DerniereLe, bool? DerniereAutomatique,
@@ -133,9 +135,11 @@ public static class SynchroHtelParametres
             ON CONFLICT ("Cle") DO UPDATE SET "Valeur" = EXCLUDED."Valeur", "ModifieLe" = now()
             """, ct);
 
-    /// <summary>Synchronisation automatique activée par les RH (désactivée tant que personne ne l'a cochée).</summary>
+    /// <summary>
+    /// Synchronisation automatique : v121, active par défaut ; seule une case décochée par les RH (« 0 ») la coupe.
+    /// </summary>
     public static async Task<bool> AutoAsync(CongeDbContext db, CancellationToken ct) =>
-        await LireAsync(db, CleAuto, ct) == "1";
+        await LireAsync(db, CleAuto, ct) != "0";
 
     public static Task DefinirAutoAsync(CongeDbContext db, bool actif, CancellationToken ct) =>
         EcrireAsync(db, CleAuto, actif ? "1" : "0", ct);
@@ -211,8 +215,22 @@ public sealed partial class ImportCongesHtelService
         var aujourdhui = DateTime.Today;
         var erreurs = new List<string>();
 
-        // ── Lecture HTEL : l'année en cours, et la suivante à partir d'octobre ──────────────────────────
+        // ── Lecture HTEL : l'année en cours, la précédente (v121) et la suivante à partir d'octobre ────────
+        // v121 — fenêtre : tout congé HTEL qui se termine depuis le 1er janvier de l'an dernier (début du
+        // compteur cumulé), passé, en cours ou à venir ; les plus anciens restent à la reprise de l'historique.
         var fiches = await LireHtelAsync(aujourdhui.Year, ct);
+        var debutFenetre = new DateTime(aujourdhui.Year - 1, 1, 1);
+        try
+        {
+            fiches = Fusionner(await LireHtelAsync(aujourdhui.Year - 1, ct), fiches);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or JsonException
+                                   || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            debutFenetre = new DateTime(aujourdhui.Year, 1, 1);
+            erreurs.Add($"Année {aujourdhui.Year - 1} non lue dans HTEL : ses congés seront repris à la prochaine synchronisation.");
+            logger.LogWarning(ex, "Synchro HTEL : année {Annee} non lue.", aujourdhui.Year - 1);
+        }
         var derniereAnneeLue = aujourdhui.Year;
         if (aujourdhui.Month >= 10)
         {
@@ -240,10 +258,10 @@ public sealed partial class ImportCongesHtelService
         var fichesAVenir = new HashSet<int>();
         foreach (var f in fiches)
             foreach (var p in f.Periodes)
-                if (Lire(p, out var du, out var au) && au.Date >= aujourdhui)
+                if (Lire(p, out var du, out var au))
                 {
-                    clesHtel.Add((f.Id, du.Date, au.Date));
-                    fichesAVenir.Add(f.Id);
+                    if (au.Date >= aujourdhui) clesHtel.Add((f.Id, du.Date, au.Date));
+                    if (au.Date >= debutFenetre) fichesAVenir.Add(f.Id);
                 }
 
         var aVenir = new List<PlanSynchroHtel.Periode>();
@@ -257,7 +275,7 @@ public sealed partial class ImportCongesHtelService
                     erreurs.Add($"{nom} : période illisible ({p.Du} → {p.Au}).");
                     continue;
                 }
-                if (au.Date < aujourdhui || au.Date < du.Date) continue;
+                if (au.Date < debutFenetre || au.Date < du.Date) continue;
                 var jours = p.JoursTotal ?? p.Jours;
                 if (jours is not > 0) continue;
                 aVenir.Add(new(f.Id, a.Id, nom, f.Nom ?? "", du.Date, au.Date, jours.Value, p.Statut));
@@ -281,12 +299,28 @@ public sealed partial class ImportCongesHtelService
 
         var nomsRetraits = new Dictionary<Guid, CongeHtelAVenir>();
         var ajoutes = new List<CongeHtelAVenir>();
+        var reconfirmes = 0;
         if (appliquer)
         {
             if (plan.Retraits.Count > 0)
                 await RetirerAVenirAsync(plan.Retraits, nomsRetraits, erreurs, ct);
+            // Avant les ajouts : seuls les congés déjà synchronisés sont renvoyés.
+            reconfirmes = await ReconfirmerAsync(plan, aujourdhui, ct);
             if (plan.Ajouts.Count > 0)
                 ajoutes = await AjouterAVenirAsync(plan.Ajouts, acteurId, acteurNom ?? ActeurSynchro, erreurs, ct);
+            // v121 — compteur cumulé ouvert : son départ couvre les congés repris de l'an dernier.
+            if (ajoutes.Count > 0 && plan.Ajouts.Min(p => p.Du.Year) < aujourdhui.Year)
+            {
+                try
+                {
+                    if (await CompteurCongesParametres.LireDebutAsync(db, ct) is not null)
+                        await CompteurCongesParametres.FixerDebutAsync(db, plan.Ajouts.Min(p => p.Du.Year), ct);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    logger.LogDebug(ex, "Synchro HTEL : départ du compteur non ajusté.");
+                }
+            }
         }
         else
         {
@@ -307,7 +341,44 @@ public sealed partial class ImportCongesHtelService
             retires.OrderBy(c => c.Du).ThenBy(c => c.Nom).ToList(),
             plan.DejaDansMyKyntus.Select(p => new CongeHtelAVenir(p.Nom, p.Du, p.Au, p.Jours)).OrderBy(c => c.Du).ThenBy(c => c.Nom).ToList(),
             nonRattachees.Where(n => fichesAVenir.Contains(n.HtelId)).OrderBy(n => n.Nom).ToList(),
-            erreurs);
+            erreurs,
+            debutFenetre,
+            reconfirmes);
+    }
+
+    /// <summary>
+    /// v121 — Réconciliation : les congés HTEL déjà synchronisés, toujours validés et pas encore terminés, sont
+    /// renvoyés au Planning (sans effet s'ils y sont déjà). Rattrape un message perdu, un agent créé dans le
+    /// Planning après la synchronisation, ou un planning généré entre-temps. Personne n'est notifié.
+    /// </summary>
+    private async Task<int> ReconfirmerAsync(PlanSynchroHtel.Resultat plan, DateTime aujourdhui, CancellationToken ct)
+    {
+        var exclus = plan.Retraits.Select(l => l.DemandeId).ToHashSet();
+        var ids = (await db.Database.SqlQuery<Guid>($"""
+                SELECT "DemandeId" AS "Value" FROM conges_htel_importes WHERE "Synchro" AND "Au" >= {DateOnly.FromDateTime(aujourdhui)}
+                """).ToListAsync(ct))
+            .Where(id => !exclus.Contains(id))
+            .Distinct()
+            .ToList();
+        if (ids.Count == 0) return 0;
+        var demandes = await db.DemandeConges.AsNoTracking()
+            .Where(d => ids.Contains(d.Id) && d.Statut == StatutDemande.Validee)
+            .Select(d => new { d.Id, d.EmployeId, d.DateDebut, d.DateFin, d.NombreJours })
+            .ToListAsync(ct);
+        var n = 0;
+        foreach (var d in demandes)
+        {
+            try
+            {
+                await publisher.PublishCongeHtelAVenirAsync(d.EmployeId, d.Id, d.DateDebut, d.DateFin, d.NombreJours, ct);
+                n++;
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Synchro HTEL : congé {DemandeId} non renvoyé au planning.", d.Id);
+            }
+        }
+        return n;
     }
 
     private async Task<List<CongeHtelAVenir>> AjouterAVenirAsync(

@@ -23,6 +23,13 @@ describe('v119 — congés HTEL à venir', () => {
     expect(resumeAVenir({ ...rapport, appliquee: true })[0].libelle).toBe('Congés ajoutés');
   });
 
+  it('v121 — fenêtre depuis le 1er janvier de l’an dernier et congés renvoyés au planning', () => {
+    const l = resumeAVenir({ ...rapport, appliquee: true, depuisLe: '2025-01-01T00:00:00', reconfirmes: 12 });
+    expect(l[4].libelle).toBe('Périodes lues dans HTEL depuis le 01/01/2025 (agents rattachés)');
+    expect(l.find(x => x.libelle.startsWith('Déjà synchronisés, renvoyés'))?.valeur).toBe('12');
+    expect(resumeAVenir(rapport).some(x => x.libelle.startsWith('Déjà synchronisés, renvoyés'))).toBe(false);
+  });
+
   it('bilan de la dernière synchronisation', () => {
     expect(texteDerniere(null)).toBe('Aucune synchronisation enregistrée.');
     const t = texteDerniere({ auto: true, cleInterne: true, derniereLe: '2026-12-04T10:15:00Z', derniereAutomatique: true,

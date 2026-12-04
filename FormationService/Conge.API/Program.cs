@@ -69,8 +69,9 @@ builder.Services.AddScoped<IEmployeSnapshotEnsure, EmployeSnapshotEnsure>();
 // v95 — Reprise de l'historique des congés HTEL (Admin / RH) : lecture de l'API HTEL, aucun envoi.
 builder.Services.AddHttpClient("htel-conges", c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddScoped<Conge.Infrastructure.Services.ImportCongesHtelService>();
+builder.Services.AddScoped<Conge.Infrastructure.Services.ContexteServiceInterne>();
 // v119 — Congés HTEL à venir : annuaire lu sans utilisateur connecté (tâche de fond) avec une clé propre au
-// service Congés (CongesHtel:CleInterne) ; synchronisation automatique seulement après activation par les RH.
+// service Congés (CongesHtel:CleInterne) ; v121 : synchronisation automatique active par défaut.
 builder.Services.AddHttpClient(Conge.Infrastructure.Services.ImportCongesHtelService.ClientDirectoryInterne, c =>
 {
     c.BaseAddress = new Uri(directoryBaseUrl.TrimEnd('/') + "/");
@@ -103,10 +104,14 @@ else
 {
     builder.Services.AddScoped<IDirectoryEmployeeLookup>(sp =>
     {
-        var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("directory-org");
+        // v121 — synchronisation HTEL en tâche de fond : annuaire lu avec la clé du service Congés.
+        var interne = sp.GetRequiredService<Conge.Infrastructure.Services.ContexteServiceInterne>().Actif;
+        var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient(
+            interne ? Conge.Infrastructure.Services.ImportCongesHtelService.ClientDirectoryInterne : "directory-org");
         return new DirectoryEmployeeLookup(
             http,
-            sp.GetRequiredService<ILogger<DirectoryEmployeeLookup>>());
+            sp.GetRequiredService<ILogger<DirectoryEmployeeLookup>>(),
+            interne);
     });
 }
 if (!isTesting)

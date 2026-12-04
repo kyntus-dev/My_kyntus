@@ -1099,13 +1099,50 @@ public class DirectoryHtelController(IHtelFusionService htelFusion) : Controller
         [FromServices] IConfiguration configuration,
         CancellationToken ct)
     {
-        var attendue = configuration["CongesHtel:CleInterne"]?.Trim();
-        var recue = Request.Headers["X-Conges-Htel-Key"].ToString().Trim();
-        if (string.IsNullOrEmpty(attendue) || recue.Length == 0
-            || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
-                System.Text.Encoding.UTF8.GetBytes(attendue), System.Text.Encoding.UTF8.GetBytes(recue)))
+        if (!CleCongesValide(configuration))
             return Unauthorized();
         return await CorrespondanceConges(db, ct);
+    }
+
+    /// <summary>
+    /// v121 — Fiche d'un collaborateur pour la synchronisation des congés HTEL sans utilisateur connecté (création
+    /// de sa fiche Congés). Même réponse que <c>GET api/directory/employees/{id}</c>, réservée au service Congés.
+    /// </summary>
+    [HttpGet("employe-interne/{id:guid}")]
+    [AllowAnonymous]
+    public async Task<ActionResult<EmployeeDto>> EmployeInterne(
+        Guid id, [FromServices] IMediator mediator, [FromServices] IConfiguration configuration, CancellationToken ct)
+    {
+        if (!CleCongesValide(configuration))
+            return Unauthorized();
+        var e = await mediator.Send(new GetEmployeeByIdQuery(id), ct);
+        return e is null ? NotFound() : Ok(e);
+    }
+
+    /// <summary>v121 — Même chose par e-mail (réservé au service Congés).</summary>
+    [HttpGet("employe-interne/par-email")]
+    [AllowAnonymous]
+    public async Task<ActionResult<EmployeeDto>> EmployeInterneParEmail(
+        [FromQuery] string email, [FromServices] IMediator mediator, [FromServices] IConfiguration configuration, CancellationToken ct)
+    {
+        if (!CleCongesValide(configuration))
+            return Unauthorized();
+        if (string.IsNullOrWhiteSpace(email))
+            return BadRequest(new { error = "email requis." });
+        var e = await mediator.Send(new GetEmployeeByEmailQuery(email.Trim()), ct);
+        return e is null ? NotFound() : Ok(e);
+    }
+
+    /// <summary>
+    /// v119 — En-tête X-Conges-Htel-Key égal à la clé <c>CongesHtel:CleInterne</c> ; clé non configurée = refus.
+    /// </summary>
+    private bool CleCongesValide(IConfiguration configuration)
+    {
+        var attendue = configuration["CongesHtel:CleInterne"]?.Trim();
+        var recue = Request.Headers["X-Conges-Htel-Key"].ToString().Trim();
+        return !string.IsNullOrEmpty(attendue) && recue.Length > 0
+               && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                   System.Text.Encoding.UTF8.GetBytes(attendue), System.Text.Encoding.UTF8.GetBytes(recue));
     }
 
     [HttpGet("liaisons")]

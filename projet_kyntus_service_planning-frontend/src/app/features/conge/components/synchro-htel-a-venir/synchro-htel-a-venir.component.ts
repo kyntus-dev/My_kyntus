@@ -22,11 +22,12 @@ import {
     <section class="shav ky-card" aria-labelledby="shav-titre">
       <header class="shav-tete">
         <div>
-          <h2 id="shav-titre">Congés HTEL à venir</h2>
+          <h2 id="shav-titre">Congés HTEL validés (passés récents, en cours, à venir)</h2>
           <p>
-            Congés déjà accordés dans le calendrier de présence HTEL (semaine prochaine, fin d'année…) mais jamais
-            demandés dans MyKyntus. Ils apparaissent dans le planning et le tableau de présence, et leurs jours sont
-            déduits du solde. Personne n'est notifié ; les plannings ne sont ni régénérés ni dépubliés.
+            Congés accordés dans le calendrier de présence HTEL depuis le 1er janvier de l'an dernier (semaine dernière,
+            semaine prochaine, fin d'année…) mais absents de MyKyntus. Ils apparaissent dans l'historique, le planning et
+            le tableau de présence, et leurs jours sont déduits du solde. Personne n'est notifié ; les plannings ne sont
+            ni régénérés ni dépubliés. Synchronisation automatique toutes les 4 heures (activée par défaut).
           </p>
         </div>
         <button type="button" class="shav-lien" (click)="basculer()" [attr.aria-expanded]="ouvert()">
@@ -39,7 +40,7 @@ import {
           <label>
             <input type="checkbox" [checked]="etat()?.auto ?? false" [disabled]="occupe() || etat() === null"
                    (change)="changerAuto($any($event.target).checked)" />
-            <span><strong>Synchroniser automatiquement</strong> toutes les 4 heures</span>
+            <span><strong>Synchroniser automatiquement</strong> toutes les 4 heures (activée par défaut)</span>
           </label>
           <span class="shav-aide">{{ derniere() }}</span>
           @if (etat() && !etat()!.cleInterne) {

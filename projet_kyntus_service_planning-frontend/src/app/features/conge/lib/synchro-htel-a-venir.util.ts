@@ -18,6 +18,10 @@ export interface SynchroHtelAVenirRapport {
   dejaDansMyKyntus: CongeHtelAVenir[];
   nonRattachees: ImportHtelPersonne[];
   erreurs: string[];
+  /** v121 — congés pris en compte : ceux qui se terminent depuis cette date (1er janvier de l'an dernier). */
+  depuisLe?: string | null;
+  /** v121 — congés déjà synchronisés renvoyés au planning (réconciliation). */
+  reconfirmes?: number;
 }
 
 export interface SynchroHtelAVenirEtat {
@@ -44,7 +48,9 @@ export function resumeAVenir(r: SynchroHtelAVenirRapport): { libelle: string; va
     { libelle: r.appliquee ? 'Congés retirés (plus dans HTEL)' : 'Congés à retirer (plus dans HTEL)', valeur: String(r.retires.length), ton: r.retires.length ? 'warn' : 'neutre' },
     { libelle: 'Déjà synchronisés', valeur: String(r.dejaPresents), ton: 'neutre' },
     { libelle: 'Déjà demandés dans MyKyntus (MyKyntus fait foi)', valeur: String(r.dejaDansMyKyntus.length), ton: 'neutre' },
-    { libelle: 'Périodes à venir lues dans HTEL (agents rattachés)', valeur: `${r.periodesAVenir} sur ${r.fichesHtel} fiche(s)`, ton: 'neutre' },
+    { libelle: r.depuisLe ? `Périodes lues dans HTEL depuis le ${formatJour(r.depuisLe)} (agents rattachés)` : 'Périodes lues dans HTEL (agents rattachés)',
+      valeur: `${r.periodesAVenir} sur ${r.fichesHtel} fiche(s)`, ton: 'neutre' },
+    ...(r.appliquee && r.reconfirmes ? [{ libelle: 'Déjà synchronisés, renvoyés au planning', valeur: String(r.reconfirmes), ton: 'neutre' as const }] : []),
     { libelle: 'Fiches avec congés à venir non rattachées', valeur: String(r.nonRattachees.length), ton: r.nonRattachees.length ? 'warn' : 'neutre' },
   ];
 }
