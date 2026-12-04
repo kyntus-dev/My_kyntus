@@ -1163,6 +1163,103 @@ public static class PlanningSchemaPatches
             ct);
     }
 
+    /// <summary>
+    /// v116 — Planning managérial par catégorie :
+    /// <list type="number">
+    /// <item>« Horaire fixe » d'un membre (superviseurs) et table des responsables des plannings
+    /// Formation / Qualité (colonne et table nouvelles) ;</item>
+    /// <item>une seule fois (marqueur « v116-formation-qualite ») : les formateurs, l'équipe formation et
+    /// les qualiticiens du planning commun passent dans leur planning (n° -1 Formation, n° -2 Qualité), avec
+    /// les horaires recopiés et leurs semaines déjà générées (mêmes cases, même état).</item>
+    /// </list>
+    /// </summary>
+    public static async Task EnsurePlanningManagerialV116Async(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE "EncadrementMembres" ADD COLUMN IF NOT EXISTS "HoraireFixeId" integer NULL;
+
+            CREATE TABLE IF NOT EXISTS "EncadrementGestionnaires" (
+                "FloorId" integer NOT NULL,
+                "UserId" integer NOT NULL REFERENCES "Users" ("Id") ON DELETE CASCADE,
+                "AjouteLe" timestamp with time zone NOT NULL DEFAULT now(),
+                "AjoutePar" integer NULL,
+                PRIMARY KEY ("FloorId", "UserId")
+            );
+
+            CREATE TABLE IF NOT EXISTS "EncadrementMigrations" (
+                "Nom" character varying(80) PRIMARY KEY,
+                "Le" timestamp with time zone NOT NULL DEFAULT now()
+            );
+
+            DO $$
+            BEGIN
+              IF EXISTS (SELECT 1 FROM "EncadrementMigrations" WHERE "Nom" = 'v116-formation-qualite') THEN
+                RETURN;
+              END IF;
+
+              -- Personnes à déplacer : membres du planning commun (n° 0) dont le rôle relève de la Formation (-1)
+              -- ou de la Qualité (-2).
+              CREATE TEMP TABLE v116_deplaces ON COMMIT DROP AS
+              SELECT m."UserId",
+                     CASE WHEN lower(translate(r."Name", ' _-''', '')) IN ('formateur', 'equipeformation') THEN -1 ELSE -2 END AS "Cible"
+              FROM "EncadrementMembres" m
+              JOIN "Users" u ON u."Id" = m."UserId"
+              JOIN "Roles" r ON r."Id" = u."RoleId"
+              WHERE m."FloorId" = 0
+                AND lower(translate(r."Name", ' _-''', '')) IN ('formateur', 'equipeformation', 'qualiticien');
+
+              -- Horaires : chaque nouveau planning reprend les horaires du planning commun (actifs et anciens).
+              CREATE TEMP TABLE v116_horaires ("Ancien" integer, "Cible" integer, "Nouveau" integer) ON COMMIT DROP;
+              WITH cibles AS (SELECT unnest(ARRAY[-1, -2]) AS "Cible"),
+              copies AS (
+                INSERT INTO "EncadrementHoraires" ("FloorId", "Libelle", "Debut", "Fin", "MinSemaine", "MinSamedi", "Ordre", "Actif")
+                SELECT c."Cible", h."Libelle", h."Debut", h."Fin", h."MinSemaine", h."MinSamedi", h."Ordre", h."Actif"
+                FROM "EncadrementHoraires" h CROSS JOIN cibles c
+                WHERE h."FloorId" = 0
+                  AND NOT EXISTS (SELECT 1 FROM "EncadrementHoraires" x WHERE x."FloorId" = c."Cible")
+                ORDER BY c."Cible", h."Ordre", h."Id"
+                RETURNING "Id", "FloorId", "Libelle", "Debut", "Fin", "Ordre", "Actif"
+              )
+              INSERT INTO v116_horaires ("Ancien", "Cible", "Nouveau")
+              SELECT h."Id", c."FloorId", c."Id"
+              FROM copies c
+              JOIN "EncadrementHoraires" h ON h."FloorId" = 0 AND h."Libelle" = c."Libelle" AND h."Debut" = c."Debut"
+                   AND h."Fin" = c."Fin" AND h."Ordre" = c."Ordre" AND h."Actif" = c."Actif";
+
+              -- Membres.
+              INSERT INTO "EncadrementMembres" ("FloorId", "UserId", "GroupeSamedi", "AjouteLe", "AjoutePar")
+              SELECT d."Cible", m."UserId", m."GroupeSamedi", m."AjouteLe", m."AjoutePar"
+              FROM "EncadrementMembres" m JOIN v116_deplaces d ON d."UserId" = m."UserId"
+              WHERE m."FloorId" = 0
+              ON CONFLICT DO NOTHING;
+
+              -- Semaines déjà générées : même semaine, même état, dans le nouveau planning.
+              INSERT INTO "EncadrementPlannings" ("FloorId", "Lundi", "Statut", "GenereLe", "GenerePar", "PublieLe", "PubliePar")
+              SELECT DISTINCT d."Cible", p."Lundi", p."Statut", p."GenereLe", p."GenerePar", p."PublieLe", p."PubliePar"
+              FROM "EncadrementPlannings" p
+              JOIN "EncadrementAffectations" a ON a."PlanningId" = p."Id"
+              JOIN v116_deplaces d ON d."UserId" = a."UserId"
+              WHERE p."FloorId" = 0
+              ON CONFLICT DO NOTHING;
+
+              -- Cases de ces personnes : rattachées à la semaine du nouveau planning et à l'horaire recopié.
+              UPDATE "EncadrementAffectations" a
+              SET "PlanningId" = np."Id",
+                  "HoraireId" = (SELECT vh."Nouveau" FROM v116_horaires vh WHERE vh."Ancien" = a."HoraireId" AND vh."Cible" = d."Cible" LIMIT 1)
+              FROM "EncadrementPlannings" p, v116_deplaces d, "EncadrementPlannings" np
+              WHERE a."PlanningId" = p."Id" AND p."FloorId" = 0
+                AND d."UserId" = a."UserId"
+                AND np."FloorId" = d."Cible" AND np."Lundi" = p."Lundi";
+
+              DELETE FROM "EncadrementMembres" m USING v116_deplaces d WHERE m."FloorId" = 0 AND m."UserId" = d."UserId";
+
+              INSERT INTO "EncadrementMigrations" ("Nom") VALUES ('v116-formation-qualite');
+            END $$;
+            """,
+            ct);
+    }
+
     /// <summary>Tableau des présences : saisies des responsables (table vide à la création).</summary>
     public static async Task EnsurePresencesAsync(AppDbContext db, CancellationToken ct = default)
     {

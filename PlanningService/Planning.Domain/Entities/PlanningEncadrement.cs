@@ -55,6 +55,24 @@ public class EncadrementMembre
     public int GroupeSamedi { get; set; } = 1;
     public DateTime AjouteLe { get; set; } = DateTime.UtcNow;
     public int? AjoutePar { get; set; }
+
+    /// <summary>
+    /// v116 — Horaire fixe (superviseurs) : choisi par l'Admin, repris chaque jour travaillé de la semaine,
+    /// sans rotation. Null : rotation normale.
+    /// </summary>
+    public int? HoraireFixeId { get; set; }
+}
+
+/// <summary>
+/// v116 — Responsable d'un planning Formation (n° -1) ou Qualité (n° -2) : superviseur désigné par
+/// l'Admin ; il génère, corrige, publie et configure ce planning.
+/// </summary>
+public class EncadrementGestionnaire
+{
+    public int FloorId { get; set; }
+    public int UserId { get; set; }
+    public DateTime AjouteLe { get; set; } = DateTime.UtcNow;
+    public int? AjoutePar { get; set; }
 }
 
 /// <summary>Semaine de planning d'encadrement d'un pôle (lundi de la semaine).</summary>

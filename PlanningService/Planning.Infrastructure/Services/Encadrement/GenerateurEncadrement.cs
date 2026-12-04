@@ -19,6 +19,8 @@ namespace Planning.Infrastructure.Services.Encadrement;
 /// pas plus de N fois le même horaire dans la semaine. Une passe de réparation échange deux personnes
 /// du même jour quand le remplissage glouton laisse quelqu'un sur l'horaire de la veille.</item>
 /// <item><b>Cases corrigées à la main</b> : conservées telles quelles, et comptées dans les minimums.</item>
+/// <item><b>Horaire fixe</b> (v116, superviseurs) : la personne tient son horaire chaque jour travaillé, hors
+/// rotation ; elle compte dans les minimums. Fériés, congés et samedis de l'autre groupe s'appliquent.</item>
 /// </list>
 /// Fonction pure et déterministe : mêmes entrées, même planning.
 /// </summary>
@@ -26,7 +28,8 @@ public static class GenerateurEncadrement
 {
     public sealed record Horaire(int Id, TimeOnly Debut, TimeOnly Fin, int MinSemaine, int MinSamedi, int Ordre);
 
-    public sealed record Membre(int UserId, int GroupeSamedi);
+    /// <summary>v116 — <see cref="HoraireFixe"/> : horaire tenu chaque jour travaillé, sans rotation (superviseurs).</summary>
+    public sealed record Membre(int UserId, int GroupeSamedi, int? HoraireFixe = null);
 
     /// <summary>Case corrigée à la main, conservée par la génération.</summary>
     public sealed record CaseFigee(int UserId, DateOnly Jour, int? HoraireId, string Statut);
@@ -118,6 +121,14 @@ public static class GenerateurEncadrement
                     cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Repos, false));
                 else if (actifs.Count == 0)
                     cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Travail, false));
+                else if (m.HoraireFixe is { } fixe && effectif.ContainsKey(fixe))
+                {
+                    cases.Add(new Case(m.UserId, jour, fixe, EncadrementStatuts.Travail, false));
+                    effectif[fixe]++;
+                    Compter(m.UserId, fixe);
+                    aujourdhui[m.UserId] = fixe;
+                    continue;
+                }
                 else
                 {
                     disponibles.Add(m.UserId);

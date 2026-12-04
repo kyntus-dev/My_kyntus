@@ -4,8 +4,8 @@
       <p class="ku-hero-eyebrow">Planification · Encadrement</p>
       <h1 class="ku-hero-title">Planning managérial</h1>
       <p class="ku-hero-sub">
-        RP, superviseurs, référents techniques, formateurs et qualiticiens dans un seul planning : chaque activité a sa couleur,
-        les horaires tournent chaque jour comme pour les agents, un samedi sur deux.
+        Encadrement (chefs de projet, superviseurs, référents techniques), Formation et Qualité ont chacun leur planning ;
+        chacun voit son périmètre. Les référents tournent chaque jour, les superviseurs tiennent leur horaire fixe.
       </p>
     </div>
     <div class="ku-hero-actions">
@@ -19,6 +19,16 @@
   @if (erreur()) {
     <div class="ku-alert ku-alert--danger"><div><strong>Planning managérial indisponible</strong><p>{{ erreur() }}</p></div></div>
   } @else {
+    @if (poles().length > 1) {
+      <nav class="pen-tabs pen-plannings" role="tablist" aria-label="Plannings">
+        @for (p of poles(); track p.id) {
+          <button type="button" role="tab" [class.is-on]="poleId() === p.id" (click)="choisirPlanning(p.id)">Planning {{ libellePlanning(p) }}</button>
+        }
+      </nav>
+    }
+    @if (estServiceDedie() && responsables().length) {
+      <p class="pen-note">Responsables : @for (r of responsables(); track r.userId) { {{ r.nom }}@if (!$last) {, } }</p>
+    }
     @if (peutConfigurer()) {
       <nav class="pen-tabs" role="tablist">
         <button type="button" role="tab" [class.is-on]="onglet() === 'planning'" (click)="changerOnglet('planning')">Planning</button>
@@ -36,25 +46,27 @@
             <span class="ku-kpi-label">Semaine {{ libelleSemaine() }}</span>
             <span class="ku-kpi-value pen-kpi-sm">{{ publiee() ? 'Publiée' : generee() ? (s.visible ? 'Brouillon' : 'En préparation') : 'Non générée' }}</span>
             <span class="ku-kpi-sub">du {{ enteteJour(s.jours[0]).date }} au {{ enteteJour(s.jours[5]).date }} · {{ s.lignes.length }} personne(s)</span></div>
-          <div class="ku-kpi" [class.ku-kpi--ok]="generee() && s.visible && s.alertes.length === 0" [class.ku-kpi--warn]="s.alertes.length > 0">
-            <span class="ku-kpi-label">Minimums non atteints</span>
-            <span class="ku-kpi-value">{{ generee() && s.visible ? s.alertes.length : '—' }}</span>
-            <span class="ku-kpi-sub">par jour et par horaire</span></div>
-          @if (peutModifier() || (generee() && s.visible)) {
+          @if (complet()) {
+            <div class="ku-kpi" [class.ku-kpi--ok]="generee() && s.visible && s.alertes.length === 0" [class.ku-kpi--warn]="s.alertes.length > 0">
+              <span class="ku-kpi-label">Minimums non atteints</span>
+              <span class="ku-kpi-value">{{ generee() && s.visible ? s.alertes.length : '—' }}</span>
+              <span class="ku-kpi-sub">par jour et par horaire</span></div>
+          }
+          @if (peutGenerer() || (generee() && s.visible)) {
             <div class="ku-kpi pen-actions">
               <span class="ku-kpi-label">Actions</span>
               <div class="pen-btns">
                 @if (generee() && s.visible) {
                   <button type="button" class="ku-btn" (click)="exporter()" title="Télécharger la semaine au format Excel">⤓ Excel</button>
                 }
-                @if (peutModifier() && !publiee()) {
+                @if (peutGenerer() && !publiee()) {
                   <button type="button" class="ku-btn ku-btn--primary" (click)="generer()" [disabled]="occupe() || s.lignes.length === 0">
                     {{ generee() ? 'Régénérer' : 'Générer la semaine' }}</button>
                 }
-                @if (peutModifier() && generee() && !publiee()) {
+                @if (peutGenerer() && generee() && !publiee()) {
                   <button type="button" class="ku-btn" (click)="publier(true)" [disabled]="occupe()">Publier</button>
                 }
-                @if (peutModifier() && publiee()) {
+                @if (peutGenerer() && publiee()) {
                   <button type="button" class="ku-btn" (click)="publier(false)" [disabled]="occupe()">Repasser en brouillon</button>
                 }
               </div>
@@ -62,6 +74,10 @@
           }
         </div>
 
+        @if (!complet()) {
+          <p class="pen-note">Vous voyez les lignes de votre périmètre. Les lignes des chefs de projet et des superviseurs sont
+            modifiées par l’Admin ; celles des référents techniques par l’Admin et leur chef de projet ou superviseur.</p>
+        }
         @if (s.lignes.length === 0) {
           <div class="ku-alert"><div><strong>Aucun membre</strong>
             <p>@if (peutConfigurer()) { Ajoutez les membres dans l’onglet « Membres ». } @else { Ce planning n’a pas encore de membres. }</p></div></div>
@@ -109,7 +125,7 @@
                             [class.is-ouv]="c.statut === 'Travail' && c.horaireId != null && c.horaireId === s.ouvertureId"
                             [class.is-fin]="c.statut === 'Travail' && c.horaireId != null && c.horaireId === s.finDeServiceId"
                             [class.is-saving]="caseEnCours() === l.userId + '|' + c.jour">
-                          @if (modifiable() && enEdition(l.userId, c.jour)) {
+                          @if (ligneModifiable(l) && enEdition(l.userId, c.jour)) {
                             @if (edition(); as e) {
                               <div class="pen-heures" (keydown.enter)="validerHeures()" (keydown.escape)="annulerHeures()">
                                 <select class="pen-h-sel" [ngModel]="e.horaireId" (ngModelChange)="majEdition({ horaireId: $event })" aria-label="Horaire de rattachement">
@@ -126,7 +142,7 @@
                                 </span>
                               </div>
                             }
-                          } @else if (modifiable()) {
+                          } @else if (ligneModifiable(l)) {
                             <select class="pen-sel" [ngModel]="valeurCase(c)" (ngModelChange)="modifierCase(l.userId, c.jour, $event)"
                                     [attr.aria-label]="l.nom + ', ' + c.jour" [disabled]="caseEnCours() !== null">
                               @for (h of s.horaires; track h.id) { <option [ngValue]="'h:' + h.id">{{ h.debut }}–{{ h.fin }}</option> }
@@ -150,7 +166,7 @@
                     </tr>
                   }
                 </tbody>
-                @if (s.horaires.length) {
+                @if (s.horaires.length && complet()) {
                   <tfoot>
                     @for (h of s.horaires; track h.id) {
                       <tr>
@@ -214,7 +230,7 @@
           <h2 class="pen-h2">Membres du planning managérial</h2>
           <p class="pen-note">Chacun travaille un samedi sur deux selon son groupe : G1 = {{ groupes().g1 }} personne(s), G2 = {{ groupes().g2 }}.</p>
           <table class="pen-conf">
-            <thead><tr><th>Personne</th><th>Samedi</th><th></th></tr></thead>
+            <thead><tr><th>Personne</th><th>Samedi</th><th title="Tenu chaque jour travaillé, sans rotation (superviseurs)">Horaire fixe</th><th></th></tr></thead>
             <tbody>
               @for (m of membres(); track m.userId) {
                 <tr>
@@ -225,10 +241,16 @@
                       <option [ngValue]="2">G2</option>
                     </select>
                   </td>
+                  <td>
+                    <select [ngModel]="m.horaireFixeId ?? null" (ngModelChange)="changerHoraireFixe(m.userId, $event)" [attr.aria-label]="'Horaire fixe de ' + m.nom">
+                      <option [ngValue]="null">Rotation</option>
+                      @for (h of horaires(); track h.id) { @if (h.id != null) { <option [ngValue]="h.id">{{ h.libelle }} ({{ h.debut }}–{{ h.fin }})</option> } }
+                    </select>
+                  </td>
                   <td class="pen-ops"><button type="button" class="ku-btn" (click)="retirerMembre(m.userId)">Retirer</button></td>
                 </tr>
               } @empty {
-                <tr><td colspan="3" class="pen-vide">Aucun membre : ajoutez-les depuis la liste de droite.</td></tr>
+                <tr><td colspan="4" class="pen-vide">Aucun membre : ajoutez-les depuis la liste de droite.</td></tr>
               }
             </tbody>
           </table>
@@ -240,7 +262,13 @@
         </section>
         <section class="ku-card pen-card">
           <h2 class="pen-h2">Ajouter</h2>
-          <p class="pen-note">RP, superviseurs, référents techniques, formateurs, équipe formation et qualiticiens actifs, de toutes les activités.</p>
+          <p class="pen-note">
+            @switch (poleId()) {
+              @case (-1) { Formateurs et équipe formation actifs. }
+              @case (-2) { Qualiticiens actifs. }
+              @default { Chefs de projet, superviseurs et référents techniques actifs, de toutes les activités. }
+            }
+          </p>
           <input type="search" class="pen-filtre" placeholder="Rechercher un nom, un rôle…" [ngModel]="filtreCandidats()" (ngModelChange)="filtreCandidats.set($event)" />
           <ul class="pen-cands">
             @for (c of candidatsFiltres(); track c.userId) {
@@ -254,6 +282,30 @@
           </ul>
         </section>
       </div>
+      @if (estServiceDedie() && peutDesignerResponsables()) {
+        <section class="ku-card pen-card">
+          <h2 class="pen-h2">Responsables du planning</h2>
+          <p class="pen-note">Superviseurs qui génèrent, corrigent, publient et configurent ce planning (avec l’Admin).</p>
+          <ul class="pen-cands">
+            @for (r of responsables(); track r.userId) {
+              <li><span>{{ r.nom }}<small class="pen-sub">{{ libelleRole(r.role) }}</small></span>
+                <button type="button" class="ku-btn" (click)="retirerResponsable(r)">Retirer</button></li>
+            } @empty {
+              <li class="pen-vide">Aucun responsable : seul l’Admin gère ce planning.</li>
+            }
+          </ul>
+          <ul class="pen-cands">
+            @for (c of candidatsResponsables(); track c.userId) {
+              <li><span>{{ c.nom }}<small class="pen-sub">{{ libelleRole(c.role) }}</small></span>
+                <button type="button" class="ku-btn" (click)="ajouterResponsable(c)">Désigner</button></li>
+            }
+          </ul>
+          <div class="pen-btns pen-bas">
+            <span class="pen-spacer"></span>
+            <button type="button" class="ku-btn ku-btn--primary" (click)="enregistrerResponsables()" [disabled]="occupe() || !responsablesModifies()">Enregistrer les responsables</button>
+          </div>
+        </section>
+      }
     }
   }
 </div>

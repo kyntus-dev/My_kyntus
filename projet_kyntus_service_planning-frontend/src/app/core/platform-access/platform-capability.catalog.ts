@@ -205,7 +205,9 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   {
     id: 'planning-encadrement', label: 'Planning managérial', module: 'Planification',
     view: [...ADMIN_RH, KyntusRoleNames.Audit, KyntusRoleNames.Rp, KyntusRoleNames.ChefDeProjet, KyntusRoleNames.Superviseur, KyntusRoleNames.ReferentTechnique, KyntusRoleNames.Formateur, KyntusRoleNames.EquipeFormation, KyntusRoleNames.Qualiticien],
-    act: RH_CHEF_PROJET, configure: RH_CHEF_PROJET,
+    // v116 — Modifier : Admin (tout), chefs de projet et superviseurs (référents de leur périmètre) ;
+    // Configurer : Admin. La RH consulte.
+    act: [KyntusRoleNames.Admin, KyntusRoleNames.Rp, KyntusRoleNames.ChefDeProjet, KyntusRoleNames.Superviseur], configure: ADMIN,
   },
 
   // Dashboard GLPI (lecture seule) : Admin par défaut, à accorder à un rôle ou à un compte.

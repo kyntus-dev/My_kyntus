@@ -139,6 +139,8 @@ public sealed class DirectoryIamAdminService(DirectoryDbContext db) : IIamAdminS
             await AjouterRubriquesAjouteesAsync(ct);
             // v115 — Rubriques fusionnées (« Mes renforts samedi » → « Renforts samedi »), avant leur effacement.
             await FusionnerRubriquesAsync(ct);
+            // v116 — Planning managérial : droits alignés sur les nouvelles règles (une seule fois).
+            await AjusterPlanningManagerialAsync(ct);
             // v67 — Rubriques retirées (« Heure de sortie ») : plus aucune ligne par rôle ni par compte.
             await SupprimerRubriquesRetireesAsync(ct);
             return;
@@ -295,6 +297,36 @@ public sealed class DirectoryIamAdminService(DirectoryDbContext db) : IIamAdminS
             }
             await db.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>
+    /// v116 — Planning managérial, une seule fois (tant que le Superviseur n'a aucune ligne « Modifier ») :
+    /// la RH passe en consultation (Modifier et Configurer retirés), le chef de projet (RP) garde Modifier
+    /// mais plus Configurer, le Superviseur reçoit Modifier (corriger les référents de son périmètre).
+    /// Ces règles sont appliquées par le serveur ; la matrice « Accès par rôle » les montre ainsi telles quelles.
+    /// </summary>
+    public async Task AjusterPlanningManagerialAsync(CancellationToken ct = default)
+    {
+        const string ecran = "planning-encadrement";
+        if (await db.IamPermissions.AnyAsync(p => p.Role == "Superviseur" && p.Action == ecran + ".Act", ct))
+            return;
+        foreach (var p in await db.IamPermissions
+                     .Where(p => (p.Role == "RH" && (p.Action == ecran + ".Act" || p.Action == ecran + ".Configure"))
+                                 || (p.Role == "RP" && p.Action == ecran + ".Configure"))
+                     .ToListAsync(ct))
+            p.IsAllowed = false;
+        db.IamPermissions.Add(new IamPermission
+        {
+            Id = Guid.NewGuid(), Role = "Superviseur", Action = ecran + ".Act",
+            Scope = PlatformAccessCatalog.DefaultScope("Superviseur"), IsAllowed = true,
+        });
+        if (!await db.IamPermissions.AnyAsync(p => p.Role == "Superviseur" && p.Action == ecran + ".View", ct))
+            db.IamPermissions.Add(new IamPermission
+            {
+                Id = Guid.NewGuid(), Role = "Superviseur", Action = ecran + ".View",
+                Scope = PlatformAccessCatalog.DefaultScope("Superviseur"), IsAllowed = true,
+            });
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>
