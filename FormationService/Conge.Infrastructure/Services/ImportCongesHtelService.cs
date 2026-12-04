@@ -33,6 +33,7 @@ public static class ImportCongesHtelSql
         );
         CREATE UNIQUE INDEX IF NOT EXISTS "UX_conges_htel_importes_periode" ON conges_htel_importes ("HtelId", "Du", "Au");
         CREATE INDEX IF NOT EXISTS "IX_conges_htel_importes_DemandeId" ON conges_htel_importes ("DemandeId");
+        ALTER TABLE conges_htel_importes ADD COLUMN IF NOT EXISTS "Synchro" boolean NOT NULL DEFAULT false;
         """;
 }
 
@@ -82,7 +83,7 @@ public sealed record PaieHtelRapport(int CongesRepris, int Envoyes, int SansAgen
 /// <item>Relancer l'import ne crée jamais de doublon ; l'annulation retire exactement ce qui a été importé.</item>
 /// </list>
 /// </summary>
-public sealed class ImportCongesHtelService(
+public sealed partial class ImportCongesHtelService(
     CongeDbContext db,
     IHttpClientFactory httpFactory,
     IConfiguration configuration,
@@ -126,33 +127,7 @@ public sealed class ImportCongesHtelService(
         var erreurs = new List<string>();
 
         // ── Rattachement ────────────────────────────────────────────────────────────────────────────
-        var parLiaison = agents.Where(a => a.IdTechnicien is > 0).GroupBy(a => a.IdTechnicien!.Value).ToDictionary(g => g.Key, g => g.ToList());
-        var parNom = new Dictionary<string, List<AgentDirectory>>();
-        foreach (var a in agents)
-            foreach (var cle in new[] { Normaliser($"{a.LastName} {a.FirstName}"), Normaliser($"{a.FirstName} {a.LastName}") }.Distinct())
-            {
-                if (cle.Length == 0) continue;
-                if (!parNom.TryGetValue(cle, out var l)) parNom[cle] = l = [];
-                if (l.All(x => x.Id != a.Id)) l.Add(a);
-            }
-
-        int viaLiaison = 0, viaNom = 0;
-        var nonRattachees = new List<ImportHtelPersonne>();
-        var rattachees = new List<(FicheHtel Fiche, AgentDirectory Agent)>();
-        foreach (var f in fiches)
-        {
-            if (parLiaison.TryGetValue(f.Id, out var l) && l.Count == 1) { rattachees.Add((f, l[0])); viaLiaison++; continue; }
-            if (parLiaison.TryGetValue(f.Id, out l) && l.Count > 1)
-            {
-                nonRattachees.Add(new(f.Id, f.Nom ?? "", f.CodePersonnel, f.Periodes.Count, "Liaison HTEL portée par plusieurs fiches"));
-                continue;
-            }
-            var candidats = parNom.TryGetValue(Normaliser(f.Nom), out var n) ? n : [];
-            if (candidats.Count == 1) { rattachees.Add((f, candidats[0])); viaNom++; }
-            else if (f.Periodes.Count > 0)
-                nonRattachees.Add(new(f.Id, f.Nom ?? "", f.CodePersonnel, f.Periodes.Count,
-                    candidats.Count > 1 ? "Nom porté par plusieurs agents" : "Aucun agent MyKyntus trouvé"));
-        }
+        var (rattachees, nonRattachees, viaLiaison, viaNom) = Rattacher(fiches, agents);
 
         // ── Périodes à reprendre ────────────────────────────────────────────────────────────────────
         var dejaImportes = (await db.Database.SqlQuery<LienImporte>(
@@ -445,8 +420,9 @@ public sealed class ImportCongesHtelService(
     /// </summary>
     public async Task<PaieHtelRapport> EnvoyerAuTableauDePaieAsync(Guid acteurId, string? acteurNom, CancellationToken ct)
     {
+        // v119 : les congés HTEL à venir (synchronisés) ont déjà leur absence : ils ne sont pas renvoyés.
         var liens = await db.Database
-            .SqlQuery<Guid>($"""SELECT "DemandeId" AS "Value" FROM conges_htel_importes""")
+            .SqlQuery<Guid>($"""SELECT "DemandeId" AS "Value" FROM conges_htel_importes WHERE NOT "Synchro" """)
             .ToListAsync(ct);
         if (liens.Count == 0)
             return new(0, 0, 0, 0);
@@ -481,7 +457,8 @@ public sealed class ImportCongesHtelService(
 
     public async Task<AnnulationImportHtelRapport> AnnulerAsync(CancellationToken ct)
     {
-        var liens = await db.Database.SqlQuery<LienDemande>($"""SELECT "DemandeId", "Jours" FROM conges_htel_importes""").ToListAsync(ct);
+        // v119 : seule la reprise de l'historique est annulée ; les congés HTEL à venir suivent HTEL.
+        var liens = await db.Database.SqlQuery<LienDemande>($"""SELECT "DemandeId", "Jours" FROM conges_htel_importes WHERE NOT "Synchro" """).ToListAsync(ct);
         if (liens.Count == 0)
             return new(0, 0, 0);
         var ids = liens.Select(l => l.DemandeId).ToList();
@@ -545,6 +522,8 @@ public sealed class ImportCongesHtelService(
         [JsonPropertyName("id")] public int Id { get; set; }
         [JsonPropertyName("nom")] public string? Nom { get; set; }
         [JsonPropertyName("code_personnel")] public string? CodePersonnel { get; set; }
+        /// <summary>v121 — e-mail de la fiche HTEL : rattachement quand la liaison HTEL manque.</summary>
+        [JsonPropertyName("mail")] public string? Mail { get; set; }
         [JsonPropertyName("conges")] public CongesHtel? Conges { get; set; }
         [JsonIgnore] public List<PeriodeHtel> Periodes => Conges?.Periodes ?? [];
     }
@@ -559,6 +538,8 @@ public sealed class ImportCongesHtelService(
         [JsonPropertyName("du")] public string? Du { get; set; }
         [JsonPropertyName("au")] public string? Au { get; set; }
         [JsonPropertyName("jours")] public double? Jours { get; set; }
+        /// <summary>v119 — jours de toute la période (« jours » : seulement ceux de l'année demandée).</summary>
+        [JsonPropertyName("jours_total")] public double? JoursTotal { get; set; }
         [JsonPropertyName("statut")] public string? Statut { get; set; }
     }
 
@@ -584,6 +565,59 @@ public sealed class ImportCongesHtelService(
         var http = httpFactory.CreateClient("directory-org");
         var liste = await http.GetFromJsonAsync<List<AgentDirectory>>("api/directory/htel/correspondance-conges", Json, ct);
         return liste ?? throw new InvalidOperationException("Annuaire : correspondance HTEL indisponible.");
+    }
+
+    /// <summary>
+    /// Rattache chaque fiche HTEL à un agent MyKyntus : par la liaison HTEL d'abord, puis (v121) par l'e-mail
+    /// quand il ne désigne qu'un agent sans autre liaison, sinon par le nom (nom prénom ou prénom nom, sans
+    /// accents) quand il ne désigne qu'un agent.
+    /// </summary>
+    private static (List<(FicheHtel Fiche, AgentDirectory Agent)> Rattachees, List<ImportHtelPersonne> NonRattachees, int ViaLiaison, int ViaNom)
+        Rattacher(List<FicheHtel> fiches, List<AgentDirectory> agents)
+    {
+        var parLiaison = agents.Where(a => a.IdTechnicien is > 0).GroupBy(a => a.IdTechnicien!.Value).ToDictionary(g => g.Key, g => g.ToList());
+        var parNom = new Dictionary<string, List<AgentDirectory>>();
+        foreach (var a in agents)
+            foreach (var cle in new[] { Normaliser($"{a.LastName} {a.FirstName}"), Normaliser($"{a.FirstName} {a.LastName}") }.Distinct())
+            {
+                if (cle.Length == 0) continue;
+                if (!parNom.TryGetValue(cle, out var l)) parNom[cle] = l = [];
+                if (l.All(x => x.Id != a.Id)) l.Add(a);
+            }
+
+        // v121 — e-mail : seulement les agents sans liaison HTEL (ou liés à cette même fiche).
+        var parEmail = agents
+            .Where(a => !string.IsNullOrWhiteSpace(a.Email))
+            .GroupBy(a => a.Email.Trim().ToLowerInvariant())
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        int viaLiaison = 0, viaNom = 0;
+        var nonRattachees = new List<ImportHtelPersonne>();
+        var rattachees = new List<(FicheHtel Fiche, AgentDirectory Agent)>();
+        foreach (var f in fiches)
+        {
+            if (parLiaison.TryGetValue(f.Id, out var l) && l.Count == 1) { rattachees.Add((f, l[0])); viaLiaison++; continue; }
+            if (parLiaison.TryGetValue(f.Id, out l) && l.Count > 1)
+            {
+                nonRattachees.Add(new(f.Id, f.Nom ?? "", f.CodePersonnel, f.Periodes.Count, "Liaison HTEL portée par plusieurs fiches"));
+                continue;
+            }
+            if (!string.IsNullOrWhiteSpace(f.Mail)
+                && parEmail.TryGetValue(f.Mail.Trim().ToLowerInvariant(), out var parMail)
+                && parMail.Count == 1
+                && parMail[0].IdTechnicien is null or <= 0)
+            {
+                rattachees.Add((f, parMail[0]));
+                viaNom++;
+                continue;
+            }
+            var candidats = parNom.TryGetValue(Normaliser(f.Nom), out var n) ? n : [];
+            if (candidats.Count == 1) { rattachees.Add((f, candidats[0])); viaNom++; }
+            else if (f.Periodes.Count > 0)
+                nonRattachees.Add(new(f.Id, f.Nom ?? "", f.CodePersonnel, f.Periodes.Count,
+                    candidats.Count > 1 ? "Nom porté par plusieurs agents" : "Aucun agent MyKyntus trouvé"));
+        }
+        return (rattachees, nonRattachees, viaLiaison, viaNom);
     }
 
     public static string Normaliser(string? s)

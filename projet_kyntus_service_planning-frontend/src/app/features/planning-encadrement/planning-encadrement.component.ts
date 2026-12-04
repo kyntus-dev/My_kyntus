@@ -8,6 +8,7 @@ import type {
   HoraireEncadrementDto,
   MembreEncadrementDto,
   PoleEncadrementDto,
+  ResponsableEncadrementDto,
   SemaineEncadrementDto,
 } from '../../core/models/planning-encadrement.models';
 import { KyntusToastService } from '../../shared/components/ui/kyntus-toast.service';
@@ -47,7 +48,7 @@ interface EditionHeures {
 
 type Onglet = 'planning' | 'horaires' | 'membres';
 
-/** v102 — Un seul planning managérial commun (n° 0 côté serveur) : plus de liste de pôles. */
+/** v102 — Planning commun (n° 0) ; v116 : Encadrement (0), Formation (-1) et Qualité (-2). */
 const PLANNING_COMMUN = 0;
 
 const messageErreur = (err: unknown, defaut: string): string =>
@@ -80,8 +81,18 @@ export class PlanningEncadrementComponent implements OnInit {
 
   readonly poles = signal<PoleEncadrementDto[]>([]);
   readonly poleId = signal<number | null>(PLANNING_COMMUN);
+  /** v116 — Le lecteur gère au moins un planning (sert avant le chargement de la semaine). */
   readonly peutModifier = signal(false);
-  readonly peutConfigurer = signal(false);
+  /** v116 — Droits du planning affiché : générer / publier, configurer (renvoyés avec la semaine). */
+  readonly peutGenerer = computed(() => !!this.semaine()?.peutGenerer);
+  readonly peutConfigurer = computed(() => !!this.semaine()?.peutConfigurer);
+  readonly peutDesignerResponsables = signal(false);
+  /** v116 — Toutes les lignes affichées : les effectifs par horaire et les minimums se lisent. */
+  readonly complet = computed(() => this.semaine()?.complet !== false);
+  readonly estServiceDedie = computed(() => (this.poleId() ?? 0) < 0);
+  readonly responsables = signal<ResponsableEncadrementDto[]>([]);
+  readonly candidatsResponsables = signal<ResponsableEncadrementDto[]>([]);
+  readonly responsablesModifies = signal(false);
   readonly onglet = signal<Onglet>('planning');
   readonly decalage = signal(0);
   readonly semaine = signal<SemaineEncadrementDto | null>(null);
@@ -107,7 +118,12 @@ export class PlanningEncadrementComponent implements OnInit {
   readonly feries = computed(() => new Map((this.semaine()?.feries ?? []).map((f) => [f.jour, f.nom])));
   readonly generee = computed(() => !!this.semaine()?.statut);
   readonly publiee = computed(() => this.semaine()?.statut === 'Publie');
-  readonly modifiable = computed(() => this.peutModifier() && this.generee());
+  /** v116 — Cases modifiables : semaine générée et ligne que le lecteur peut corriger. */
+  readonly modifiable = computed(() => this.generee());
+
+  ligneModifiable(l: SemaineEncadrementDto['lignes'][number]): boolean {
+    return this.modifiable() && !!l.modifiable;
+  }
   readonly groupes = computed(() => repartitionGroupes(this.membres()));
   /** v101 — Pôle choisi, libellé « Contrat › Pôle ». */
   /** v102 — Planning commun : pas de pôle dans le titre de l'export. */
@@ -145,8 +161,12 @@ export class PlanningEncadrementComponent implements OnInit {
       const r = await firstValueFrom(this.svc.poles());
       this.poles.set(r.poles);
       this.peutModifier.set(r.peutModifier);
-      this.peutConfigurer.set(r.peutConfigurer);
-      this.poleId.set(PLANNING_COMMUN);
+      this.peutDesignerResponsables.set(!!r.peutDesignerResponsables);
+      if (!r.poles.length) {
+        this.erreur.set('Aucun planning managérial ne relève de votre périmètre.');
+        return;
+      }
+      this.poleId.set(r.poles.some((p) => p.id === PLANNING_COMMUN) ? PLANNING_COMMUN : r.poles[0].id);
       await this.toutCharger();
     } catch (err) {
       this.erreur.set(messageErreur(err, 'Impossible de charger le planning managérial.'));
@@ -160,14 +180,74 @@ export class PlanningEncadrementComponent implements OnInit {
     await this.chargerSemaine();
   }
 
+  /** v116 — Planning Encadrement, Formation ou Qualité. */
+  async choisirPlanning(id: number): Promise<void> {
+    if (id === this.poleId()) return;
+    this.poleId.set(id);
+    this.onglet.set('planning');
+    this.edition.set(null);
+    this.semaine.set(null);
+    await this.toutCharger();
+  }
+
   async changerOnglet(o: Onglet): Promise<void> {
     this.onglet.set(o);
     if (o === 'membres' && this.peutConfigurer()) await this.chargerCandidats();
   }
 
   private async toutCharger(): Promise<void> {
-    await Promise.all([this.chargerSemaine(), this.chargerConfig()]);
+    await Promise.all([this.chargerSemaine(), this.chargerConfig(), this.chargerResponsables()]);
     if (this.onglet() === 'membres' && this.peutConfigurer()) await this.chargerCandidats();
+  }
+
+  // ───────────── v116 : responsables Formation / Qualité ─────────────
+
+  private async chargerResponsables(): Promise<void> {
+    const pole = this.poleId();
+    this.responsables.set([]);
+    this.candidatsResponsables.set([]);
+    this.responsablesModifies.set(false);
+    if (pole == null || pole >= 0) return;
+    try {
+      const r = await firstValueFrom(this.svc.responsables(pole));
+      this.responsables.set(r.responsables);
+      this.candidatsResponsables.set(r.candidats);
+    } catch {
+      // Liste facultative : le planning reste utilisable.
+    }
+  }
+
+  ajouterResponsable(r: ResponsableEncadrementDto): void {
+    this.responsables.set([...this.responsables(), r]);
+    this.candidatsResponsables.set(this.candidatsResponsables().filter((c) => c.userId !== r.userId));
+    this.responsablesModifies.set(true);
+  }
+
+  retirerResponsable(r: ResponsableEncadrementDto): void {
+    this.responsables.set(this.responsables().filter((x) => x.userId !== r.userId));
+    this.candidatsResponsables.set([...this.candidatsResponsables(), r].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')));
+    this.responsablesModifies.set(true);
+  }
+
+  async enregistrerResponsables(): Promise<void> {
+    const pole = this.poleId();
+    if (pole == null || this.occupe()) return;
+    this.occupe.set(true);
+    try {
+      const r = await firstValueFrom(this.svc.enregistrerResponsables(pole, this.responsables().map((x) => x.userId)));
+      this.responsables.set(r.responsables);
+      this.candidatsResponsables.set(r.candidats);
+      this.responsablesModifies.set(false);
+      this.toast.success('Responsables enregistrés.');
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Responsables non enregistrés.'));
+    } finally {
+      this.occupe.set(false);
+    }
+  }
+
+  libellePlanning(p: PoleEncadrementDto): string {
+    return p.nom;
   }
 
   async chargerSemaine(): Promise<void> {
@@ -395,6 +475,13 @@ export class PlanningEncadrementComponent implements OnInit {
 
   ajouterMembre(c: CandidatEncadrementDto): void {
     this.membres.set([...this.membres(), { userId: c.userId, nom: c.nom, role: c.role, groupeSamedi: groupePourNouveau(this.membres()) }]);
+    this.configModifiee.set(true);
+  }
+
+  /** v116 — Horaire fixe (superviseurs) : null = rotation normale. */
+  changerHoraireFixe(userId: number, horaireId: number | null): void {
+    const v = horaireId == null || (horaireId as unknown) === '' ? null : Number(horaireId);
+    this.membres.set(this.membres().map((m) => (m.userId === userId ? { ...m, horaireFixeId: v } : m)));
     this.configModifiee.set(true);
   }
 

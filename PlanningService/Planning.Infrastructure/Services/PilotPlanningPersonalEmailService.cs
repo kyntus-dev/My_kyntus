@@ -80,8 +80,8 @@ public sealed class PilotPlanningPersonalEmailService(
                 .Select(a => new PilotPlanningDayRow(
                     a.AssignedDate,
                     a.SubServiceShiftConfig?.Label ?? a.Shift?.Label ?? "—",
-                    a.SubServiceShiftConfig?.StartTime.ToString("HH:mm") ?? a.Shift?.StartTime.ToString("HH:mm") ?? "",
-                    a.SubServiceShiftConfig?.EndTime.ToString("HH:mm") ?? "",
+                    a.HeureDebutManuelle?.ToString("HH:mm") ?? a.SubServiceShiftConfig?.StartTime.ToString("HH:mm") ?? a.Shift?.StartTime.ToString("HH:mm") ?? "",
+                    a.HeureFinManuelle?.ToString("HH:mm") ?? a.SubServiceShiftConfig?.EndTime.ToString("HH:mm") ?? "",
                     a.BreakTime?.ToString("HH:mm"),
                     a.IsOnLeave,
                     a.IsHoliday))

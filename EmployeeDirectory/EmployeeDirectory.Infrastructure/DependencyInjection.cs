@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IPilotRotationTenureService, PilotRotationTenureService>();
         services.AddScoped<IDirectoryWriteService, DirectoryWriteService>();
         services.AddScoped<IOrgScopeAssignmentService, OrgScopeAssignmentService>();
+        services.AddScoped<IPerimetreOrganisationService, PerimetreOrganisationService>();
         services.AddScoped<IDirectoryReconciliationService, DirectoryReconciliationService>();
         services.AddHttpClient("DirectoryReconcile");
         services.AddHttpClient("Htel", (sp, client) =>

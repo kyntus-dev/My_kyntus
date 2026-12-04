@@ -41,6 +41,8 @@ public static class PlatformAccessCatalog
     /// <summary>v100 — Planning de l'encadrement : l'encadrement lui-même, formation et qualité comprises.</summary>
     private static readonly string[] PlanningEncadrementVoir =
         ["Admin", "RH", "Audit", "RP", "Superviseur", "Référent technique", "Formateur", "Equipe_Formation", "Qualiticien"];
+    /// <summary>v116 — Planning managérial : corriger les lignes (Admin : tout ; CP et superviseurs : référents).</summary>
+    private static readonly string[] PlanningEncadrementModifier = ["Admin", "RP", "Superviseur"];
     private static readonly string[] TeamLead =
     [
         "Admin", "RH", "Manager", "Superviseur", "Coach", "Référent technique", "RP"
@@ -113,7 +115,9 @@ public static class PlatformAccessCatalog
         S("admin.roles", "Rôles (création, suppression)", "Administration", View: Admin, Act: Admin),
         S("admin.users", "Utilisateurs", "Administration", View: AdminRh, Act: AdminRh),
         // v21 : changement de service d'un agent (de A vers B). Modifier = réaffecter.
-        S("rh.contrats", "Contrats", "Ressources humaines", View: TeamLead),
+        // v117 — Contrats de travail : Consulter = ceux de son périmètre (Admin, RH : tous) ; Modifier = créer,
+        // modifier, supprimer, confirmer la période d'essai (Admin, RH, Superviseur — comme l'écran jusque-là).
+        S("rh.contrats", "Contrats", "Ressources humaines", View: TeamLead, Act: ["Admin", "RH", "Superviseur"]),
         S("rh.affectations", "Réaffecter les agents (service, pôle, contrat, poste)", "Ressources humaines", View: AdminRh, Act: AdminRh),
         // v26 : désactiver / réactiver les comptes des agents de son périmètre.
         S("rh.activation", "Activer / désactiver les comptes", "Ressources humaines", View: AdminRh, Act: AdminRh),
@@ -154,7 +158,10 @@ public static class PlatformAccessCatalog
         // v100 — Planning managérial (v101 : nouveau nom du planning de l'encadrement), un par pôle (RP, superviseurs, référents techniques, formateurs,
         // qualiticiens) : chacun consulte les semaines publiées de son pôle ; Agir = générer, corriger,
         // publier ; Configurer = horaires, minimums et membres du pôle.
-        S("planning-encadrement", "Planning managérial", "Planification", View: PlanningEncadrementVoir, Act: RhChefProjet, Configure: RhChefProjet),
+        // v116 — Trois plannings (Encadrement, Formation, Qualité), chacun voit son périmètre. Modifier : l'Admin
+        // (tout), les chefs de projet et superviseurs (référents de leur périmètre) ; Configurer et générer :
+        // l'Admin (et les responsables Formation / Qualité qu'il désigne). La RH consulte.
+        S("planning-encadrement", "Planning managérial", "Planification", View: PlanningEncadrementVoir, Act: PlanningEncadrementModifier, Configure: Admin),
 
         // Dashboard GLPI (lecture seule sur GLPI) : réservé à l'Admin par défaut ; à accorder ensuite à un rôle
         // (« Accès par rôle ») ou à un compte (« Accès par compte »). v93d — Configurer = régler les alertes mail
@@ -336,6 +343,12 @@ public static class PlatformAccessCatalog
     /// rôle ni par compte : seul le Super Admin l'accorde, compte par compte, avec l'horaire 07h40 /
     /// 08h40 (page « Accès Heure de sortie »).
     /// </summary>
+    /// <summary>
+    /// v117 — Verbes ajoutés à une rubrique existante : leurs droits par défaut sont posés une seule fois, tant
+    /// qu'aucune ligne n'existe pour ce verbe (« Contrats › Modifier »).
+    /// </summary>
+    public static readonly string[] VerbesAjoutes = ["rh.contrats.Act"];
+
     public static readonly string[] RubriquesRetirees = ["pointage.heure-sortie", "pointage.acces-sortie", "planning.renforts-self"];
 
     /// <summary>

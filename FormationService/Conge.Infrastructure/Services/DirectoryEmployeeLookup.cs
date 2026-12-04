@@ -8,9 +8,14 @@ using Microsoft.Extensions.Logging;
 
 namespace Conge.Infrastructure.Services;
 
+/// <summary>
+/// v121 — <paramref name="interne"/> : lecture sans utilisateur connecté (synchronisation HTEL en tâche de fond),
+/// par les points d'accès réservés au service Congés (client <c>directory-interne</c>, clé dédiée).
+/// </summary>
 public sealed class DirectoryEmployeeLookup(
     HttpClient http,
-    ILogger<DirectoryEmployeeLookup> logger) : IDirectoryEmployeeLookup
+    ILogger<DirectoryEmployeeLookup> logger,
+    bool interne = false) : IDirectoryEmployeeLookup
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -19,14 +24,15 @@ public sealed class DirectoryEmployeeLookup(
     };
 
     public Task<DirectoryEmployeeRecord?> GetByIdAsync(Guid id, CancellationToken ct = default)
-        => GetAsync($"api/directory/employees/{id}", ct);
+        => GetAsync(interne ? $"api/directory/htel/employe-interne/{id}" : $"api/directory/employees/{id}", ct);
 
     public Task<DirectoryEmployeeRecord?> GetByEmailAsync(string email, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(email))
             return Task.FromResult<DirectoryEmployeeRecord?>(null);
         return GetAsync(
-            $"api/directory/employees/by-email?email={Uri.EscapeDataString(email.Trim())}",
+            (interne ? "api/directory/htel/employe-interne/par-email" : "api/directory/employees/by-email")
+            + $"?email={Uri.EscapeDataString(email.Trim())}",
             ct);
     }
 

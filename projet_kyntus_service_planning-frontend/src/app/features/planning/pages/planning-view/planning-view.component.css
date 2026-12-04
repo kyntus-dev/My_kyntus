@@ -2861,3 +2861,43 @@
   cursor: not-allowed; user-select: none;
 }
 .emp-ticket-st { background: color-mix(in srgb, #d97706 14%, transparent); color: var(--kyd-amber, #b45309); border-color: color-mix(in srgb, #d97706 30%, transparent); }
+
+/* v120 — horaires du samedi saisis à la main */
+.sp-manuel {
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.sam-manuel-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.sam-manuel-heures {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}
+.sam-manuel-heures label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  flex: 1;
+}
+.sam-manuel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.field-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}

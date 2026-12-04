@@ -18,16 +18,17 @@ public class PlanningEncadrementCatalogV100Tests
     public void L_encadrement_voit_le_planning(string role) =>
         Assert.Contains("planning-encadrement.View", PlatformAccessCatalog.SeedRowsForRole(role).Select(r => r.Action));
 
+    /// <summary>v116 : CP et superviseurs corrigent (les référents de leur périmètre), l'Admin configure, la RH consulte.</summary>
     [Fact]
-    public void RH_et_RP_generent_et_configurent_les_autres_consultent()
+    public void CP_et_superviseurs_corrigent_la_RH_et_les_autres_consultent()
     {
-        foreach (var role in new[] { "RH", "RP" })
+        foreach (var role in new[] { "RP", "Superviseur" })
         {
             var a = PlatformAccessCatalog.SeedRowsForRole(role).Select(r => r.Action).ToList();
             Assert.Contains("planning-encadrement.Act", a);
-            Assert.Contains("planning-encadrement.Configure", a);
+            Assert.DoesNotContain("planning-encadrement.Configure", a);
         }
-        foreach (var role in new[] { "Superviseur", "Référent technique", "Formateur", "Qualiticien", "Audit" })
+        foreach (var role in new[] { "RH", "Référent technique", "Formateur", "Qualiticien", "Audit" })
         {
             var a = PlatformAccessCatalog.SeedRowsForRole(role).Select(r => r.Action).ToList();
             Assert.DoesNotContain("planning-encadrement.Act", a);

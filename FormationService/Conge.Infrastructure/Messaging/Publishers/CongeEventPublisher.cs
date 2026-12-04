@@ -114,6 +114,44 @@ public class CongeEventPublisher : ICongeEventPublisher
         }, ct);
     }
 
+    /// <summary>v119 — congé HTEL à venir repris automatiquement (planning marqué, aucune notification).</summary>
+    public async Task PublishCongeHtelAVenirAsync(
+        Guid employeId,
+        Guid demandeId,
+        DateTime dateDebut,
+        DateTime dateFin,
+        double nombreJours,
+        CancellationToken ct = default)
+    {
+        await _publishEndpoint.Publish(new CongeValideMessage
+        {
+            DemandeId = demandeId,
+            EmployeId = employeId,
+            DateDebut = dateDebut,
+            DateFin = dateFin,
+            NombreJours = nombreJours,
+            DateValidation = DateTime.UtcNow,
+            TypeConge = "Annuel",
+            ValidateurNom = "HTEL",
+            SynchroHtel = true,
+        }, ct);
+    }
+
+    /// <summary>v119 — congé HTEL à venir retiré de HTEL (journées rendues au planning, aucune notification).</summary>
+    public async Task PublishCongeHtelAVenirRetireAsync(
+        Guid employeId,
+        Guid demandeId,
+        CancellationToken ct = default)
+    {
+        await _publishEndpoint.Publish(new CongeRefuseMessage
+        {
+            DemandeId = demandeId,
+            EmployeId = employeId,
+            Motif = "Congé retiré du calendrier de présence HTEL",
+            SynchroHtel = true,
+        }, ct);
+    }
+
     public Task PublishJournalAsync(JournalActionMessage message, CancellationToken ct = default)
         => _publishEndpoint.Publish(message, ct);
 

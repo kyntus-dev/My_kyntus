@@ -41,7 +41,8 @@ public sealed class CongeNotificationEmailConsumer(AppDbContext db, INotificatio
         if (msg.EmployeId == Guid.Empty || msg.DemandeId == Guid.Empty)
             return;
         // v96 — congé repris d'un historique : période passée, l'agent n'est pas prévenu.
-        if (msg.HistoriqueImporte)
+        // v119 — congé HTEL à venir : déjà accordé dans HTEL, l'agent n'est pas prévenu non plus.
+        if (msg.HistoriqueImporte || msg.SynchroHtel)
             return;
         var by = string.IsNullOrWhiteSpace(msg.ValidateurNom) ? string.Empty : $" par {msg.ValidateurNom.Trim()}";
         if (msg.Modification)
@@ -88,8 +89,8 @@ public sealed class CongeNotificationEmailConsumer(AppDbContext db, INotificatio
         var msg = context.Message;
         if (msg.EmployeId == Guid.Empty || msg.DemandeId == Guid.Empty)
             return;
-        // v96 — retrait d'un congé repris d'un historique : silencieux.
-        if (msg.HistoriqueImporte)
+        // v96 — retrait d'un congé repris d'un historique : silencieux (v119 : congé HTEL à venir aussi).
+        if (msg.HistoriqueImporte || msg.SynchroHtel)
             return;
         var (titre, body) = TexteRetrait(msg.Motif, msg.ValidateurNom);
         if (notifier is not null)

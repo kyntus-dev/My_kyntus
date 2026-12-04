@@ -910,7 +910,7 @@ public class PlanningController(
     public async Task<IActionResult> OverrideBreak(
     [FromBody] OverrideBreakDto dto)
     {
-        if (await ForbidEcritureAsync(dto is null ? null : dto.ShiftAssignmentId > 0 ? await SousServiceDeLAffectationAsync(dto.ShiftAssignmentId) : await SousServiceDuPlanningAsync(dto.WeeklyPlanningId)) is { } refusEcriture) return refusEcriture;
+        if (await ForbidEcritureAsync(dto is null ? null : await SousServiceDeLAffectationAsync(dto.ShiftAssignmentId)) is { } refusEcriture) return refusEcriture;
         try
         {
             var result = await _planningService.OverrideBreakAsync(dto);

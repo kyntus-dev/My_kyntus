@@ -75,6 +75,7 @@ public class AppDbContext : DbContext
     public DbSet<EncadrementMembre> EncadrementMembres { get; set; } = null!;
     public DbSet<EncadrementPlanning> EncadrementPlannings { get; set; } = null!;
     public DbSet<EncadrementAffectation> EncadrementAffectations { get; set; } = null!;
+    public DbSet<EncadrementGestionnaire> EncadrementGestionnaires { get; set; } = null!;
     /// <summary>Tableau des présences : saisies des responsables (motif, retard autorisé, commentaire).</summary>
     public DbSet<PresenceJour> PresenceJours { get; set; } = null!;
     public DbSet<Avertissement> Avertissements { get; set; } = null!;
@@ -181,6 +182,9 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<ShiftAssignment>()
             .HasIndex(sa => new { sa.UserId, sa.AssignedDate })
             .IsUnique();
+
+        // v120 — horaires saisis à la main (colonnes ajoutées par PlanningSchemaPatches.EnsureHorairesManuelsAsync).
+        modelBuilder.Entity<ShiftAssignment>().Ignore(a => a.HorairesManuels);
 
         modelBuilder.Entity<ShiftAssignment>()
             .HasOne(a => a.User)
@@ -871,6 +875,13 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<EncadrementMembre>(e =>
         {
             e.ToTable("EncadrementMembres");
+            e.HasKey(x => new { x.FloorId, x.UserId });
+        });
+
+        // v116 — Responsables des plannings Formation / Qualité (PlanningSchemaPatches.EnsurePlanningManagerialV116Async).
+        modelBuilder.Entity<EncadrementGestionnaire>(e =>
+        {
+            e.ToTable("EncadrementGestionnaires");
             e.HasKey(x => new { x.FloorId, x.UserId });
         });
 

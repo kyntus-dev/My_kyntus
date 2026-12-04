@@ -20,7 +20,15 @@ describe('rôles acceptés par le serveur', () => {
     // v67 : « Heure de sortie » n'est plus une rubrique (Super Admin, compte par compte).
     expect(e('pointage.acces-sortie')).toBeUndefined();
     expect(e('pointage.heure-sortie')).toBeUndefined();
-    expect(plafondAutorise(e('conges.validation'), 'Pilote', 'View')).toBe(false);
+    // v118 : valider les congés suit le droit et le périmètre, sans liste de rôles côté serveur.
+    expect(plafondAutorise(e('conges.validation'), 'Référent technique', 'Validate')).toBe(true);
+    // Renforts : répondre (Consulter) pour tous ; créer / traiter (Modifier) pour l'encadrement seulement.
+    expect(plafondAutorise(e('planning.reinforcement'), 'Pilote', 'View')).toBe(true);
+    expect(plafondAutorise(e('planning.reinforcement'), 'Pilote', 'Act')).toBe(false);
+    expect(plafondAutorise(e('planning.reinforcement'), 'Superviseur', 'Act')).toBe(true);
+    // Planning managérial (v116) : RH en consultation.
+    expect(plafondAutorise(e('planning-encadrement'), 'RH', 'View')).toBe(true);
+    expect(plafondAutorise(e('planning-encadrement'), 'RH', 'Act')).toBe(false);
     // v67 : l'historique des congés accordé à un superviseur s'ouvre réellement.
     expect(plafondAutorise(e('conges.history'), 'Superviseur', 'View')).toBe(true);
     expect(plafondAutorise(e('pointage.equipe'), 'Coach', 'View')).toBe(true);

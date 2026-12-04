@@ -310,6 +310,8 @@ services:
       # v95 — Historique des congés HTEL (lecture seule) : adresse et clé facultatives.
       Htel__CongesUrl: ${HTEL_CONGES_URL:-https://htel-groupe.fr/v2_api_conges.php}
       Htel__ApiKey: ${HTEL_API_KEY:-}
+      # v119 — Congés HTEL à venir : clé de lecture de l'annuaire sans utilisateur connecté (vide = synchro auto impossible).
+      CongesHtel__CleInterne: ${KYNTUS_INTERNAL_SERVICE_API_KEY:-}
       <<: [*kyntus-jwt, *kyntus-rabbitmq, *kyntus-redis]
     ports:
       - "8540:8080"
@@ -437,6 +439,8 @@ services:
       Htel__TechniciensUrl: ${HTEL_TECHNICIENS_URL:-https://htel-groupe.fr/api/v1/techniciens}
       Htel__ApiKey: ${HTEL_API_KEY:-}
       Directory__EnablePrimeBootstrap: "false"
+      # v119 — Correspondance HTEL lue par la synchronisation des congés à venir (service Congés seulement).
+      CongesHtel__CleInterne: ${KYNTUS_INTERNAL_SERVICE_API_KEY:-}
       <<: [*kyntus-jwt, *kyntus-rabbitmq, *kyntus-redis]
     ports:
       - "8565:8080"
