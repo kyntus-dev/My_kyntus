@@ -1,6 +1,10 @@
 namespace Planning.Application.DTOs;
 
-/// <summary>v49 — Ligne du fichier RH importé depuis l'écran « Liaisons HTEL ».</summary>
+/// <summary>
+/// v49 — Ligne du fichier RH importé depuis l'écran « Liaisons HTEL ».
+/// v114 — Formation lue dans le fichier (colonnes « Formation », « Type de formation »,
+/// « Date de début de formation ») : null = non indiquée, la case « Tous en formation » s'applique.
+/// </summary>
 public record LigneImportEmployeDto(
     int Numero,
     string Nom,
@@ -11,7 +15,11 @@ public record LigneImportEmployeDto(
     int? NombreEnfants,
     string? Adresse,
     string? EmailPersonnel,
-    string? Telephone);
+    string? Telephone,
+    bool? EnFormation = null,
+    string? TypeFormation = null,
+    DateOnly? DateDebutFormation = null,
+    DateOnly? DateFinFormationPrevue = null);
 
 /// <summary>
 /// Création en lot. Le rôle, la date d'embauche et, s'ils sont choisis, le service et la formation

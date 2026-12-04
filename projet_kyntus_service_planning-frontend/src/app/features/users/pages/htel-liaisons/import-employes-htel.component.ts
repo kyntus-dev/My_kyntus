@@ -12,7 +12,8 @@ import { SubServiceService } from '../../../sub-services/services/sub-service.se
 import type { SubService } from '../../../sub-services/sub-services-module';
 import { HtelApiService, HtelOrphanTechnicienDto } from '../../services/htel-api.service';
 import { lireFichierTabulaire } from '../../lib/lecture-tolerante.util';
-import { LigneImportEmploye, cleNom, lireMatriceEmployes } from '../../lib/import-employes.util';
+import { LigneImportEmploye, cleNom, finFormationPrevue, lireMatriceEmployes } from '../../lib/import-employes.util';
+import { badgeTypeFormation } from '../../../../core/hr/type-formation.util';
 import { findUniqueHtelMatch, scoreEmployeeToHtel } from '../../services/htel-name-match.util';
 
 /** v66 — « cree », « mis-a-jour », « a-jour » (fiche existante conforme), « a-verifier » ou « erreur ». */
@@ -107,6 +108,8 @@ export class ImportEmployesHtelComponent implements OnInit {
   subServiceId: number | null = null;
   enFormation = false;
   typeFormation = 'contractuel';
+  /** v114 — Début de formation du lot (lignes sans date dans le fichier) ; vide = date d'embauche. */
+  dateDebutFormation = '';
 
   resultats: ResultatImport[] | null = null;
   liaisonsFaites = 0;
@@ -172,6 +175,9 @@ export class ImportEmployesHtelComponent implements OnInit {
       } else {
         this.lignes = lecture.lignes;
         this.avertissement = lecture.avertissement;
+        // v114 — Agents en formation : la date d'embauche proposée est leur début de formation commun.
+        const debuts = new Set(this.lignes.map((l) => l.dateDebutFormation).filter((d): d is string => !!d));
+        if (debuts.size === 1) this.dateEmbauche = [...debuts][0];
         for (const l of this.lignes) {
           const deja = this.dejaPresent(l);
           // v66 — Une fiche existante n'est plus écartée : elle est vérifiée et mise à jour d'après le
@@ -239,6 +245,37 @@ export class ImportEmployesHtelComponent implements OnInit {
     return this.retenues.filter((l) => this.dejaPresent(l)).length;
   }
 
+  // ── Formation (v114) ──────────────────────────────────────────────────────────
+
+  /** Le fichier indique la formation (colonne « Formation », type ou date de début). */
+  get formationDansFichier(): boolean {
+    return this.lignes.some((l) => l.enFormation !== undefined);
+  }
+
+  /** Formation appliquée à la ligne : ce que dit le fichier, sinon les réglages du lot. */
+  formationDe(l: LigneImportEmploye): { enFormation: boolean; type: string | null; debut: string; fin: string } {
+    const enFormation = l.enFormation ?? this.enFormation;
+    if (!enFormation) return { enFormation: false, type: null, debut: '', fin: '' };
+    const type = l.typeFormation ?? this.typeFormation;
+    const debut = l.dateDebutFormation || this.dateDebutFormation || this.dateEmbauche;
+    const fin = l.dateDebutFormation && l.dateFinFormationPrevue ? l.dateFinFormationPrevue : finFormationPrevue(debut);
+    return { enFormation, type, debut, fin };
+  }
+
+  libelleTypeFormation(type: string | null): string {
+    return badgeTypeFormation(type);
+  }
+
+  /** JJ/MM/AAAA pour l'aperçu. */
+  dateCourte(iso: string): string {
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+  }
+
+  get retenuesEnFormation(): number {
+    return this.retenues.filter((l) => !this.dejaPresent(l) && this.formationDe(l).enFormation).length;
+  }
+
   // ── Création ────────────────────────────────────────────────────────────────
 
   importer(): void {
@@ -256,18 +293,26 @@ export class ImportEmployesHtelComponent implements OnInit {
         subServiceId: this.subServiceId,
         enFormation: this.enFormation,
         typeFormation: this.enFormation ? this.typeFormation : null,
-        lignes: aCreer.map((l) => ({
-          numero: l.numero,
-          nom: l.nom,
-          prenom: l.prenom,
-          cin: l.cin || null,
-          dateNaissance: l.dateNaissance || null,
-          situationFamiliale: l.situationFamiliale || null,
-          nombreEnfants: l.nombreEnfants,
-          adresse: l.adresse || null,
-          emailPersonnel: l.emailPersonnel || null,
-          telephone: l.telephone || null,
-        })),
+        lignes: aCreer.map((l) => {
+          const f = this.formationDe(l);
+          return {
+            numero: l.numero,
+            nom: l.nom,
+            prenom: l.prenom,
+            cin: l.cin || null,
+            dateNaissance: l.dateNaissance || null,
+            situationFamiliale: l.situationFamiliale || null,
+            nombreEnfants: l.nombreEnfants,
+            adresse: l.adresse || null,
+            emailPersonnel: l.emailPersonnel || null,
+            telephone: l.telephone || null,
+            // v114 — Formation de la ligne (fichier, sinon lot) ; fin prévue = début + 1 mois.
+            enFormation: f.enFormation,
+            typeFormation: f.type,
+            dateDebutFormation: f.debut || null,
+            dateFinFormationPrevue: f.fin || null,
+          };
+        }),
       },
     ).subscribe({
       next: async (rapport) => {

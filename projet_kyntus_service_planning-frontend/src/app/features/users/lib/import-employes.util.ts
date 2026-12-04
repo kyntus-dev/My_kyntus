@@ -8,6 +8,10 @@
  *
  * v52 — Lecture tolérante : tout fichier est accepté et seules les colonnes utiles sont lues
  * (voir `lecture-tolerante.util.ts`).
+ *
+ * v114 — Fichier « agents en formation » : colonnes « Formation » (Oui / Non), « Type de formation »
+ * (contractuelle / non contractuelle) et « Date de début de formation ». La fin prévue vaut le début
+ * + 1 mois. Les dates écrites mois/jour/année (« 11/18/2026 ») sont reconnues colonne par colonne.
  */
 
 import {
@@ -17,6 +21,11 @@ import {
   ressembleNom,
   trouverEntete,
 } from './lecture-tolerante.util';
+import {
+  TYPE_FORMATION_CONTRACTUEL,
+  TYPE_FORMATION_NON_CONTRACTUEL,
+  TypeFormation,
+} from '../../../core/hr/type-formation.util';
 
 export interface LigneImportEmploye {
   numero: number;
@@ -29,6 +38,16 @@ export interface LigneImportEmploye {
   adresse: string;
   emailPersonnel: string;
   telephone: string;
+  /**
+   * v114 — Formation lue dans le fichier : `null` = non indiquée (la case « Tous en formation »
+   * s'applique). Type et dates ne valent que pour une ligne en formation.
+   */
+  enFormation?: boolean | null;
+  typeFormation?: TypeFormation | null;
+  /** AAAA-MM-JJ, vide si absente. */
+  dateDebutFormation?: string;
+  /** AAAA-MM-JJ : celle du fichier, sinon début + 1 mois. */
+  dateFinFormationPrevue?: string;
   /** v52 — Ligne reprise alors qu'elle pourrait être l'en-tête du fichier : non cochée d'office. */
   suspecteEntete?: boolean;
   /**
@@ -60,6 +79,17 @@ const ENTETES: Record<keyof Omit<LigneImportEmploye, 'numero' | 'suspecteEntete'
   adresse: ['adresse', 'adresse postale', 'address'],
   emailPersonnel: ['email', 'e-mail', 'email personnel', 'mail personnel', 'mail'],
   telephone: ['telephone', 'tel', 'gsm', 'portable', 'numero de telephone'],
+  // v114 — fichier « agents en formation ».
+  enFormation: ['formation', 'en formation', 'agent en formation'],
+  typeFormation: ['type de formation', 'type formation'],
+  dateDebutFormation: [
+    'date de debut de formation', 'date debut de formation', 'date de debut formation',
+    'date debut formation', 'debut de formation', 'debut formation',
+  ],
+  dateFinFormationPrevue: [
+    'date de fin prevue', 'date fin prevue', 'date de fin de formation', 'date fin de formation',
+    'date fin formation', 'fin de formation', 'fin formation prevue', 'fin formation',
+  ],
 };
 
 /** En-têtes qui portent le nom et le prénom dans la même colonne. */
@@ -101,15 +131,35 @@ function dateExistante(annee: number, mois: number, jour: number): string {
   return `${annee}-${pad(mois)}-${pad(jour)}`;
 }
 
+/**
+ * v114 — Ordre des dates écrites en texte d'une colonne : « jm » (jour/mois, usage français) ou
+ * « mj » (mois/jour, Excel américain : « 11/18/2026 »). La colonne n'est lue mois/jour que si
+ * le fichier le prouve : au moins une date dont le 2ᵉ nombre dépasse 12, et aucune dont le 1ᵉʳ
+ * le dépasse. Sans preuve, l'usage français est gardé (comportement antérieur).
+ */
+export type OrdreDates = 'jm' | 'mj';
+
+export function ordreDates(valeurs: unknown[]): OrdreDates {
+  let preuveMj = false;
+  for (const v of valeurs) {
+    if (v instanceof Date) continue;
+    const m = cellule(v).match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/);
+    if (!m) continue;
+    if (+m[1] > 12) return 'jm';
+    if (+m[2] > 12) preuveMj = true;
+  }
+  return preuveMj ? 'mj' : 'jm';
+}
+
 /** Date au format AAAA-MM-JJ depuis une date Excel, « 03/11/2004 » ou « 2004-11-03 00:00:00 ». */
-export function dateIso(value: unknown): string {
+export function dateIso(value: unknown, ordre: OrdreDates = 'jm'): string {
   if (value instanceof Date) return isoDate(value);
   const texte = cellule(value);
   if (!texte) return '';
   const iso = texte.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (iso) return dateExistante(+iso[1], +iso[2], +iso[3]);
   const fr = texte.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/);
-  if (fr) return dateExistante(+fr[3], +fr[2], +fr[1]);
+  if (fr) return ordre === 'mj' ? dateExistante(+fr[3], +fr[1], +fr[2]) : dateExistante(+fr[3], +fr[2], +fr[1]);
   // Numéro de série Excel (jours depuis le 30/12/1899).
   const serie = Number(texte);
   if (Number.isFinite(serie) && serie > 20000 && serie < 60000) {
@@ -126,6 +176,39 @@ export function telephoneFr(value: unknown): string {
     return /^[5-7]\d{8}$/.test(brut) ? `0${brut}` : brut;
   }
   return brut;
+}
+
+/** v114 — « Formation » : Oui / Non (et variantes) ; `null` si vide ou non reconnu. */
+export function ouiNon(value: unknown): boolean | null {
+  const k = cle(cellule(value));
+  if (!k) return null;
+  if (['oui', 'o', 'yes', 'y', 'true', 'vrai', '1', 'x', 'en formation'].includes(k)) return true;
+  if (['non', 'n', 'no', 'false', 'faux', '0'].includes(k)) return false;
+  return null;
+}
+
+/**
+ * v114 — « Type de formation » du fichier → valeur de la fiche. Accepte « formation non
+ * contractuelle », « Non contractuel », « hors contrat », « contractuelle »… ; `null` sinon.
+ */
+export function typeFormationFichier(value: unknown): TypeFormation | null {
+  const k = cle(cellule(value)).replace(/-/g, ' ');
+  if (!k) return null;
+  if (/\bnon\s*contract/.test(k) || /\bhors\s*contrat/.test(k)) return TYPE_FORMATION_NON_CONTRACTUEL;
+  if (/contract|\bcontrat\b/.test(k)) return TYPE_FORMATION_CONTRACTUEL;
+  return null;
+}
+
+/** v114 — Fin de formation prévue : un mois après le début (31/01 → dernier jour de février). */
+export function finFormationPrevue(debutIso: string): string {
+  const m = debutIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '';
+  const annee = +m[1];
+  const mois = +m[2] + 1;
+  const a = mois > 12 ? annee + 1 : annee;
+  const mm = mois > 12 ? 1 : mois;
+  const dernier = new Date(Date.UTC(a, mm, 0)).getUTCDate();
+  return dateExistante(a, mm, Math.min(+m[3], dernier));
 }
 
 /** Situation familiale du fichier → code de la fiche (CELIBATAIRE, MARIE, DIVORCE, VEUF). */
@@ -153,16 +236,30 @@ export function anomaliesLigne(brut: {
   situation: unknown;
   enfants: unknown;
   email: unknown;
+  /** v114 — colonnes du fichier « agents en formation » (facultatives). */
+  formation?: unknown;
+  typeFormation?: unknown;
+  debutFormation?: unknown;
+  ordreNaissance?: OrdreDates;
+  ordreDebutFormation?: OrdreDates;
 }): string[] {
   const out: string[] = [];
   const naissance = cellule(brut.naissance);
-  if (naissance && !dateIso(brut.naissance)) out.push(`Date de naissance « ${naissance} » illisible`);
+  if (naissance && !dateIso(brut.naissance, brut.ordreNaissance)) out.push(`Date de naissance « ${naissance} » illisible`);
   const situation = cellule(brut.situation);
   if (situation && !situationFamiliale(brut.situation)) out.push(`Situation familiale « ${situation} » non reconnue`);
   const enfants = cellule(brut.enfants);
   if (enfants && nombreEnfants(brut.enfants) === null) out.push(`Nombre d'enfants « ${enfants} » illisible`);
   const email = cellule(brut.email);
   if (email && !emailValide(email)) out.push(`E-mail « ${email} » invalide`);
+  const formation = cellule(brut.formation);
+  if (formation && ouiNon(brut.formation) === null) out.push(`Formation « ${formation} » non reconnue (Oui / Non)`);
+  const type = cellule(brut.typeFormation);
+  if (type && !typeFormationFichier(brut.typeFormation)) out.push(`Type de formation « ${type} » non reconnu`);
+  const debut = cellule(brut.debutFormation);
+  if (debut && !dateIso(brut.debutFormation, brut.ordreDebutFormation)) {
+    out.push(`Date de début de formation « ${debut} » illisible`);
+  }
   return out;
 }
 
@@ -273,6 +370,18 @@ export function lireMatriceEmployes(matrice: unknown[][]): LectureFichierEmploye
   let iEmail = col('emailPersonnel');
   const iTel = col('telephone');
   if (iEmail < 0) iEmail = colonneParContenu(matrice, debut, ressembleEmail, [iNom, iPrenom]);
+  // v114 — Colonnes de formation, attribuées après les autres (les colonnes existantes ne changent pas)
+  // et du plus précis au plus général : « Formation » seul ne prend pas « Type de formation ».
+  const iTypeFormation = col('typeFormation');
+  const iDebutFormation = col('dateDebutFormation');
+  const iFinFormation = col('dateFinFormationPrevue');
+  const iFormation = col('enFormation');
+
+  const colonne = (c: number) => (c < 0 ? [] : matrice.slice(Math.max(debut, 0)).map((r) => (r ?? [])[c]));
+  const ordreNaissance = ordreDates(colonne(iNaissance));
+  const ordreDebut = ordreDates(colonne(iDebutFormation));
+  const ordreFin = ordreDates(colonne(iFinFormation));
+  const colonnesFormation = [iTypeFormation, iDebutFormation, iFinFormation, iFormation].some((c) => c >= 0);
 
   const lignes: LigneImportEmploye[] = [];
   const details: string[] = [];
@@ -297,21 +406,34 @@ export function lireMatriceEmployes(matrice: unknown[][]): LectureFichierEmploye
       situation: vu(r, iSituation),
       enfants: vu(r, iEnfants),
       email: vu(r, iEmail),
+      formation: vu(r, iFormation),
+      typeFormation: vu(r, iTypeFormation),
+      debutFormation: vu(r, iDebutFormation),
+      ordreNaissance,
+      ordreDebutFormation: ordreDebut,
     });
     const email = cellule(vu(r, iEmail));
+    const formation = formationLigne(
+      ouiNon(vu(r, iFormation)),
+      typeFormationFichier(vu(r, iTypeFormation)),
+      dateIso(vu(r, iDebutFormation), ordreDebut),
+      dateIso(vu(r, iFinFormation), ordreFin),
+    );
     lignes.push({
       numero: i + 1,
       nom,
       prenom,
       suspecteEntete: entete < 0 && i === 0 ? true : undefined,
       cin: cellule(vu(r, iCin)),
-      dateNaissance: dateIso(vu(r, iNaissance)),
+      dateNaissance: dateIso(vu(r, iNaissance), ordreNaissance),
       situationFamiliale: situationFamiliale(vu(r, iSituation)),
       nombreEnfants: nombreEnfants(vu(r, iEnfants)),
       adresse: cellule(vu(r, iAdresse)),
       // v66 : un e-mail invalide n'est pas envoyé (il est signalé dans les anomalies de la ligne).
       emailPersonnel: email && emailValide(email) ? email : '',
       telephone: telephoneFr(vu(r, iTel)),
+      // Un fichier sans colonne de formation donne des lignes identiques à avant (v114).
+      ...(colonnesFormation ? formation : {}),
       anomalies: anomalies.length ? anomalies : undefined,
     });
   }
@@ -332,6 +454,26 @@ export function lireMatriceEmployes(matrice: unknown[][]): LectureFichierEmploye
     ignorees,
     avertissement: notes.length > 0 ? `${notes.join(' ; ')}.` : null,
     details,
+  };
+}
+
+/**
+ * v114 — Formation d'une ligne : la case « Formation » décide ; sans elle, un type ou une date de
+ * début renseignés valent « en formation ». Rien d'indiqué → `null` (le lot s'applique).
+ */
+export function formationLigne(
+  case_: boolean | null,
+  type: TypeFormation | null,
+  debut: string,
+  fin: string,
+): Pick<LigneImportEmploye, 'enFormation' | 'typeFormation' | 'dateDebutFormation' | 'dateFinFormationPrevue'> {
+  const enFormation = case_ ?? (type || debut ? true : null);
+  if (enFormation !== true) return { enFormation, typeFormation: null, dateDebutFormation: '', dateFinFormationPrevue: '' };
+  return {
+    enFormation,
+    typeFormation: type,
+    dateDebutFormation: debut,
+    dateFinFormationPrevue: fin || (debut ? finFormationPrevue(debut) : ''),
   };
 }
 
