@@ -47,8 +47,9 @@ public interface IIamAdminRestrictionService
 public static class AdminAccessCatalog
 {
     /// <summary>Toutes les fonctionnalités réglables : chaque rubrique × chaque verbe administrateur.</summary>
+    // v115 : sans les fonctionnalités réservées au Super Admin (ni réglables, ni accordables).
     public static IReadOnlyList<string> AllActions { get; } = PlatformAccessCatalog.Screens
-        .SelectMany(s => AdminRestrictionRules.Verbs.Select(v => $"{s.Id}.{v}"))
+        .SelectMany(s => AdminRestrictionRules.Verbs.Where(v => AdminRestrictionRules.EstReglable(s.Id, v)).Select(v => $"{s.Id}.{v}"))
         .ToList();
 
     private static readonly HashSet<string> Known = new(AllActions, StringComparer.Ordinal);

@@ -94,7 +94,8 @@ const routes: Routes = [
   {
     path: 'demandes-renfort',
     canActivate: [AuthGuard],
-    data: { ouvertureIam: 'planning.reinforcement',
+    // v115 : traiter les renforts = « Renforts samedi › Modifier » (Consulter = y répondre, page « Mes renforts »).
+    data: { ouvertureIam: 'planning.reinforcement', capabilityVerb: 'Act',
       roles: [
         'Admin',
         'RH',

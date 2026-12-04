@@ -687,7 +687,7 @@ export const routes: Routes = [
       {
         path: 'mes-renforts',
         canActivate: [AuthGuard],
-        data: { ouvertureIam: 'planning.renforts-self', roles: ROLE_SETS.planningSelfService },
+        data: { ouvertureIam: 'planning.reinforcement', roles: ROLE_SETS.planningSelfService },
         loadComponent: () =>
           import('./features/planning/pages/mes-renforts/mes-renforts.component')
             .then(m => m.MesRenfortsComponent),

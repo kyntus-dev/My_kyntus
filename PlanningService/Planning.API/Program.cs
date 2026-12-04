@@ -113,6 +113,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("AllowAngular");
 app.UseAuthentication();
+// v115 — Le compte qui agit est le compte connecté (identifiant de l'adresse corrigé).
+app.UseMiddleware<Planning.API.Securite.CompteConnecteMiddleware>();
 app.UseAuthorization();
 app.UseKyntusAdminRestrictions();
 app.MapControllers();

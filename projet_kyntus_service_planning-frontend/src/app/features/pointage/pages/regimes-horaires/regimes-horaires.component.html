@@ -127,8 +127,10 @@
           <div class="rh-card-actions">
             <button type="button" class="ku-btn ku-btn--primary ku-btn--sm" (click)="ouvrirAffectation(r)">Affecter…</button>
             <button type="button" class="ku-btn ku-btn--sm" (click)="modifier(r)">Modifier</button>
-            <button type="button" class="ku-btn ku-btn--danger ku-btn--sm" (click)="supprimer(r)" [disabled]="r.affectations.length > 0"
-              [title]="r.affectations.length ? 'Retirez d’abord les affectations' : 'Supprimer ce régime'">Supprimer</button>
+            @if (peutSupprimer()) {
+              <button type="button" class="ku-btn ku-btn--danger ku-btn--sm" (click)="supprimer(r)" [disabled]="r.affectations.length > 0"
+                [title]="r.affectations.length ? 'Retirez d’abord les affectations' : 'Supprimer ce régime'">Supprimer</button>
+            }
           </div>
         }
 

@@ -137,6 +137,8 @@ public sealed class DirectoryIamAdminService(DirectoryDbContext db) : IIamAdminS
         {
             await FusionnerAliasAsync(ct);
             await AjouterRubriquesAjouteesAsync(ct);
+            // v115 — Rubriques fusionnées (« Mes renforts samedi » → « Renforts samedi »), avant leur effacement.
+            await FusionnerRubriquesAsync(ct);
             // v67 — Rubriques retirées (« Heure de sortie ») : plus aucune ligne par rôle ni par compte.
             await SupprimerRubriquesRetireesAsync(ct);
             return;
@@ -231,6 +233,65 @@ public sealed class DirectoryIamAdminService(DirectoryDbContext db) : IIamAdminS
                         IsAllowed = true,
                     });
                 }
+            }
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    /// <summary>
+    /// v115 — Reporte « Consulter » d'une rubrique fusionnée sur sa rubrique cible, puis donne
+    /// « Consulter » par défaut aux rôles qui n'ont encore aucune ligne pour la cible (ceux qui n'avaient
+    /// jamais reçu « Mes renforts samedi » : leurs pilotes ne voyaient pas la page). Un réglage existant
+    /// de la cible n'est jamais retiré : seul un « Consulter » accordé sur l'ancienne rubrique l'ouvre.
+    /// Idempotent : l'ancienne rubrique est ensuite effacée, et un rôle réglé n'est plus jamais touché.
+    /// </summary>
+    /// <summary>v115 — Rôles des postes de production, seuls appelés en renfort du samedi.</summary>
+    private static readonly string[] RolesAppelesEnRenfort = ["Pilote", "Employee"];
+
+    public async Task FusionnerRubriquesAsync(CancellationToken ct = default)
+    {
+        foreach (var (ancienne, cible) in PlatformAccessCatalog.RubriquesFusionnees)
+        {
+            var source = ancienne + ".View";
+            var vue = cible + ".View";
+
+            // Par rôle : « Consulter » accordé sur l'ancienne → accordé sur la cible, même périmètre.
+            var roles = await db.IamPermissions.Where(p => p.Action == source && p.IsAllowed).ToListAsync(ct);
+            foreach (var r in roles)
+            {
+                var existante = await db.IamPermissions.FirstOrDefaultAsync(
+                    p => p.Role == r.Role && p.Action == vue && p.Scope == r.Scope, ct);
+                if (existante is null)
+                    db.IamPermissions.Add(new IamPermission { Id = Guid.NewGuid(), Role = r.Role, Action = vue, Scope = r.Scope, IsAllowed = true });
+                else
+                    existante.IsAllowed = true;
+            }
+
+            // Par compte : l'exception (accordée ou retirée) est reprise si le compte n'en a pas sur la cible ;
+            // un « Consulter » accordé ouvre la cible dans tous les cas.
+            var comptes = await db.IamUserPermissions.Where(p => p.Action == source).ToListAsync(ct);
+            foreach (var c in comptes)
+            {
+                var existante = await db.IamUserPermissions.FirstOrDefaultAsync(p => p.SubjectId == c.SubjectId && p.Action == vue, ct);
+                if (existante is null)
+                    db.IamUserPermissions.Add(new IamUserPermission
+                    {
+                        Id = Guid.NewGuid(), SubjectId = c.SubjectId, Action = vue, IsAllowed = c.IsAllowed,
+                        UpdatedAt = DateTime.UtcNow, UpdatedBy = "v115 (fusion des rubriques)",
+                    });
+                else if (c.IsAllowed)
+                    existante.IsAllowed = true;
+            }
+            await db.SaveChangesAsync(ct);
+
+            // Rôles appelés en renfort (postes de production) sans aucune ligne « Consulter » sur la cible :
+            // droit par défaut du catalogue. Les autres rôles gardent exactement leur réglage.
+            var regles = (await db.IamPermissions.Where(p => p.Action == vue).Select(p => p.Role).ToListAsync(ct))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var role in RolesAppelesEnRenfort.Where(r => !regles.Contains(r)))
+            {
+                foreach (var (action, scope) in PlatformAccessCatalog.SeedRowsForRole(role).Where(x => x.Action == vue))
+                    db.IamPermissions.Add(new IamPermission { Id = Guid.NewGuid(), Role = role, Action = action, Scope = scope, IsAllowed = true });
             }
             await db.SaveChangesAsync(ct);
         }

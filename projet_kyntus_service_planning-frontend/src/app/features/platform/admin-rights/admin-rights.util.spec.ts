@@ -52,3 +52,11 @@ describe('droits des administrateurs (v60)', () => {
     expect(etatPour('admin.users.View', true, null)).toBe('herite');
   });
 });
+
+describe('v115 — fonctionnalités du seul Super Admin', () => {
+  it('« Supprimer » des régimes horaires n’est jamais réglé, même en retirant tout l’écran', () => {
+    const m = regler(['pointage.regimes'], false, new Map(), null);
+    expect(m.has('pointage.regimes.Delete')).toBe(false);
+    expect(m.get('pointage.regimes.View')).toBe('retire');
+  });
+});

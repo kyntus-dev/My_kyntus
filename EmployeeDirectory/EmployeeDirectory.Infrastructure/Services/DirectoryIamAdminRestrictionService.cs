@@ -178,7 +178,7 @@ public sealed class DirectoryIamAdminRestrictionService(
                 s.Id,
                 s.Label,
                 s.Module,
-                AdminRestrictionRules.Verbs.Select(v =>
+                AdminRestrictionRules.Verbs.Where(v => AdminRestrictionRules.EstReglable(s.Id, v)).Select(v =>
                 {
                     var action = $"{s.Id}.{v}";
                     bool? global = null;

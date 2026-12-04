@@ -133,11 +133,14 @@ public static class PlatformAccessCatalog
 
         S("planning.self", "Mes plannings", "Planification", View: Self),
         // v22 : entrées de menu qui n'avaient pas encore d'écran dans « Accès par rôle ».
-        S("planning.renforts-self", "Mes renforts samedi", "Planification", View: Self),
+        // v115 : « Mes renforts samedi » fusionnée dans « Renforts samedi » (voir RubriquesFusionnees).
         S("planning.equipe", "Planning de l'équipe", "Planification", View: TeamLead),
         S("planning.change-requests", "Traiter les changements", "Planification", View: TeamLead, Act: TeamLead),
         S("planning.exceptional-requests", "Demandes exceptionnelles", "Planification", View: TeamLead, Act: TeamLead),
-        S("planning.reinforcement", "Renforts samedi", "Planification", View: TeamLead, Act: TeamLead),
+        // v115 — Une seule rubrique pour les renforts du samedi : Consulter = recevoir les demandes qui
+        // vous sont destinées et y répondre (pilotes) ; Modifier = créer et traiter les demandes de son
+        // périmètre (encadrement).
+        S("planning.reinforcement", "Renforts samedi", "Planification", View: Self, Act: TeamLead),
         S("planning.generate", "Générer le planning", "Planification", View: PlanningGenerate, Act: PlanningGenerate),
         S("planning.shift-config", "Configuration des horaires", "Planification", View: PlanningShiftConfig, Configure: PlanningShiftConfig),
         // Superviseur : valide (= publie) les plannings de son périmètre (cellule).
@@ -333,7 +336,19 @@ public static class PlatformAccessCatalog
     /// rôle ni par compte : seul le Super Admin l'accorde, compte par compte, avec l'horaire 07h40 /
     /// 08h40 (page « Accès Heure de sortie »).
     /// </summary>
-    public static readonly string[] RubriquesRetirees = ["pointage.heure-sortie", "pointage.acces-sortie"];
+    public static readonly string[] RubriquesRetirees = ["pointage.heure-sortie", "pointage.acces-sortie", "planning.renforts-self"];
+
+    /// <summary>
+    /// v115 — Rubriques fusionnées dans une autre : avant d'effacer l'ancienne (RubriquesRetirees), ses
+    /// droits « Consulter » accordés (par rôle et par compte) sont reportés sur la nouvelle. « Mes renforts
+    /// samedi » et « Renforts samedi » faisaient doublon dans « Accès par rôle » ; recevoir et répondre
+    /// devient « Renforts samedi › Consulter ».
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> RubriquesFusionnees =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["planning.renforts-self"] = "planning.reinforcement",
+        };
 
     public static IEnumerable<(string Action, string Scope)> SeedRowsForRole(string role)
     {

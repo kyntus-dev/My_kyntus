@@ -110,6 +110,7 @@ public static class DependencyInjection
 
         services.AddScoped<IFloorService, FloorService>();
         services.AddScoped<IRoleService, RoleService>();
+        services.AddScoped<ICellulePlanningLookup, CellulePlanningLookup>();
         services.AddScoped<IPlanningCongeService, PlanningCongeService>();
         services.AddScoped<IUserLegacyExcelService, UserLegacyExcelService>();
         services.AddScoped<IServiceService, ServiceService>();

@@ -36,10 +36,19 @@ public sealed class RegimesHorairesController(IRegimeHoraireService service, App
     public Task<IActionResult> Update(int id, [FromBody] RegimeHoraireRequest body, CancellationToken ct) =>
         Run(async () => await service.UpdateAsync(id, body, await MeAsync(ct), ct) is { } r ? Ok(r) : NotFound());
 
+    /// <summary>v115 — Supprimer un régime horaire : réservé au Super Admin.</summary>
     [HttpDelete("{id:int}")]
     [Authorize(Roles = "Admin")]
-    public Task<IActionResult> Delete(int id, CancellationToken ct) =>
-        Run(async () => await service.DeleteAsync(id, ct) ? NoContent() : NotFound());
+    public Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        if (!KyntusAdminClaims.IsSuperAdmin(User))
+        {
+            const string message = "Réservé au Super Admin : seul le Super Admin supprime un régime horaire.";
+            return Task.FromResult<IActionResult>(
+                StatusCode(StatusCodes.Status403Forbidden, new { code = "SUPER_ADMIN_ONLY", error = message, message }));
+        }
+        return Run(async () => await service.DeleteAsync(id, ct) ? NoContent() : NotFound());
+    }
 
     [HttpPost("{id:int}/affectations")]
     [Authorize(Roles = "Admin")]

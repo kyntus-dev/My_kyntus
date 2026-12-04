@@ -69,6 +69,18 @@ public static class AdminRestrictionRules
     public static bool IsKnownVerb(string? verb) =>
         Verbs.Contains(verb ?? string.Empty, StringComparer.Ordinal);
 
+    /// <summary>
+    /// v115 — Fonctionnalités du seul Super Admin : elles ne se règlent ni par rôle, ni par compte, ni
+    /// dans les droits des administrateurs (« Supprimer les régimes horaires »). Le service concerné
+    /// vérifie lui-même que l'appelant est le Super Admin.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ReserveesSuperAdmin =
+        new HashSet<string>(["pointage.regimes.Delete"], StringComparer.Ordinal);
+
+    /// <summary>v115 — Verbe proposé dans les droits des administrateurs pour cet écran.</summary>
+    public static bool EstReglable(string screen, string verb) =>
+        !ReserveesSuperAdmin.Contains($"{screen}.{verb}");
+
     /// <summary>« écran.Verbe » → (écran, verbe) ; null si mal formé.</summary>
     public static (string Screen, string Verb)? Split(string? action)
     {
