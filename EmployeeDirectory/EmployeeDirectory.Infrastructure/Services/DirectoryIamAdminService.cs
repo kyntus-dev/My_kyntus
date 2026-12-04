@@ -141,6 +141,8 @@ public sealed class DirectoryIamAdminService(DirectoryDbContext db) : IIamAdminS
             await FusionnerRubriquesAsync(ct);
             // v116 — Planning managérial : droits alignés sur les nouvelles règles (une seule fois).
             await AjusterPlanningManagerialAsync(ct);
+            // v117 — Verbes ajoutés (« Contrats › Modifier »), une seule fois.
+            await AjouterVerbesAjoutesAsync(ct);
             // v67 — Rubriques retirées (« Heure de sortie ») : plus aucune ligne par rôle ni par compte.
             await SupprimerRubriquesRetireesAsync(ct);
             return;
@@ -295,6 +297,19 @@ public sealed class DirectoryIamAdminService(DirectoryDbContext db) : IIamAdminS
                 foreach (var (action, scope) in PlatformAccessCatalog.SeedRowsForRole(role).Where(x => x.Action == vue))
                     db.IamPermissions.Add(new IamPermission { Id = Guid.NewGuid(), Role = role, Action = action, Scope = scope, IsAllowed = true });
             }
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    /// <summary>v117 — Droits par défaut d'un verbe ajouté à une rubrique, posés tant qu'aucune ligne ne l'utilise.</summary>
+    public async Task AjouterVerbesAjoutesAsync(CancellationToken ct = default)
+    {
+        foreach (var action in PlatformAccessCatalog.VerbesAjoutes)
+        {
+            if (await db.IamPermissions.AnyAsync(p => p.Action == action, ct)) continue;
+            foreach (var role in PlatformAccessCatalog.Roles.Where(r => !string.Equals(r, "Admin", StringComparison.OrdinalIgnoreCase)))
+                foreach (var (a, scope) in PlatformAccessCatalog.SeedRowsForRole(role).Where(x => x.Action == action))
+                    db.IamPermissions.Add(new IamPermission { Id = Guid.NewGuid(), Role = role, Action = a, Scope = scope, IsAllowed = true });
             await db.SaveChangesAsync(ct);
         }
     }

@@ -208,6 +208,28 @@ public class DirectoryOrgController(
         return Ok(await mediator.Send(new GetOrgOverviewQuery(), ct));
     }
 
+    /// <summary>
+    /// v117 — Organisation limitée au périmètre du lecteur (écrans « Organisation » et « Contrats, pôles et
+    /// cellules ») : Admin, RH et « Voir les périmètres des autres encadrants » voient tout ; les autres,
+    /// les contrats, pôles, cellules et services dont ils ont la charge (Organisation RH), leurs agents, et
+    /// les nœuds parents pour situer. Le filtre est fait ici, côté serveur.
+    /// </summary>
+    [HttpGet("overview/perimetre")]
+    public async Task<ActionResult<OrgOverviewDto>> OverviewPerimetre(
+        [FromServices] IPerimetreOrganisationService perimetres, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "private, no-store, no-cache, must-revalidate";
+        Response.Headers.Pragma = "no-cache";
+        var vue = await mediator.Send(new GetOrgOverviewQuery(), ct);
+        var role = User.GetAuthRole() ?? "Employee";
+        if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase) || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase))
+            return Ok(vue);
+        var sujet = User.GetSubjectId();
+        var global = await mediator.Send(new EvaluatePolicyCommand(sujet ?? Guid.Empty, role, "perimetre.global.View", "platform", null), ct);
+        if (global.Allowed) return Ok(vue);
+        return Ok(FiltreOrganisation.Filtrer(vue, await perimetres.CalculerAsync(sujet, ct)));
+    }
+
     [HttpGet("assignments/as-of")]
     public async Task<ActionResult<OrgAssignmentAsOfDto>> AsOf([FromQuery] DateTime date, CancellationToken ct) =>
         Ok(await mediator.Send(new GetAssignmentsAsOfQuery(date), ct));

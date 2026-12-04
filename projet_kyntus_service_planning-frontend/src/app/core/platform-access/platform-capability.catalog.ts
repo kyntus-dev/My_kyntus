@@ -171,7 +171,8 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   { id: 'admin.comptes', label: 'Accès par compte', module: 'Administration', view: ADMIN, configure: ADMIN, serveur: SRV_ADMIN_RH, serveurAgir: SRV_ADMIN },
   { id: 'admin.roles', label: 'Rôles (création, suppression)', module: 'Administration', view: ADMIN, act: ADMIN, serveur: SRV_ADMIN },
   { id: 'admin.users', label: 'Utilisateurs', module: 'Administration', view: ADMIN_RH, act: ADMIN_RH, serveurAgir: SRV_ADMIN_RH },
-  { id: 'rh.contrats', label: 'Contrats', module: 'Ressources humaines', view: TEAM_LEAD },
+  // v117 — Consulter : contrats de son périmètre ; Modifier : créer, modifier, supprimer (Admin, RH, Superviseur).
+  { id: 'rh.contrats', label: 'Contrats', module: 'Ressources humaines', view: TEAM_LEAD, act: [...ADMIN_RH, KyntusRoleNames.Superviseur, KyntusRoleNames.Manager] },
   { id: 'rh.affectations', label: 'Réaffecter les agents (service, pôle, contrat, poste)', module: 'Ressources humaines', view: ADMIN_RH, act: ADMIN_RH, defaultScope: 'Global' },
   { id: 'rh.activation', label: 'Activer / désactiver les comptes', module: 'Ressources humaines', view: ADMIN_RH, act: ADMIN_RH },
   { id: 'admin.organisation', label: 'Organisation', module: 'Administration', view: ADMIN_RH, act: ADMIN_RH },

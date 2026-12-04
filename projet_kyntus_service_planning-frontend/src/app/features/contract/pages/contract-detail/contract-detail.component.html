@@ -14,7 +14,9 @@
       title="Détail du contrat"
       subtitle="Informations complètes du contrat">
       <div actions>
-        <button type="button" class="ky-btn-primary" (click)="goToEdit()">Modifier</button>
+        @if (peutModifier) {
+          <button type="button" class="ky-btn-primary" (click)="goToEdit()">Modifier</button>
+        }
       </div>
     </app-kyntus-page-header>
 

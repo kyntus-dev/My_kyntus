@@ -365,7 +365,7 @@ export class OrganisationAdminComponent implements OnInit {
     this.error.set(null);
     // v39 : la structure s'affiche même si la liste des contrats ou des archives n'est pas lisible.
     forkJoin({
-      overview: this.orgApi.loadOverview(),
+      overview: this.orgApi.loadOverviewPerimetre(), // v117 : périmètre du lecteur
       contrats: this.api.listBusinessDepartments().pipe(catchError(() => of([] as BusinessDepartmentRow[]))),
       archives: this.api.listArchivedNodes().pipe(catchError(() => of([] as ArchivedOrgNode[]))),
     }).subscribe({

@@ -9,6 +9,7 @@ import { ContractService, ContractResponse } from '../../services/contract.servi
 import { UserService } from '../../../users/services/user.service';
 import { SubServiceService } from '../../../sub-services/services/sub-service.service';
 import { PrimeOrgApiService } from '../../../prime/services/prime-org-api.service';
+import { PlatformAccessService } from '../../../../core/platform-access/platform-access.service';
 import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kyntus-page-header.component';
 import { BodyPortalDirective } from '../../../../shared/directives/body-portal.directive';
 import { LucideIconComponent } from '../../../../shared/lucide-icon.component';
@@ -81,8 +82,14 @@ export class ContractListComponent implements OnInit {
     private orgApi: PrimeOrgApiService,
     private http: HttpClient,
     private router: Router,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private access: PlatformAccessService,
   ) {}
+
+  /** v117 — « Contrats › Modifier » : créer, modifier, supprimer (le serveur vérifie aussi le périmètre). */
+  get peutModifier(): boolean {
+    return this.access.canAct('rh.contrats');
+  }
 
   ngOnInit(): void {
     this.loadContracts();
@@ -98,7 +105,7 @@ export class ContractListComponent implements OnInit {
       contracts: this.contractService.getAll(),
       users: this.userService.getAllUsers(),
       departments: this.http.get<Department[]>('/api/prime/departments'),
-      overview: this.orgApi.loadOverview(),
+      overview: this.orgApi.loadOverviewPerimetre(), // v117 : filtres limités au périmètre
       subServices: this.subServiceService.getAllSubServices(),
     }).subscribe({
       next: ({ contracts, users, departments, overview, subServices }) => {

@@ -86,7 +86,9 @@ public class PlatformAccessRoleFusionTests
 
         // v61 : seules les rubriques ajoutées depuis (presences.encadrement ; v64 : absences du planning)
         // reçoivent leurs droits par défaut.
-        var ajoutees = PlatformAccessCatalog.RubriquesAjoutees.Select(r => r + ".").ToList();
+        // v115 : « Renforts samedi › Consulter » des pilotes ; v117 : verbes ajoutés (« Contrats › Modifier »).
+        var ajoutees = PlatformAccessCatalog.RubriquesAjoutees.Select(r => r + ".")
+            .Concat(["planning.reinforcement.View"]).Concat(PlatformAccessCatalog.VerbesAjoutes).ToList();
         var lignes = await db.IamPermissions.Select(p => p.Action).ToListAsync();
         Assert.Equal(1, lignes.Count(a => !ajoutees.Any(a.StartsWith)));
         Assert.True(await db.IamPermissions.AnyAsync(

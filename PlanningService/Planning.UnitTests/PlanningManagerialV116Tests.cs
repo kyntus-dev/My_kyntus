@@ -16,7 +16,7 @@ public class PlanningManagerialV116Tests
     private static readonly IReadOnlySet<int> Rien = new HashSet<int>();
 
     private static D.Lecteur L(string role, int id = 1, bool global = false, int[]? perimetre = null, int[]? responsable = null, int[]? membre = null) =>
-        new(id, role, global, new HashSet<int>(perimetre ?? []), new HashSet<int>(responsable ?? []), new HashSet<int>(membre ?? []));
+        new(id, role, global, new HashSet<int>(perimetre ?? Array.Empty<int>()), new HashSet<int>(responsable ?? Array.Empty<int>()), new HashSet<int>(membre ?? Array.Empty<int>()));
 
     private static HashSet<int> P(params int[] ss) => [.. ss];
 

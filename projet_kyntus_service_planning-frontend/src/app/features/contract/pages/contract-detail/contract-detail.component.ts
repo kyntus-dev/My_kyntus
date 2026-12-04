@@ -1,6 +1,7 @@
 // features/contract/pages/contract-detail/contract-detail.component.ts
 
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
+import { PlatformAccessService } from '../../../../core/platform-access/platform-access.service';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ContractService, ContractResponse } from '../../services/contract.service';
@@ -20,6 +21,12 @@ export class ContractDetailComponent implements OnInit {
   readonly icons = { notes: FileText };
 
   contract: ContractResponse | null = null;
+  private readonly access = inject(PlatformAccessService);
+
+  /** v117 — « Contrats › Modifier ». */
+  get peutModifier(): boolean {
+    return this.access.canAct('rh.contrats');
+  }
   loading = false;   // ← false par défaut
 
   constructor(
