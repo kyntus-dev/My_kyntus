@@ -47,12 +47,14 @@ public class CongeReglesQuotaTests
     private sealed class FakeQuotaRepo : IQuotaCongeServiceRepository
     {
         public QuotaCongeService? Quota { get; set; }
+        /// <summary>v113 : quotas supplémentaires (cellule et service à la fois).</summary>
+        public List<QuotaCongeService> Autres { get; } = new();
         public Task<QuotaCongeService?> GetByServiceIdAsync(string serviceId, CancellationToken ct = default)
         {
             var id = QuotaCongeService.NormalizeNodeId(serviceId);
-            if (id is null || Quota is null) return Task.FromResult<QuotaCongeService?>(null);
-            return Task.FromResult(
-                string.Equals(Quota.ServiceId, id, StringComparison.OrdinalIgnoreCase) ? Quota : null);
+            if (id is null) return Task.FromResult<QuotaCongeService?>(null);
+            var tous = Quota is null ? Autres : Autres.Prepend(Quota);
+            return Task.FromResult(tous.FirstOrDefault(q => string.Equals(q.ServiceId, id, StringComparison.OrdinalIgnoreCase)));
         }
         public Task<IReadOnlyList<QuotaCongeService>> GetByServiceIdsAsync(IEnumerable<string> serviceIds, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<QuotaCongeService>>(Quota is null ? [] : [Quota]);
@@ -331,5 +333,47 @@ public class CongeReglesQuotaTests
         var regles = new CongeReglesService(new FakePeriodeRepo(), quotaRepo, demandeRepo, empRepo);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             regles.AssertQuotaForEmployeAsync(e2, debut, fin));
+    }
+
+    [Fact]
+    public async Task V113_le_quota_du_service_remplace_celui_de_la_cellule()
+    {
+        const string celluleId = "cell-support";
+        const string serviceA = "svc-hotline";
+        const string serviceB = "svc-terrain";
+        var managerId = Guid.NewGuid();
+        var empRepo = new FakeEmployeRepo();
+        var demandeRepo = new FakeDemandeRepo();
+        // Cellule : 1 absent à la fois ; service Hotline : 2 absents à la fois.
+        var quotaRepo = new FakeQuotaRepo { Quota = QuotaCongeService.Creer(celluleId, 1, null, QuotaScopeKinds.Cellule) };
+        quotaRepo.Autres.Add(QuotaCongeService.Creer(serviceA, 2, null, QuotaScopeKinds.Service));
+
+        EmployeSnapshot Agent(string nom, string service) => EmployeSnapshot.Creer(
+            Guid.NewGuid(), nom, nom, $"{nom}@t.com", managerId, Guid.Empty, "Cell",
+            DateTime.UtcNow.AddYears(-2), false, "Employee", null, celluleId, service);
+        var a1 = Agent("a1", serviceA);
+        var a2 = Agent("a2", serviceA);
+        var a3 = Agent("a3", serviceA);
+        var b1 = Agent("b1", serviceB);
+        var b2 = Agent("b2", serviceB);
+        empRepo.Employees.AddRange([a1, a2, a3, b1, b2]);
+
+        var debut = new DateTime(An, 11, 23);
+        var fin = new DateTime(An, 11, 24);
+        DemandeConge Pose(EmployeSnapshot e) => DemandeConge.CreerCongeAnnuel(
+            e.EmployeId, managerId, debut, fin, SoldeConge.Initialiser(e.EmployeId, 20, An), e,
+            statutInitial: StatutDemande.EnAttenteRh);
+        demandeRepo.Occupying.Add(Pose(a1));
+        demandeRepo.Occupying.Add(Pose(b1));
+
+        var regles = new CongeReglesService(new FakePeriodeRepo(), quotaRepo, demandeRepo, empRepo);
+
+        // Hotline : 1 absent sur 2 autorisés → a2 peut poser, malgré le quota cellule (1) déjà atteint.
+        await regles.AssertQuotaForEmployeAsync(a2, debut, fin);
+        demandeRepo.Occupying.Add(Pose(a2));
+        // Hotline plein (2/2) → a3 refusé.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => regles.AssertQuotaForEmployeAsync(a3, debut, fin));
+        // Terrain, sans quota propre : quota de la cellule (1)… compté sur toute la cellule, déjà dépassé → refusé.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => regles.AssertQuotaForEmployeAsync(b2, debut, fin));
     }
 }

@@ -495,7 +495,26 @@ internal static class CongeQuotaPerimeter
         // v36 : un pôle, une cellule ou un service archivé dans Directory disparaît des quotas,
         // même si un agent y est encore rattaché.
         var nodes = await ResolveQuotaNodesBrutsAsync(employeRepo, rebac, actorId, team, catalog, ct);
-        return nodes.Where(n => !catalog.EstHorsArbre(n.NodeId)).ToList();
+        // v113 : tous les services de l'arbre Directory de chaque cellule du périmètre, même sans agent
+        // rattaché, pour régler le quota de chaque service indépendamment.
+        var map = nodes.ToDictionary(n => n.NodeId, StringComparer.OrdinalIgnoreCase);
+        AjouterServicesDesCellules(map, team, catalog);
+        return map.Values.Where(n => !catalog.EstHorsArbre(n.NodeId)).ToList();
+    }
+
+    internal static void AjouterServicesDesCellules(
+        Dictionary<string, QuotaNode> map,
+        IReadOnlyList<EmployeSnapshot> team,
+        DirectoryOrgCatalogSnapshot catalog)
+    {
+        var cellules = map.Values
+            .Where(n => n.ScopeKind == QuotaScopeKinds.Cellule)
+            .Select(n => n.NodeId)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (cellules.Count == 0) return;
+        foreach (var s in catalog.ServicesDesCellules(cellules).ToList())
+            if (!map.ContainsKey(s))
+                TryAddManagedNode(map, s, QuotaScopeKinds.Service, team, catalog);
     }
 
     private static async Task<IReadOnlyList<QuotaNode>> ResolveQuotaNodesBrutsAsync(

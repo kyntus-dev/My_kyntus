@@ -72,7 +72,7 @@ import { PlatformAccessService } from '../../../../core/platform-access/platform
 
         <section class="quota-section" *ngIf="celluleRows.length > 0">
           <h2 class="quota-section-title">Par cellule</h2>
-          <p class="quota-section-sub">Plafond global pour toute la cellule (tous services confondus).</p>
+          <p class="quota-section-sub">Plafond de la cellule : s’applique aux agents des services qui n’ont pas leur propre quota.</p>
           <div class="table-wrap">
             <table class="prime-table">
               <thead>
@@ -106,7 +106,7 @@ import { PlatformAccessService } from '../../../../core/platform-access/platform
 
         <section class="quota-section" *ngIf="serviceRows.length > 0">
           <h2 class="quota-section-title">Par service</h2>
-          <p class="quota-section-sub">Plafond spécifique à chaque service de votre périmètre.</p>
+          <p class="quota-section-sub">Tous les services de vos cellules. Un service qui a son propre quota est indépendant : ses agents suivent ce quota, pas celui de la cellule.</p>
           <div class="table-wrap">
             <table class="prime-table">
               <thead>
