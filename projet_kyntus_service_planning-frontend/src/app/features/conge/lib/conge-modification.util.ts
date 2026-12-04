@@ -126,3 +126,49 @@ export function resumeDecompte(d: DecompteCongeDto): string {
   if (!d.samedisVerifies) texte += ' (planning indisponible : samedis non vérifiés)';
   return texte;
 }
+
+// ── v111 — changement de statut d'un congé validé ou suspendu ──
+
+/** La fenêtre « Modifier la demande de congé » s'ouvre aussi pour un congé suspendu (statut seulement). */
+export function estOuvrable(d: Pick<DemandeModifiable, 'statut' | 'typeConge' | 'typeExceptionnel'>): boolean {
+  if (estModifiable(d)) return true;
+  return d.statut === StatutDemande.Suspendue
+    && (d.typeConge === TypeConge.Annuel || (d.typeConge === TypeConge.Exceptionnel && d.typeExceptionnel != null));
+}
+
+export interface ChoixStatut {
+  statut: StatutDemande;
+  libelle: string;
+}
+
+/** Statuts proposés : seulement pour un congé validé ou suspendu (« À confirmer plus tard » = en attente). */
+export function statutsPossibles(statut: StatutDemande): ChoixStatut[] {
+  if (statut !== StatutDemande.Validee && statut !== StatutDemande.Suspendue) return [];
+  return [
+    { statut: StatutDemande.Validee, libelle: 'Validé' },
+    { statut: StatutDemande.Suspendue, libelle: 'Suspendu' },
+    { statut: StatutDemande.EnAttente, libelle: 'À confirmer plus tard' },
+    { statut: StatutDemande.Annulee, libelle: 'Annulé' },
+  ];
+}
+
+/** Ce que fait le changement, affiché avant d'enregistrer ; null si le statut ne change pas. */
+export function effetChangementStatut(actuel: StatutDemande, cible: StatutDemande): string | null {
+  if (cible === actuel) return null;
+  switch (cible) {
+    case StatutDemande.Suspendue:
+      return 'Le congé est gelé : retiré du planning, ses jours sont rendus au solde. Il pourra être réactivé (repasser en « Validé »). L’employé est prévenu.';
+    case StatutDemande.Validee:
+      return 'Le congé est réactivé : ses jours sont de nouveau décomptés et il revient au planning. Mois interdits, quota de la cellule, autres demandes et solde sont vérifiés. L’employé est prévenu.';
+    case StatutDemande.EnAttente:
+      return actuel === StatutDemande.Validee
+        ? 'La demande revient en attente dans « Validation des congés » : jours rendus au solde, retirée du planning jusqu’à une nouvelle validation. L’employé et son responsable sont prévenus.'
+        : 'La demande revient en attente dans « Validation des congés » jusqu’à une nouvelle validation. L’employé et son responsable sont prévenus.';
+    case StatutDemande.Annulee:
+      return actuel === StatutDemande.Validee
+        ? 'Annulation définitive : jours rendus au solde, congé retiré du planning. L’employé est prévenu ; une nouvelle demande sera nécessaire.'
+        : 'Annulation définitive du congé suspendu (ses jours sont déjà rendus). L’employé est prévenu ; une nouvelle demande sera nécessaire.';
+    default:
+      return null;
+  }
+}

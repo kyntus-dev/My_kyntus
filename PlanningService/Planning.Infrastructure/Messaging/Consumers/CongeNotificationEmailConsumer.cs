@@ -91,28 +91,60 @@ public sealed class CongeNotificationEmailConsumer(AppDbContext db, INotificatio
         // v96 — retrait d'un congé repris d'un historique : silencieux.
         if (msg.HistoriqueImporte)
             return;
-        var motif = msg.Motif?.Trim() ?? string.Empty;
-        var cancelled = motif.StartsWith("Annulation", StringComparison.OrdinalIgnoreCase);
-        var body = cancelled
-            ? "Votre congé validé a été annulé."
-            : "Votre demande de congé a été refusée.";
-        if (motif.Length > 0 && !cancelled)
-            body += $" Motif : {motif}";
+        var (titre, body) = TexteRetrait(msg.Motif, msg.ValidateurNom);
         if (notifier is not null)
             await notifier.NotifierAsync(
                 new NotificationEmailRecipients(EmployeeIds: [msg.EmployeId]),
-                new AppNotification("conges", cancelled ? "Congé annulé" : "Demande de congé refusée", body,
+                new AppNotification("conges", titre, body,
                     "/mes-conges", $"CONGE-{msg.DemandeId:N}", msg.ValidateurNom),
                 ct: context.CancellationToken);
         await queue.EnqueueNotificationAsync(
             new NotificationEmailRecipients(EmployeeIds: [msg.EmployeId]),
             new NotificationEmailContent(
                 NotificationEmailSources.Conge,
-                cancelled ? "Congé annulé" : "Demande de congé refusée",
+                titre,
                 body,
                 "/mes-conges",
                 $"conge-refus:{msg.DemandeId:N}:{(context.MessageId ?? Guid.NewGuid()):N}"),
             context.CancellationToken);
+    }
+
+    /// <summary>
+    /// Titre et texte de la notification quand un congé quitte le planning : refus (inchangé), annulation,
+    /// et v111 — changement de statut d'un congé validé (« Suspension — congé du … », « À confirmer — … »,
+    /// « Annulation après validation — … »), avec le commentaire éventuel.
+    /// </summary>
+    public static (string Titre, string Corps) TexteRetrait(string? motifRecu, string? validateurNom)
+    {
+        var motif = motifRecu?.Trim() ?? string.Empty;
+        var par = string.IsNullOrWhiteSpace(validateurNom) ? string.Empty : $" par {validateurNom.Trim()}";
+        var periode = string.Empty;
+        var suite = string.Empty;
+        var i = motif.IndexOf(" — congé du ", StringComparison.Ordinal);
+        if (i >= 0)
+        {
+            var reste = motif[(i + " — ".Length)..];               // « congé du … au …. commentaire »
+            var point = reste.IndexOf(". ", StringComparison.Ordinal);
+            periode = (point >= 0 ? reste[..point] : reste.TrimEnd('.')).Trim();
+            suite = point >= 0 ? reste[(point + 2)..].Trim() : string.Empty;
+            motif = motif[..i];
+        }
+        var votre = periode.Length > 0 ? $"Votre {periode}" : "Votre congé";
+        var commentaire = suite.Length > 0 ? $" Commentaire : {suite}" : string.Empty;
+
+        if (motif.StartsWith("Suspension", StringComparison.OrdinalIgnoreCase))
+            return ("Congé suspendu",
+                $"{votre} est suspendu{par} : il est retiré de votre planning et ses jours sont rendus à votre solde. Il pourra être réactivé.{commentaire}");
+        if (motif.StartsWith("À confirmer", StringComparison.OrdinalIgnoreCase))
+            return ("Congé à confirmer",
+                $"{votre} est remis en attente de confirmation{par} : il est retiré de votre planning jusqu'à sa nouvelle validation.{commentaire}");
+        if (motif.StartsWith("Annulation", StringComparison.OrdinalIgnoreCase))
+            return ("Congé annulé",
+                periode.Length > 0 ? $"{votre} a été annulé{par}. Ses jours sont rendus à votre solde.{commentaire}" : "Votre congé validé a été annulé.");
+        var corps = "Votre demande de congé a été refusée.";
+        if (motif.Length > 0)
+            corps += $" Motif : {motif}";
+        return ("Demande de congé refusée", corps);
     }
 
     private async Task<string> EmployeeNameAsync(Guid employeeId, CancellationToken ct)

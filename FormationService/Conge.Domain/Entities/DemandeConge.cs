@@ -453,10 +453,69 @@ public class DemandeConge
         return ancien;
     }
 
+    // ── v111 — changement de statut d'un congé validé (droit « Modifier les demandes de congé ») ──
+    // Le solde et le planning sont mis à jour par l'appelant (ChangerStatutCongeHandler).
+
+    /// <summary>Validée → Suspendue : congé gelé, réactivable.</summary>
+    public void Suspendre(Guid acteurId, string? acteurNom = null, string? acteurRole = null, string? commentaire = null)
+    {
+        if (Statut != StatutDemande.Validee)
+            throw new InvalidOperationException($"Seul un congé validé peut être suspendu (cette demande est {LibelleStatut(Statut)}).");
+        Changer(StatutDemande.Suspendue, DemandeCongeDecisionActions.Suspension, acteurId, acteurNom, acteurRole, commentaire);
+    }
+
+    /// <summary>Suspendue → Validée.</summary>
+    public void Reactiver(Guid acteurId, string? acteurNom = null, string? acteurRole = null, string? commentaire = null)
+    {
+        if (Statut != StatutDemande.Suspendue)
+            throw new InvalidOperationException($"Seul un congé suspendu peut être réactivé (cette demande est {LibelleStatut(Statut)}).");
+        Changer(StatutDemande.Validee, DemandeCongeDecisionActions.Reactivation, acteurId, acteurNom, acteurRole, commentaire);
+    }
+
+    /// <summary>
+    /// Validée ou Suspendue → en attente (« À confirmer plus tard ») : la demande repasse par la validation,
+    /// à l'étape où elle avait commencé (superviseur, ou RH directement quand il n'y avait pas de superviseur).
+    /// </summary>
+    public void RemettreEnAttente(Guid acteurId, string? acteurNom = null, string? acteurRole = null, string? commentaire = null)
+    {
+        if (Statut is not (StatutDemande.Validee or StatutDemande.Suspendue))
+            throw new InvalidOperationException($"Seul un congé validé ou suspendu peut être remis à confirmer (cette demande est {LibelleStatut(Statut)}).");
+        var cible = SuperviseurDecideurId.HasValue || DateValidationSuperviseur.HasValue
+            ? StatutDemande.EnAttente
+            : StatutDemande.EnAttenteRh;
+        Changer(cible, DemandeCongeDecisionActions.RemiseEnAttente, acteurId, acteurNom, acteurRole, commentaire);
+        // Nouvelle validation complète : les décideurs précédents restent dans l'historique des décisions.
+        SuperviseurDecideurId = null;
+        RhDecideurId = null;
+        DateValidationSuperviseur = null;
+        DateDecision = null;
+    }
+
+    /// <summary>Validée ou Suspendue → Annulée (définitif).</summary>
+    public void AnnulerParResponsable(Guid acteurId, string? acteurNom = null, string? acteurRole = null, string? commentaire = null)
+    {
+        if (Statut is not (StatutDemande.Validee or StatutDemande.Suspendue))
+            throw new InvalidOperationException($"Seul un congé validé ou suspendu peut être annulé ici (cette demande est {LibelleStatut(Statut)}).");
+        Changer(StatutDemande.Annulee, DemandeCongeDecisionActions.AnnulationResponsable, acteurId, acteurNom, acteurRole, commentaire);
+    }
+
+    private void Changer(StatutDemande cible, string action, Guid acteurId, string? acteurNom, string? acteurRole, string? commentaire)
+    {
+        var avant = Statut;
+        Statut = cible;
+        DateDecision = DateTime.UtcNow;
+        var c = string.IsNullOrWhiteSpace(commentaire) ? null : commentaire.Trim();
+        if (c is { Length: > 500 }) c = c[..500];
+        AppendDecision(acteurId, acteurNom, acteurRole ?? "RH", action, avant, cible, c);
+    }
+
     private static string LibelleStatut(StatutDemande statut) => statut switch
     {
         StatutDemande.Refusee => "refusée",
         StatutDemande.Annulee => "annulée",
+        StatutDemande.Suspendue => "suspendue",
+        StatutDemande.Validee => "validée",
+        StatutDemande.EnAttente or StatutDemande.EnAttenteRh => "en attente",
         _ => $"au statut « {statut} »",
     };
 

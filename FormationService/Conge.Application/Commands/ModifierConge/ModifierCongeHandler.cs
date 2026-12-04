@@ -114,7 +114,7 @@ public sealed class ModifierCongeHandler(
     internal static bool ChevaucheAutreDemande(IEnumerable<DemandeConge> demandes, DemandeConge demande)
         => demandes.Any(d =>
             d.Id != demande.Id
-            && d.Statut is not (StatutDemande.Refusee or StatutDemande.Annulee)
+            && d.Statut is not (StatutDemande.Refusee or StatutDemande.Annulee or StatutDemande.Suspendue)
             && d.DateDebut.Date <= demande.DateFin.Date
             && d.DateFin.Date >= demande.DateDebut.Date);
 

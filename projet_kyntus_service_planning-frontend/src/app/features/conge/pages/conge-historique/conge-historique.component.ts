@@ -20,9 +20,12 @@ import { ImportHtelCongesComponent } from '../../components/import-htel/import-h
 import {
   apercuModification,
   controlerModification,
+  effetChangementStatut,
   estModifiable,
+  estOuvrable,
   nombreJours,
   resumeDecompte,
+  statutsPossibles,
 } from '../../lib/conge-modification.util';
 import type { User } from '../../../users/users-module';
 import type { Department } from '../../../prime/models';
@@ -300,7 +303,37 @@ export class CongeHistoriqueComponent implements OnInit {
   }
 
   peutModifierLigne(d: DemandeCongeDto): boolean {
-    return this.peutModifier && estModifiable(d);
+    // v111 : un congé suspendu s'ouvre aussi (changement de statut seulement).
+    return this.peutModifier && estOuvrable(d);
+  }
+
+  // ── v111 — statut d'un congé validé ou suspendu ──
+  editStatut: StatutDemande | null = null;
+  readonly statutsPossibles = statutsPossibles;
+
+  get editChangeStatut(): boolean {
+    return !!this.editDemande && this.editStatut != null && this.editStatut !== this.editDemande.statut;
+  }
+
+  get editEffetStatut(): string | null {
+    return this.editDemande && this.editStatut != null ? effetChangementStatut(this.editDemande.statut, this.editStatut) : null;
+  }
+
+  /** Les dates ne se modifient que sans changement de statut, et jamais pour un congé suspendu. */
+  get editDatesModifiables(): boolean {
+    return !!this.editDemande && !this.editChangeStatut && estModifiable(this.editDemande);
+  }
+
+  get editBloque(): boolean {
+    if (this.editSaving) return true;
+    if (this.editChangeStatut) return false;
+    return !this.editDatesModifiables || !!this.editControle;
+  }
+
+  choisirStatut(s: StatutDemande): void {
+    this.editStatut = s;
+    this.editErreur = null;
+    this.cdr.detectChanges();
   }
 
   ouvrirModification(d: DemandeCongeDto): void {
@@ -311,6 +344,7 @@ export class CongeHistoriqueComponent implements OnInit {
     this.editCommentaire = '';
     this.editErreur = null;
     this.editSaving = false;
+    this.editStatut = d.statut;
     this.rafraichirDecompte();
     this.cdr.detectChanges();
   }
@@ -366,6 +400,10 @@ export class CongeHistoriqueComponent implements OnInit {
   enregistrerModification(): void {
     const d = this.editDemande;
     if (!d || this.editSaving) return;
+    if (this.editChangeStatut && this.editStatut != null) {
+      this.enregistrerStatut(d, this.editStatut);
+      return;
+    }
     const controle = this.editControle;
     if (controle) {
       this.editErreur = controle;
@@ -388,6 +426,26 @@ export class CongeHistoriqueComponent implements OnInit {
           ? ' Solde et planning mis à jour, employé notifié.'
           : '';
         this.toast.success(`Congé modifié : du ${this.formatDate(r.dateDebut)} au ${this.formatDate(r.dateFin)} (${nombreJours(r.nombreJours)} j).${suite}`);
+        this.loadData();
+      },
+      error: (err) => {
+        this.editSaving = false;
+        this.editErreur = this.messageErreur(err);
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  private enregistrerStatut(d: DemandeCongeDto, cible: StatutDemande): void {
+    this.editSaving = true;
+    this.editErreur = null;
+    this.congeService.changerStatutConge(d.id, { statut: cible, commentaire: this.editCommentaire.trim() || null }).subscribe({
+      next: (r) => {
+        this.editSaving = false;
+        this.editDemande = null;
+        const libelle = statutsPossibles(StatutDemande.Validee).find((c) => c.statut === cible)?.libelle ?? '';
+        const jours = r.joursRendus ? ` ${nombreJours(r.joursRendus)} j rendus au solde.` : r.joursDecomptes ? ` ${nombreJours(r.joursDecomptes)} j décomptés.` : '';
+        this.toast.success(`Congé de ${this.employeDisplayName(d)} : ${libelle}.${jours} Planning mis à jour, employé prévenu.`);
         this.loadData();
       },
       error: (err) => {
@@ -438,6 +496,7 @@ export class CongeHistoriqueComponent implements OnInit {
       [StatutDemande.Validee]: 's-valid',
       [StatutDemande.Refusee]: 's-refused',
       [StatutDemande.Annulee]: 's-cancel',
+      [StatutDemande.Suspendue]: 's-pending',
     };
     return map[statut] ?? '';
   }

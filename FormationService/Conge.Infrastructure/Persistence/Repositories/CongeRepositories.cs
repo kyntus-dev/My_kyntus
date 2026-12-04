@@ -92,6 +92,7 @@ public class DemandeCongeRepository : IDemandeCongeRepository
             d.EmployeId == employeId &&
             d.Statut != StatutDemande.Refusee &&
             d.Statut != StatutDemande.Annulee &&
+            d.Statut != StatutDemande.Suspendue &&
             d.DateDebut <= fin && d.DateFin >= debut, ct);
 
     public async Task<IReadOnlyList<DemandeConge>> GetOccupyingQuotaAsync(
