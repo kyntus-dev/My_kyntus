@@ -348,6 +348,23 @@ export class PlanningReinforcementRequestsComponent implements OnInit {
     this.detail = null;
   }
 
+  /**
+   * v112 — Après une validation ou une annulation, le détail reste ouvert et se met à jour sur place
+   * (agents retenus, non retenus), sans fermer ni vider la fenêtre.
+   */
+  private rechargerDetail(id: number): void {
+    if (!this.detail || this.detail.id !== id) return;
+    this.planning.getReinforcementRequest(id, this.authUserId).subscribe({
+      next: (d) => {
+        if (!this.detail || this.detail.id !== id) return;
+        this.detail = d;
+        this.selectedUserIds = new Set();
+        this.cdr.detectChanges();
+      },
+      error: () => this.cdr.detectChanges(),
+    });
+  }
+
   toggleSelect(userId: number): void {
     if (!this.detail || this.detail.status !== 'Open') return;
     const next = new Set(this.selectedUserIds);
@@ -399,7 +416,7 @@ export class PlanningReinforcementRequestsComponent implements OnInit {
         next: () => {
           this.selecting = false;
           this.toast = 'Renfort validé — rotation inchangée.';
-          this.closeDetail();
+          this.rechargerDetail(this.detail.id);
           this.reload();
           this.reloadStats();
         },
@@ -423,7 +440,7 @@ export class PlanningReinforcementRequestsComponent implements OnInit {
     this.planning.cancelReinforcementRequest(id, this.authUserId).subscribe({
       next: () => {
         this.toast = 'Demande annulée.';
-        this.closeDetail();
+        this.rechargerDetail(id);
         this.reload();
       },
       error: (err) => {
@@ -435,5 +452,20 @@ export class PlanningReinforcementRequestsComponent implements OnInit {
 
   acceptedVolunteers(detail: any): any[] {
     return (detail?.volunteers ?? []).filter((v: any) => v.status === 'Accepted');
+  }
+
+  /**
+   * v112 — Volontaires qui ont répondu « oui » : retenus, acceptés (à choisir) puis non retenus. Ils restent
+   * affichés après la validation (avant, seuls les « Accepté » apparaissaient et la liste se vidait).
+   */
+  volontairesAffiches(detail: any): any[] {
+    const ordre: Record<string, number> = { Selected: 0, Accepted: 1, Rejected: 2 };
+    return (detail?.volunteers ?? [])
+      .filter((v: any) => v.status in ordre)
+      .sort((a: any, b: any) => ordre[a.status] - ordre[b.status] || String(a.fullName ?? '').localeCompare(String(b.fullName ?? ''), 'fr'));
+  }
+
+  compteVolontaires(detail: any, statut: string): number {
+    return (detail?.volunteers ?? []).filter((v: any) => v.status === statut).length;
   }
 }

@@ -163,9 +163,15 @@
       <p class="mdc-hint">{{ d.subServiceName }} · {{ formatWeekLabel(d.weekCode) }} · {{ d.slotsNeeded }} poste(s)</p>
       <p class="mdc-hint">{{ d.reason }}</p>
 
-      <h4>Volontaires acceptés</h4>
-      <p class="mdc-hint" *ngIf="acceptedVolunteers(d).length === 0">Aucun accepté pour le moment.</p>
-      <table class="mdc-table" *ngIf="acceptedVolunteers(d).length > 0">
+      <p class="mdc-detail-statut">
+        <span class="mdc-status" [attr.data-status]="d.status">{{ statusLabel(d.status) }}</span>
+        · {{ compteVolontaires(d, 'Selected') }} retenu(s) sur {{ d.slotsNeeded }} poste(s)
+        · {{ compteVolontaires(d, 'Pending') }} sans réponse · {{ compteVolontaires(d, 'Declined') }} ont décliné
+      </p>
+
+      <h4>Volontaires</h4>
+      <p class="mdc-hint" *ngIf="volontairesAffiches(d).length === 0">Aucun volontaire pour le moment.</p>
+      <table class="mdc-table" *ngIf="volontairesAffiches(d).length > 0">
         <thead>
           <tr>
             <th *ngIf="d.status === 'Open' && canManage"></th>
@@ -177,10 +183,12 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let v of acceptedVolunteers(d)" [class.mdc-row-selected]="selectedUserIds.has(v.userId)">
+          <tr *ngFor="let v of volontairesAffiches(d)" [class.mdc-row-selected]="selectedUserIds.has(v.userId) || v.status === 'Selected'">
             <td *ngIf="d.status === 'Open' && canManage">
               <input
+                *ngIf="v.status === 'Accepted'"
                 type="checkbox"
+                [attr.aria-label]="'Retenir ' + v.fullName"
                 [checked]="selectedUserIds.has(v.userId)"
                 (change)="toggleSelect(v.userId)" />
             </td>
@@ -188,7 +196,7 @@
             <td>{{ v.scheduledHoursWeek }} h</td>
             <td>{{ v.scheduledHoursMonth }} h</td>
             <td>{{ projectedWeek(v) }} h / {{ projectedMonth(v) }} h</td>
-            <td>{{ volunteerStatusLabel(v.status) }}</td>
+            <td><span class="mdc-status" [attr.data-status]="v.status">{{ volunteerStatusLabel(v.status) }}</span></td>
           </tr>
         </tbody>
       </table>
