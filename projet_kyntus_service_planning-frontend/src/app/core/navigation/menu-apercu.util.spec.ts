@@ -48,7 +48,8 @@ describe('aperçu du menu par rôle', () => {
     // v67 : « Heure de sortie » n'est jamais donnée par un rôle (Super Admin, compte par compte).
     expect(groupe('Ingénieur', cles, 'pointage')!.entrees).toEqual(['Mon suivi']);
     // v67 : « Historique des congés » accordé s'ouvre réellement (le serveur ne le réserve plus à Admin / RH).
-    expect(groupe('Ingénieur', cles, 'conges')!.entrees).toEqual(['Mes congés', 'Congés de ma cellule', 'Historique des congés']);
+    // v118 : « Valider les congés » accordé s'ouvre aussi (droit + périmètre côté serveur).
+    expect(groupe('Ingénieur', cles, 'conges')!.entrees).toEqual(['Mes congés', 'Congés de ma cellule', 'Valider les congés', 'Historique des congés']);
     // Admin (joker) : « Mes évaluations » CQ est réservé aux pilotes par le service Qualité.
     expect(groupe('Admin', ['*:Global'], 'controle-qualite')!.entrees).not.toContain('Mes évaluations');
   });

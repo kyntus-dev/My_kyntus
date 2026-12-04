@@ -267,7 +267,8 @@ export class CongeManagerComponent implements OnInit {
   canValidateLeaves(): boolean {
     if (this.access.hasCatalog()) return this.access.canValidate('conges.validation');
     const role = (this.authSvc.getRole() || '').toLowerCase();
-    return role === 'admin' || role === 'rh' || role === 'superviseur' || role === 'manager';
+    // v118 : chef de projet aussi (avant le chargement des droits ; ensuite « Accès par rôle » décide).
+    return role === 'admin' || role === 'rh' || role === 'superviseur' || role === 'manager' || role === 'rp' || role === 'chef de projet';
   }
 
   async valider(d: DemandeCongeDto): Promise<void> {

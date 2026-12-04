@@ -83,6 +83,31 @@ public class GetDemandesByManagerHandler
                 managedNodes is { Count: > 0 } ? managedNodes : null,
                 ct);
             demandes = all.Where(d => d.Statut == StatutDemande.EnAttente);
+
+            // v118 — Chef de projet (RP) : ses pôles n'apparaissent ni comme cellules ni comme services ; ses
+            // demandes à valider étaient donc absentes de sa file alors que le serveur l'autorisait à les
+            // valider. La file reprend toutes les demandes en attente des collaborateurs de son périmètre
+            // (Organisation RH : pôles, contrats dont il est responsable, cellules, services) — le même
+            // périmètre que le contrôle de la validation.
+            if (_rebac is not null)
+            {
+                try
+                {
+                    var equipe = (await _rebac.GetManagedEmployeeIdsAsync(request.ManagerId, ct)).ToHashSet();
+                    equipe.Remove(request.ManagerId);
+                    if (equipe.Count > 0)
+                    {
+                        var deja = demandes.Select(d => d.Id).ToHashSet();
+                        var duPerimetre = (await _demandeRepo.GetByStatutAsync(StatutDemande.EnAttente, ct))
+                            .Where(d => equipe.Contains(d.EmployeId) && !deja.Contains(d.Id));
+                        demandes = demandes.Concat(duPerimetre).ToList();
+                    }
+                }
+                catch
+                {
+                    // Organisation RH indisponible : file habituelle.
+                }
+            }
         }
 
         var result = new List<DemandeCongeDto>();
