@@ -3,7 +3,11 @@ import {
   cellule,
   cleNom,
   dateIso,
+  finFormationPrevue,
   lireMatriceEmployes,
+  ordreDates,
+  ouiNon,
+  typeFormationFichier,
   nombreEnfants,
   separerNomComplet,
   situationFamiliale,
@@ -198,5 +202,104 @@ describe('valeurs non reconnues (v66)', () => {
     const [l] = lecture.lignes;
     expect(l.emailPersonnel).toBe('');
     expect(l.anomalies).toEqual(['Date de naissance « bientôt » illisible', 'E-mail « sara@ » invalide']);
+  });
+});
+
+describe('fichier « agents en formation » (v114)', () => {
+  // En-tête du fichier fourni par le RH (agent_formation.xlsx).
+  const FORMATION = [
+    'Nom', 'Prénom', 'CIN / Identifiant', 'Date de naissance', 'Situation familiale',
+    "Nombre d'enfants", 'Adresse', 'Email', 'Téléphone', 'Formation', 'TYPE DE FORMATION',
+    'Date de début de formation', 'Page PDF', 'Observations / Contrôle',
+  ];
+
+  it('lit la formation, le type, le début et met la fin prévue un mois après', () => {
+    const lecture = lireMatriceEmployes([
+      FORMATION,
+      ['BLENZ', 'Mohammed', 'F576678', '11/29/1996', 'Célibataire', null, 'Casablanca',
+        'mohammed.blenz@hotmail.com', 690750273, 'Oui', 'formation non contractuelle', '11/18/2026', 1, null],
+      ['JABBARI', 'Naima', 'F634600', new Date(Date.UTC(1989, 10, 7)), 'Marié(e)', 2, 'Rabat',
+        'jabbari.naima@gmail.com', 661234567, 'Oui', 'formation contractuelle', '11/18/2026', 2, null],
+    ]);
+    expect(lecture.erreur).toBeNull();
+    const [a, b] = lecture.lignes;
+    expect(a.cin).toBe('F576678');
+    expect(a.dateNaissance).toBe('1996-11-29');
+    expect(a.telephone).toBe('0690750273');
+    expect(a.enFormation).toBe(true);
+    expect(a.typeFormation).toBe('non-contractuel');
+    expect(a.dateDebutFormation).toBe('2026-11-18');
+    expect(a.dateFinFormationPrevue).toBe('2026-12-18');
+    expect(a.anomalies).toBeUndefined();
+    expect(b.dateNaissance).toBe('1989-11-07');
+    expect(b.typeFormation).toBe('contractuel');
+    expect(b.situationFamiliale).toBe('MARIE');
+    expect(b.nombreEnfants).toBe(2);
+  });
+
+  it('la colonne « Formation » ne prend ni le type ni la date', () => {
+    const lecture = lireMatriceEmployes([
+      ['Nom', 'Prénom', 'Type de formation', 'Date début formation', 'Formation'],
+      ['TAZI', 'Sara', 'Non contractuel', '07/12/2026', 'Non'],
+    ]);
+    const [l] = lecture.lignes;
+    expect(l.enFormation).toBe(false);
+    expect(l.typeFormation).toBeNull();
+    expect(l.dateDebutFormation).toBe('');
+  });
+
+  it('sans colonne « Formation », un type ou une date de début vaut « en formation »', () => {
+    const lecture = lireMatriceEmployes([
+      ['Nom', 'Prénom', 'Type de formation', 'Date de début de formation'],
+      ['TAZI', 'Sara', 'Contractuelle', '07/12/2026'],
+    ]);
+    const [l] = lecture.lignes;
+    expect(l.enFormation).toBe(true);
+    expect(l.typeFormation).toBe('contractuel');
+    // Sans preuve mois/jour, l'usage français (jour/mois) est gardé.
+    expect(l.dateDebutFormation).toBe('2026-12-07');
+    expect(l.dateFinFormationPrevue).toBe('2027-01-07');
+  });
+
+  it('un fichier sans colonne de formation reste lu comme avant', () => {
+    const lecture = lireMatriceEmployes([
+      ENTETE,
+      [1, 'EL AMRANI', 'Sara', 'AB123', '03/11/2004', 'Célibataire', 0, 'Rabat', 'sara@mail.com', 612345678],
+    ]);
+    const [l] = lecture.lignes;
+    expect(l.enFormation).toBeUndefined();
+    expect(l.dateDebutFormation).toBeUndefined();
+    expect(l.dateNaissance).toBe('2004-11-03');
+  });
+
+  it('signale une valeur de formation non reconnue', () => {
+    const lecture = lireMatriceEmployes([
+      ['Nom', 'Prénom', 'Formation', 'Type de formation'],
+      ['TAZI', 'Sara', 'peut-être', 'stage'],
+    ]);
+    expect(lecture.lignes[0].anomalies).toEqual([
+      'Formation « peut-être » non reconnue (Oui / Non)',
+      'Type de formation « stage » non reconnu',
+    ]);
+  });
+
+  it('ordre des dates : mois/jour seulement si le fichier le prouve', () => {
+    expect(ordreDates(['11/29/1996', '3/17/1989', new Date()])).toBe('mj');
+    expect(ordreDates(['06/05/2004', '07/08/2001'])).toBe('jm');
+    expect(ordreDates(['29/11/1996', '11/29/1996'])).toBe('jm');
+    expect(dateIso('6/5/2004', 'mj')).toBe('2004-06-05');
+    expect(dateIso('6/5/2004')).toBe('2004-05-06');
+  });
+
+  it('valeurs de formation', () => {
+    expect(ouiNon('Oui')).toBe(true);
+    expect(ouiNon('NON')).toBe(false);
+    expect(ouiNon('')).toBeNull();
+    expect(typeFormationFichier('formation non contractuelle')).toBe('non-contractuel');
+    expect(typeFormationFichier('Hors contrat')).toBe('non-contractuel');
+    expect(typeFormationFichier('Formation contractuelle')).toBe('contractuel');
+    expect(typeFormationFichier('non_contractuel')).toBe('non-contractuel');
+    expect(finFormationPrevue('2027-01-31')).toBe('2027-02-28');
+    expect(finFormationPrevue('2026-12-15')).toBe('2027-01-15');
   });
 });

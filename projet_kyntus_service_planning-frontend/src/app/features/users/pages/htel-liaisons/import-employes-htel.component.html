@@ -84,13 +84,22 @@
         <div class="ie-champ ie-champ--large">
           <label class="ie-check">
             <input type="checkbox" name="ieFormation" [(ngModel)]="enFormation" />
-            <span>Tous en formation</span>
+            <span>{{ formationDansFichier ? 'En formation (lignes sans indication dans le fichier)' : 'Tous en formation' }}</span>
           </label>
           @if (enFormation) {
             <select class="ky-input" name="ieTypeFormation" [(ngModel)]="typeFormation">
               <option value="contractuel">Formation contractuelle</option>
               <option value="non-contractuel">Formation non contractuelle</option>
             </select>
+            <label class="ie-sous" for="ieDebutFormation">Date début formation (fin prévue un mois après)</label>
+            <input
+              class="ky-input"
+              id="ieDebutFormation"
+              name="ieDebutFormation"
+              type="date"
+              [(ngModel)]="dateDebutFormation"
+              [placeholder]="dateEmbauche"
+            />
           }
         </div>
       </div>
@@ -100,7 +109,11 @@
         Le technicien HTEL est proposé automatiquement d'après le nom — vérifiez-le avant de créer.
         @if (retenuesExistantes > 0) {
           <strong>{{ retenuesExistantes }}</strong> fiche(s) existante(s) seront vérifiées et mises à jour (le rôle,
-          la date d'embauche et le service ci-dessus ne s'appliquent qu'aux nouvelles fiches).
+          la date d'embauche, le service et la formation ne s'appliquent qu'aux nouvelles fiches).
+        }
+        @if (retenuesEnFormation > 0) {
+          <strong>{{ retenuesEnFormation }}</strong> agent(s) seront créés « En formation » (type et date de début
+          d'après le fichier, fin prévue un mois après) avec leur parcours de formation.
         }
       </p>
 
@@ -115,6 +128,7 @@
               <th>CIN</th>
               <th>Naissance</th>
               <th>Contact</th>
+              @if (formationDansFichier || enFormation) { <th>Formation</th> }
               <th>Technicien HTEL</th>
             </tr>
           </thead>
@@ -143,6 +157,18 @@
                   {{ l.emailPersonnel || '—' }}
                   @if (l.telephone) { <small class="ie-sous">{{ l.telephone }}</small> }
                 </td>
+                @if (formationDansFichier || enFormation) {
+                  <td class="muted-cell">
+                    @if (formationDe(l); as f) {
+                      @if (f.enFormation) {
+                        <span class="ie-badge ie-badge--ok">{{ libelleTypeFormation(f.type) }}</span>
+                        <small class="ie-sous">du {{ dateCourte(f.debut) }} au {{ dateCourte(f.fin) }}</small>
+                      } @else {
+                        —
+                      }
+                    }
+                  </td>
+                }
                 <td>
                   <select
                     class="ky-input ie-select"

@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Abstractions;
 using Planning.Application.DTOs;
+using Planning.Application.Users;
+using Planning.Infrastructure.Services;
 
 namespace Planning.API.Controllers;
 
@@ -18,7 +20,10 @@ namespace Planning.API.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/users/import-employes")]
-public sealed class ImportEmployesController(IUserService userService, IFichesReferenceService fiches) : ControllerBase
+public sealed class ImportEmployesController(
+    IUserService userService,
+    IFichesReferenceService fiches,
+    IFormationInitialTrainingClient formationInitiale) : ControllerBase
 {
     private const int MaxLignes = 500;
 
@@ -55,7 +60,11 @@ public sealed class ImportEmployesController(IUserService userService, IFichesRe
                 ? new ImportEmployesResultDto(new List<ImportEmployeResultatDto>(), 0, 0)
                 : await userService.ImporterEmployesAsync(request with { Lignes = aCreer }, ct);
 
-            var resultats = synchro.Resultats.Concat(creation.Resultats).OrderBy(r => r.Numero).ToList();
+            // 3. v114 — Agents créés en formation : parcours de formation initiale, comme à la création
+            // d'une fiche à la main. Un échec n'annule pas la fiche : il est signalé sur la ligne.
+            var creees = await CreerParcoursFormationAsync(request, aCreer, creation.Resultats, ct);
+
+            var resultats = synchro.Resultats.Concat(creees).OrderBy(r => r.Numero).ToList();
             int Nb(string statut) => resultats.Count(r => r.Statut == statut);
             return Ok(new ImportEmployesResultDto(
                 resultats,
@@ -70,5 +79,44 @@ public sealed class ImportEmployesController(IUserService userService, IFichesRe
         {
             return BadRequest(new { message = ex.Message });
         }
+    }
+
+    private async Task<List<ImportEmployeResultatDto>> CreerParcoursFormationAsync(
+        ImportEmployesRequest request,
+        List<LigneImportEmployeDto> lignes,
+        List<ImportEmployeResultatDto> resultats,
+        CancellationToken ct)
+    {
+        var parNumero = lignes.GroupBy(l => l.Numero).ToDictionary(g => g.Key, g => g.First());
+        var sortie = new List<ImportEmployeResultatDto>(resultats.Count);
+        foreach (var r in resultats)
+        {
+            if (!r.Ok || r.Statut != ImportEmployeStatuts.Cree
+                || !Guid.TryParse(r.Guid, out var guid)
+                || !parNumero.TryGetValue(r.Numero, out var ligne))
+            {
+                sortie.Add(r);
+                continue;
+            }
+
+            var formation = FormationImportEmploye.Resoudre(ligne, request);
+            if (!formation.EnFormation || formation.Debut is not DateOnly debut || formation.FinPrevue is not DateOnly fin)
+            {
+                sortie.Add(r);
+                continue;
+            }
+
+            var ok = await formationInitiale.TryCreateInitialPathAsync(
+                guid,
+                $"{r.Prenom} {r.Nom}".Trim(),
+                debut.ToDateTime(TimeOnly.MinValue),
+                fin.ToDateTime(TimeOnly.MinValue),
+                ct);
+            sortie.Add(ok ? r : r with
+            {
+                Message = "Employé créé en formation ; parcours de formation à créer depuis sa fiche.",
+            });
+        }
+        return sortie;
     }
 }
