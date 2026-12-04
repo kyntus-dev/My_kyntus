@@ -21,3 +21,10 @@ Inchangé : circuit à deux étapes, étape RH, quotas, soldes, notifications.
 
 ## Services
 conge-backend, planning-frontend.
+
+## « Accès par rôle » à jour (verrous du serveur)
+La matrice verrouille une rubrique pour les rôles que le serveur refuse. Alignée sur v115 à v118 :
+- « Valider les congés » et « Congés de l'équipe » : plus de verrou (le serveur suit le droit et le périmètre).
+- « Renforts samedi » : Consulter ouvert à tous ; Modifier verrouillé hors encadrement (règle du serveur).
+- « Planning managérial » : Modifier / Configurer verrouillés hors Admin, chefs de projet, superviseurs (v116).
+Ces changements touchent le catalogue modifié par les v115 et v116 : la v118 s'installe après la v117.

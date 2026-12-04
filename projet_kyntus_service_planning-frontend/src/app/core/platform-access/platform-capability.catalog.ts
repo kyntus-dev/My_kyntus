@@ -147,7 +147,6 @@ const SRV_ADMIN_AUDIT = [R.Admin, R.Audit] as const;
 /** PointageRoles.PeutVoirEquipe et API congés « équipe ». */
 const SRV_RESPONSABLES = [R.Admin, R.RH, R.Superviseur, R.Manager, R.ReferentTechnique, R.Coach, R.ChefDeProjet, R.Rp] as const;
 // v55 — Le RP (chef de projet) valide les congés de son périmètre, comme le superviseur.
-const SRV_VALIDATION_CONGES = [R.Admin, R.RH, R.Superviseur, R.Manager, R.Rp] as const;
 const SRV_QUOTAS_CONGES = [R.Admin, R.RH, R.Superviseur, R.Manager, R.Rp, R.ChefDeProjet] as const;
 const QUOTAS_CONGES = [R.Superviseur, R.Admin, R.Rp, R.ChefDeProjet] as const;
 /** Réclamations « mes demandes » (Planning, ReclamationController). */
@@ -194,7 +193,8 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   { id: 'planning.exceptional-requests', label: 'Demandes exceptionnelles', module: 'Planification', view: TEAM_LEAD, act: TEAM_LEAD },
   // v115 — Une seule rubrique (« Mes renforts samedi » faisait doublon) : Consulter = recevoir les appels et
   // y répondre ; Modifier = créer et traiter les demandes de son périmètre.
-  { id: 'planning.reinforcement', label: 'Renforts samedi', module: 'Planification', view: SELF, act: TEAM_LEAD },
+  // v118 : « Modifier » (créer, traiter) n'est accepté par le serveur que pour l'encadrement.
+  { id: 'planning.reinforcement', label: 'Renforts samedi', module: 'Planification', view: SELF, act: TEAM_LEAD, serveurAgir: SRV_RESPONSABLES },
   { id: 'planning.generate', label: 'Générer le planning', module: 'Planification', view: PLANNING_GENERATE, act: PLANNING_GENERATE, defaultScope: 'Cellule' },
   { id: 'planning.shift-config', label: 'Configuration des horaires', module: 'Planification', view: PLANNING_SHIFT_CONFIG, configure: PLANNING_SHIFT_CONFIG, defaultScope: 'Cellule' },
   { id: 'planning.validation', label: 'Valider les plannings', module: 'Planification', view: PLANNING_VALIDATION, validate: PLANNING_VALIDATION },
@@ -209,6 +209,8 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
     // v116 — Modifier : Admin (tout), chefs de projet et superviseurs (référents de leur périmètre) ;
     // Configurer : Admin. La RH consulte.
     act: [KyntusRoleNames.Admin, KyntusRoleNames.Rp, KyntusRoleNames.ChefDeProjet, KyntusRoleNames.Superviseur], configure: ADMIN,
+    // v118 : seuls ces rôles peuvent réellement corriger ou configurer (règles du serveur, v116).
+    serveurAgir: [R.Admin, R.Rp, R.ChefDeProjet, R.Superviseur, R.Manager],
   },
 
   // Dashboard GLPI (lecture seule) : Admin par défaut, à accorder à un rôle ou à un compte.
@@ -232,8 +234,10 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   { id: 'presences.export', label: 'Export paie', module: 'Présences et paie', view: [...RH_CHEF_PROJET, KyntusRoleNames.Superviseur] },
 
   { id: 'conges.self', label: 'Mes congés', module: 'Congés', view: SELF, defaultScope: 'Self' },
-  { id: 'conges.equipe', label: 'Congés de l’équipe', module: 'Congés', view: TEAM_LEAD, serveur: SRV_RESPONSABLES },
-  { id: 'conges.validation', label: 'Valider les congés', module: 'Congés', view: [...ADMIN_RH, KyntusRoleNames.Manager, KyntusRoleNames.Superviseur, KyntusRoleNames.Rp], validate: [...ADMIN_RH, KyntusRoleNames.Manager, KyntusRoleNames.Superviseur, KyntusRoleNames.Rp], serveur: SRV_VALIDATION_CONGES },
+  // v118 : le serveur ouvre la liste à tout rôle à qui le droit est accordé (plus de liste de rôles figée).
+  { id: 'conges.equipe', label: 'Congés de l’équipe', module: 'Congés', view: TEAM_LEAD },
+  { id: 'conges.validation', label: 'Valider les congés', module: 'Congés', view: [...ADMIN_RH, KyntusRoleNames.Manager, KyntusRoleNames.Superviseur, KyntusRoleNames.Rp], validate: [...ADMIN_RH, KyntusRoleNames.Manager, KyntusRoleNames.Superviseur, KyntusRoleNames.Rp] },
+  // ↑ v118 : valider / refuser suivent ce droit et le périmètre (Organisation RH), quel que soit le rôle.
   // v67 : n'est plus réservé à Admin / RH côté serveur — accordé à un rôle ou à un compte, l'historique
   // s'ouvre réellement (périmètre : toute l'entreprise si « Toute l'entreprise », sinon l'équipe gérée).
   { id: 'conges.history', label: 'Historique des congés', module: 'Congés', view: ADMIN_RH },
