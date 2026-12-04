@@ -273,7 +273,17 @@ public class CongeReglesService
         EmployeSnapshot employe,
         CancellationToken ct)
     {
-        // 1) Quota cellule (id Directory string)
+        // v113 — 1) Quota propre au service de l'agent : chaque service est indépendant
+        //    (OrgServiceId Directory ou ServiceId legacy Guid). Les absences comptées sont celles du service.
+        string? serviceId = QuotaCongeService.NormalizeNodeId(employe.OrgServiceId);
+        if (serviceId is null && employe.ServiceId != Guid.Empty)
+            serviceId = employe.ServiceId.ToString();
+
+        var serviceQuota = serviceId is null ? null : await _quotaRepo.GetByServiceIdAsync(serviceId, ct);
+        if (serviceQuota is not null)
+            return (serviceId!, serviceQuota, QuotaScopeKinds.Normalize(serviceQuota.ScopeKind));
+
+        // 2) Sinon, quota de la cellule (agents des services sans quota propre).
         var celluleId = QuotaCongeService.NormalizeNodeId(employe.CelluleId);
         if (celluleId is not null)
         {
@@ -283,15 +293,6 @@ public class CongeReglesService
                 return (celluleId, celluleQuota, QuotaScopeKinds.Normalize(celluleQuota.ScopeKind));
             }
         }
-
-        // 2) Quota service (OrgServiceId Directory ou ServiceId legacy Guid)
-        string? serviceId = QuotaCongeService.NormalizeNodeId(employe.OrgServiceId);
-        if (serviceId is null && employe.ServiceId != Guid.Empty)
-            serviceId = employe.ServiceId.ToString();
-
-        var serviceQuota = serviceId is null ? null : await _quotaRepo.GetByServiceIdAsync(serviceId, ct);
-        if (serviceQuota is not null)
-            return (serviceId!, serviceQuota, QuotaScopeKinds.Normalize(serviceQuota.ScopeKind));
 
         // 3) Aucun quota configuré : un jour déjà pris par un collègue de la cellule (ou du
         //    service) n'est plus disponible pour les autres (quota par défaut = 1).
