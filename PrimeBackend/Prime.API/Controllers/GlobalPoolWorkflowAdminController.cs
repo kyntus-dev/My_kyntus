@@ -1,3 +1,4 @@
+using Kyntus.Identity.Jwt;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Prime.Application.Abstractions;
@@ -20,6 +21,7 @@ public sealed class GlobalPoolWorkflowAdminController(
     }
 
     [HttpPost("steps")]
+    [RolesKyntus("Admin")]
     public async Task<ActionResult<GlobalPoolWorkflowStepDto>> Create([FromBody] UpsertGlobalPoolWorkflowStepRequest body, CancellationToken ct)
     {
         if (globalPoolAdmin is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -34,6 +36,7 @@ public sealed class GlobalPoolWorkflowAdminController(
     }
 
     [HttpPut("steps/{id:guid}")]
+    [RolesKyntus("Admin")]
     public async Task<ActionResult<GlobalPoolWorkflowStepDto>> Update(Guid id, [FromBody] UpsertGlobalPoolWorkflowStepRequest body, CancellationToken ct)
     {
         if (globalPoolAdmin is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -42,6 +45,7 @@ public sealed class GlobalPoolWorkflowAdminController(
     }
 
     [HttpDelete("steps/{id:guid}")]
+    [RolesKyntus("Admin")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         if (globalPoolAdmin is null) return StatusCode(503, new { error = "Base de données non configurée." });

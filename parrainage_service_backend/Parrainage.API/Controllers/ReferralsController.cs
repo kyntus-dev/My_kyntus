@@ -1,3 +1,4 @@
+using Parrainage.API.Securite;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Parrainage.Application.Abstractions;
@@ -110,6 +111,7 @@ public sealed class ReferralsController(
         ExecuteRhWorkflow(id, body, (actorBody) => new CompleteOnboardingCommand(id, actorBody), ct);
 
     [HttpPost("{id}/status")]
+    [RhParrainage]
     public async Task<ActionResult<ReferralDto>> ChangeStatus(string id, [FromBody] UpdateStatusRequest body, CancellationToken ct)
     {
         try

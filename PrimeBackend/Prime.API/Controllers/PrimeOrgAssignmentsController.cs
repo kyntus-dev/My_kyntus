@@ -1,3 +1,4 @@
+using Kyntus.Identity.Jwt;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,7 @@ public sealed class PrimeOrgAssignmentsController(
     IPrimeOrgAssignmentsAppService? org) : ControllerBase
 {
     [HttpPost("employees/ensure-from-planning")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<ActionResult<object>> EnsureEmployeeFromPlanning(
         [FromBody] EnsureEmployeeFromPlanningRequest body,
         CancellationToken ct)
@@ -30,6 +32,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("employees/dedupe-by-email")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<ActionResult<object>> DedupeEmployeesByEmail(CancellationToken ct)
     {
         if (org is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -108,6 +111,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("assignments/manager-etage")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<ActionResult<ChefProjetPoleAssignment>> AssignManagerEtage(
         [FromBody] AssignChefProjetPoleRequest req,
         CancellationToken ct)
@@ -122,6 +126,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("assignments/supervisor-service")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<ActionResult<SupervisorCelluleAssignment>> AssignSupervisorService(
         [FromBody] AssignSupervisorCelluleRequest req,
         CancellationToken ct)
@@ -136,6 +141,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("assignments/coach-sous-service")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<ActionResult<ReferentTechniqueServiceAssignment>> AssignCoachSousService(
         [FromBody] AssignReferentTechniqueServiceRequest req,
         CancellationToken ct)
@@ -150,6 +156,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("assignments/coach-pilot")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<ActionResult<ReferentTechniquePilotLink>> AssignCoachPilot(
         [FromBody] AssignReferentTechniquePilotRequest req,
         CancellationToken ct)
@@ -164,6 +171,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpDelete("assignments/manager-etage/{assignmentId}")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> RemoveChefProjetPoleAssignment(string assignmentId, CancellationToken ct)
     {
         if (org is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -176,6 +184,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpDelete("assignments/supervisor-service/{assignmentId}")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> RemoveSupervisorCelluleAssignment(string assignmentId, CancellationToken ct)
     {
         if (org is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -188,6 +197,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpDelete("assignments/coach-sous-service/{assignmentId}")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> RemoveReferentTechniqueServiceAssignment(string assignmentId, CancellationToken ct)
     {
         if (org is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -200,6 +210,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpDelete("assignments/coach-pilot/{linkId}")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> RemoveReferentTechniquePilotLink(string linkId, CancellationToken ct)
     {
         if (org is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -212,6 +223,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("structure/departments")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<ActionResult<Department>> CreateDepartment([FromBody] CreateOrgPoleBody body, CancellationToken ct)
     {
         if (org is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -224,6 +236,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("structure/departments/{departmentId}/poles")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<ActionResult<Pole>> CreatePoleForDepartment(
         string departmentId,
         [FromBody] CreateOrgNodeNameBody body,
@@ -240,6 +253,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("structure/poles/{celluleId}/cellules")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<ActionResult<Cellule>> CreateCelluleForPole(
         string celluleId,
         [FromBody] CreateOrgNodeNameBody body,
@@ -256,6 +270,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("structure/departments/{poleId}/manager")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> SetManagerForDepartment(
         string poleId,
         [FromBody] SetOrgResponsibleBody body,
@@ -273,6 +288,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpDelete("structure/departments/{poleId}/manager")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> ClearManagerForDepartment(string poleId, CancellationToken ct)
     {
         if (org is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -281,6 +297,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("structure/poles/{celluleId}/supervisor")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> SetSupervisorForPole(
         string celluleId,
         [FromBody] SetOrgResponsibleBody body,
@@ -298,6 +315,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpDelete("structure/poles/{celluleId}/supervisor")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> ClearSupervisorForPole(string celluleId, CancellationToken ct)
     {
         if (org is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -306,6 +324,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("structure/cellules/{serviceId}/coach")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> SetCoachForCellule(
         string serviceId,
         [FromBody] SetOrgResponsibleBody body,
@@ -323,6 +342,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpDelete("structure/cellules/{serviceId}/coach")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> ClearCoachForCellule(string serviceId, CancellationToken ct)
     {
         if (org is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -331,6 +351,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpPost("structure/cellules/{serviceId}/pilots")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> AddPilotToCellule(
         string serviceId,
         [FromBody] AddPilotToServiceBody body,
@@ -348,6 +369,7 @@ public sealed class PrimeOrgAssignmentsController(
     }
 
     [HttpDelete("structure/cellules/{serviceId}/pilots/{employeeId}")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> RemovePilotFromCellule(string serviceId, string employeeId, CancellationToken ct)
     {
         if (org is null) return StatusCode(503, new { error = "Base de données non configurée." });

@@ -1,3 +1,4 @@
+using Parrainage.API.Securite;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Parrainage.Application.DTOs;
@@ -18,6 +19,7 @@ public sealed class RulesController(IMediator mediator) : ControllerBase
         Ok(await mediator.Send(new GetReferralRulesCatalogQuery(), ct));
 
     [HttpPut("{id}")]
+    [RhParrainage]
     public async Task<ActionResult<ReferralRuleDto>> Upsert(string id, [FromBody] UpsertRuleRequest body, CancellationToken ct)
     {
         try
@@ -31,6 +33,7 @@ public sealed class RulesController(IMediator mediator) : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [RhParrainage]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
         var deleted = await mediator.Send(new DeleteReferralRuleCommand(id), ct);

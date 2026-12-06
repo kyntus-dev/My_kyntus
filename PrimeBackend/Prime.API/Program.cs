@@ -18,6 +18,8 @@ builder.Services.AddControllers(options =>
         .RequireAuthenticatedUser()
         .Build();
     options.Filters.Add(new Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter(policy));
+    // v122 — l'acteur d'une validation est le compte connecté (voir ActeurPrimeFilter).
+    options.Filters.Add<Prime.API.Securite.ActeurPrimeFilter>();
 }).AddJsonOptions(o =>
 {
     o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;

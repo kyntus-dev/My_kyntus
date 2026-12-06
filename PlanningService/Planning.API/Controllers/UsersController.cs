@@ -307,6 +307,7 @@ public class UsersController(
     }
 
     [HttpGet("managers-by-subservice/{subServiceId}")]
+    [RolesKyntus("Admin", "RH", "Manager")]
     public async Task<ActionResult<List<UserDto>>> GetManagersBySubService(int subServiceId, CancellationToken ct)
     {
         var users = await mediator.Send(new GetManagersBySubServiceQuery(subServiceId), ct);
@@ -322,6 +323,7 @@ public class UsersController(
     }
 
     [HttpPut("{id}/new-employee")]
+    [RolesKyntus("Admin", "RH", "Manager")]
     public async Task<IActionResult> SetNewEmployeeStatus(int id, [FromBody] SetNewEmployeeDto dto, CancellationToken ct)
     {
         var result = await mediator.Send(new SetNewEmployeeStatusCommand(id, dto), ct);
