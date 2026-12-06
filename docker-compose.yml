@@ -13,6 +13,15 @@ x-documentation-integration:
 x-kyntus-redis: &kyntus-redis
   ConnectionStrings__Redis: ${KYNTUS_REDIS_CONNECTION:-redis:6379}
   Caching__InstanceName: "kyntus:"
+  # v123 — mot de passe Redis (généré par l'installateur dans .env, jamais affiché).
+  Caching__RedisPassword: ${KYNTUS_REDIS_PASSWORD:-}
+
+# v123 — journaux Docker limités : 5 fichiers de 20 Mo par service (sinon ils grossissent sans fin).
+x-kyntus-logs: &kyntus-logs
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
 
 x-kyntus-jwt: &kyntus-jwt
   JwtSettings__Secret: ${KYNTUS_JWT_SECRET:?Définir KYNTUS_JWT_SECRET dans .env}
@@ -34,6 +43,7 @@ services:
     image: projets_mykyntus--postgres:16
     container_name: kyntus_db
     restart: unless-stopped
+    logging: *kyntus-logs
     environment:
       POSTGRES_USER: ${KYNTUS_POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${KYNTUS_POSTGRES_PASSWORD:?Définir KYNTUS_POSTGRES_PASSWORD dans .env}
@@ -55,7 +65,7 @@ services:
       - -c
       - shared_buffers=256MB
     ports:
-      - "8433:5432"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8433:5432"
     healthcheck:
       # pg_isready alone is true before /docker-entrypoint-initdb.d/init.sql finishes on a fresh volume.
       test:
@@ -76,18 +86,25 @@ services:
     image: redis:7-alpine
     container_name: kyntus_redis
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_REDIS:-512m}
+    # v123 — cache pur : 256 Mo, éviction des clés les moins utilisées, pas d'écriture disque (un redémarrage
+    # vide le cache, les services relisent la base) ; mot de passe si KYNTUS_REDIS_PASSWORD est défini.
+    environment:
+      REDIS_MOT_DE_PASSE: ${KYNTUS_REDIS_PASSWORD:-}
     command:
-      - redis-server
-      - --maxmemory
-      - 256mb
-      - --maxmemory-policy
-      - allkeys-lru
+      - sh
+      - -c
+      - >-
+        exec redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+        --save '' --appendonly no --lazyfree-lazy-eviction yes
+        $${REDIS_MOT_DE_PASSE:+--requirepass "$$REDIS_MOT_DE_PASSE"}
     ports:
-      - "6379:6379"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning $${REDIS_MOT_DE_PASSE:+-a \"$$REDIS_MOT_DE_PASSE\"} ping | grep -q PONG"]
       interval: 10s
       timeout: 3s
       retries: 10
@@ -102,6 +119,8 @@ services:
       dockerfile: AuthService/Dockerfile
     container_name: kyntus_auth_backend
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_AUTH_BACKEND:-1g}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -129,7 +148,7 @@ services:
       Push__VapidSubject: ${KYNTUS_VAPID_SUBJECT:-mailto:admin@kyntus.ma}
       <<: [*kyntus-jwt, *kyntus-redis]
     ports:
-      - "8520:8080"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8520:8080"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
       interval: 10s
@@ -146,6 +165,8 @@ services:
     image: rabbitmq:3-management-alpine
     container_name: kyntus_rabbitmq
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_RABBITMQ:-1g}
     environment:
       RABBITMQ_DEFAULT_USER: ${KYNTUS_RABBITMQ_USER:-guest}
       RABBITMQ_DEFAULT_PASS: ${KYNTUS_RABBITMQ_PASSWORD:?Définir KYNTUS_RABBITMQ_PASSWORD dans .env}
@@ -164,8 +185,8 @@ services:
         fi
         exec docker-entrypoint.sh rabbitmq-server
     ports:
-      - "8672:5672"
-      - "18672:15672"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8672:5672"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:18672:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -180,6 +201,8 @@ services:
       dockerfile: PlanningService/Dockerfile
     container_name: kyntus_planning_backend
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_PLANNING_BACKEND:-2g}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -216,7 +239,7 @@ services:
       KYNTUS_DEMO_ENRICHMENT: ${KYNTUS_DEMO_ENRICHMENT:-false}
       <<: [*kyntus-jwt, *kyntus-rabbitmq, *kyntus-redis]
     ports:
-      - "8521:8080"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8521:8080"
     volumes:
       - planning_media_uploads:/app/uploads/media
     healthcheck:
@@ -240,6 +263,8 @@ services:
       dockerfile: init/FormationBackend.Dockerfile
     container_name: kyntus_formation_backend
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_FORMATION_BACKEND:-1g}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -250,7 +275,7 @@ services:
       Formation__UploadRoot: /app/wwwroot/uploads
       <<: [*kyntus-jwt, *kyntus-rabbitmq, *kyntus-redis]
     ports:
-      - "8522:8080"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8522:8080"
     volumes:
       - formation_uploads:/app/wwwroot/uploads
     depends_on:
@@ -268,6 +293,8 @@ services:
       dockerfile: documentation_service_backend/Dockerfile
     container_name: kyntus_documentation_backend
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_DOCUMENTATION_BACKEND:-1g}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -281,8 +308,11 @@ services:
       Documentation__DemoDataSeed: ${KYNTUS_DOCUMENTATION_DEMO_SEED:-false}
       KYNTUS_DEMO_ENRICHMENT: ${KYNTUS_DEMO_ENRICHMENT:-false}
       <<: [*kyntus-jwt, *kyntus-rabbitmq, *kyntus-redis]
+    # v123 — modèles de documents gardés hors du conteneur (ils étaient perdus à chaque reconstruction).
+    volumes:
+      - documentation_templates:/app/local-template-storage
     ports:
-      - "8530:8080"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8530:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -300,6 +330,8 @@ services:
       dockerfile: FormationService/Conge.API/Dockerfile
     container_name: kyntus_conge_backend
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_CONGE_BACKEND:-1g}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -314,7 +346,7 @@ services:
       CongesHtel__CleInterne: ${KYNTUS_INTERNAL_SERVICE_API_KEY:-}
       <<: [*kyntus-jwt, *kyntus-rabbitmq, *kyntus-redis]
     ports:
-      - "8540:8080"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8540:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -335,6 +367,8 @@ services:
       context: .
       dockerfile: GlpiService/Glpi.API/Dockerfile
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_GLPI_BACKEND:-512m}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -394,6 +428,8 @@ services:
       dockerfile: PrimeBackend/Dockerfile
     container_name: kyntus_prime_backend
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_PRIME_BACKEND:-1g}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -406,7 +442,7 @@ services:
       KYNTUS_DEMO_ENRICHMENT: ${KYNTUS_DEMO_ENRICHMENT:-false}
       <<: [*kyntus-jwt, *kyntus-rabbitmq, *kyntus-redis]
     ports:
-      - "8550:8080"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8550:8080"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/prime/health || exit 1"]
       interval: 15s
@@ -429,6 +465,8 @@ services:
       dockerfile: EmployeeDirectory/Dockerfile
     container_name: kyntus_employee_directory_backend
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_EMPLOYEE_DIRECTORY_BACKEND:-1g}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -443,7 +481,7 @@ services:
       CongesHtel__CleInterne: ${KYNTUS_INTERNAL_SERVICE_API_KEY:-}
       <<: [*kyntus-jwt, *kyntus-rabbitmq, *kyntus-redis]
     ports:
-      - "8565:8080"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8565:8080"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/directory/health || exit 1"]
       interval: 10s
@@ -530,6 +568,8 @@ services:
       dockerfile: parrainage_service_backend/Dockerfile
     container_name: kyntus_parrainage_backend
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_PARRAINAGE_BACKEND:-1g}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -543,7 +583,7 @@ services:
     volumes:
       - parrainage_cv_uploads:/app/uploads
     ports:
-      - "8560:8080"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8560:8080"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/parrainage/health || exit 1"]
       interval: 15s
@@ -567,6 +607,8 @@ services:
     image: mongo:4.4
     container_name: kyntus_kcq_mongo
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_KCQ_MONGO:-1g}
     volumes:
       - kcq_mongo_data:/data/db
     healthcheck:
@@ -599,6 +641,8 @@ services:
       dockerfile: Dockerfile
     container_name: kyntus_kcq_backend
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_KCQ_BACKEND:-768m}
     environment:
       NODE_ENV: production
       PORT: 5000
@@ -620,8 +664,10 @@ services:
       PICKING_API_KEY: ${KYNTUS_KCQ_PICKING_API_KEY:-}
     volumes:
       - ${KYNTUS_KCQ_AUDIO_HOST_PATH:-./QualiteService/audio_mails}:/app/audio_mails:ro
+      # v123 — fichiers envoyés au module Qualité gardés hors du conteneur.
+      - kcq_uploads:/app/uploads
     ports:
-      - "8570:5000"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8570:5000"
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5000/api/qualite/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 15s
@@ -644,6 +690,8 @@ services:
       dockerfile: Dockerfile
     container_name: kyntus_kcq_frontend
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_KCQ_FRONTEND:-128m}
     depends_on:
       - kcq-backend
     networks:
@@ -657,6 +705,8 @@ services:
       dockerfile: Dockerfile
     container_name: kyntus_gateway
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_API_GATEWAY:-512m}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -692,6 +742,8 @@ services:
       dockerfile: DockerFile
     container_name: kyntus_auth_frontend
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_AUTH_FRONTEND:-512m}
     ports:
       - "8201:4000"
     environment:
@@ -709,6 +761,8 @@ services:
        dockerfile: Dockerfile
      container_name: kyntus_planning_frontend
      restart: unless-stopped
+     logging: *kyntus-logs
+     mem_limit: ${KYNTUS_MEM_PLANNING_FRONTEND:-256m}
      ports:
        - "8200:80"
      volumes:
@@ -728,11 +782,13 @@ services:
     image: dpage/pgadmin4
     container_name: kyntus_pgadmin
     restart: unless-stopped
+    logging: *kyntus-logs
+    mem_limit: ${KYNTUS_MEM_PGADMIN:-512m}
     environment:
       PGADMIN_DEFAULT_EMAIL: ${KYNTUS_PGADMIN_EMAIL:-admin@kyntus.ma}
       PGADMIN_DEFAULT_PASSWORD: ${KYNTUS_PGADMIN_PASSWORD:?Définir KYNTUS_PGADMIN_PASSWORD dans .env}
     ports:
-      - "8505:80"
+      - "${KYNTUS_BIND_INTERNE:-127.0.0.1}:8505:80"
     networks:
       - microservices-network
 
@@ -745,6 +801,8 @@ volumes:
   planning_media_uploads:
   kcq_mongo_data:
   redis_data:
+  documentation_templates:
+  kcq_uploads:
 
 networks:
   microservices-network:

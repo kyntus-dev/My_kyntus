@@ -19,6 +19,8 @@ app.use(
   createProxyMiddleware({
     target: gatewayTarget,
     changeOrigin: true,
+    // v123 — transmet l'IP du poste (X-Forwarded-For) : limite d'essais de connexion par poste, pas globale.
+    xfwd: true,
     pathFilter: '/api/**',
     on: {
       error: (err, _req, res) => {
