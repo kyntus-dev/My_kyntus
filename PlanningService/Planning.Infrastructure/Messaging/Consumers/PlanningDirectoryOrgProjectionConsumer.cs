@@ -212,14 +212,14 @@ public sealed class PlanningDirectoryOrgProjectionConsumer(
         {
             db.Floors.Add(new Floor
             {
-                Name = name,
+                Name = PlanningOrgMirrorService.NomOrganisation(name) ?? name,
                 FloorNumber = await db.Floors.CountAsync() + 1,
                 PrimePoleId = primePoleId,
             });
         }
         else
         {
-            floor.Name = name;
+            floor.Name = PlanningOrgMirrorService.NomOrganisation(name) ?? floor.Name;
             floor.IsArchived = false;
         }
 
@@ -228,7 +228,17 @@ public sealed class PlanningDirectoryOrgProjectionConsumer(
 
     private async Task UpsertServiceAsync(string primeCelluleId, string name, string? parentPoleId)
     {
-        if (string.IsNullOrWhiteSpace(parentPoleId)) return;
+        // v120 : renommage sans parent (anciens messages) : le nom suit quand même, rattachement inchangé.
+        if (string.IsNullOrWhiteSpace(parentPoleId))
+        {
+            var existante = await db.Services.FirstOrDefaultAsync(s => s.PrimeCelluleId == primeCelluleId);
+            if (existante is not null && PlanningOrgMirrorService.NomOrganisation(name) is { } nom && existante.Name != nom)
+            {
+                existante.Name = nom;
+                await db.SaveChangesAsync();
+            }
+            return;
+        }
 
         var floor = await db.Floors.FirstOrDefaultAsync(f => f.PrimePoleId == parentPoleId);
         if (floor is null)
@@ -249,14 +259,14 @@ public sealed class PlanningDirectoryOrgProjectionConsumer(
             db.Services.Add(new Service
             {
                 FloorId = floor.Id,
-                Name = name,
+                Name = PlanningOrgMirrorService.NomOrganisation(name) ?? name,
                 Code = PlanningOrgMirrorCodes.ForCellule(primeCelluleId),
                 PrimeCelluleId = primeCelluleId,
             });
         }
         else
         {
-            service.Name = name;
+            service.Name = PlanningOrgMirrorService.NomOrganisation(name) ?? service.Name;
             service.FloorId = floor.Id;
             service.IsArchived = false;
         }
@@ -266,7 +276,17 @@ public sealed class PlanningDirectoryOrgProjectionConsumer(
 
     private async Task UpsertSubServiceAsync(string primeServiceId, string name, string? parentCelluleId)
     {
-        if (string.IsNullOrWhiteSpace(parentCelluleId)) return;
+        // v120 : renommage sans parent (anciens messages) : le nom suit quand même, rattachement inchangé.
+        if (string.IsNullOrWhiteSpace(parentCelluleId))
+        {
+            var existant = await db.SubServices.FirstOrDefaultAsync(s => s.PrimeServiceId == primeServiceId);
+            if (existant is not null && PlanningOrgMirrorService.NomOrganisation(name) is { } nom && existant.Name != nom)
+            {
+                existant.Name = nom;
+                await db.SaveChangesAsync();
+            }
+            return;
+        }
 
         var service = await db.Services.FirstOrDefaultAsync(s => s.PrimeCelluleId == parentCelluleId);
         if (service is null)
@@ -278,14 +298,14 @@ public sealed class PlanningDirectoryOrgProjectionConsumer(
             db.SubServices.Add(new SubService
             {
                 ServiceId = service.Id,
-                Name = name,
+                Name = PlanningOrgMirrorService.NomOrganisation(name) ?? name,
                 Code = PlanningOrgMirrorCodes.ForLeafService(primeServiceId),
                 PrimeServiceId = primeServiceId,
             });
         }
         else
         {
-            sub.Name = name;
+            sub.Name = PlanningOrgMirrorService.NomOrganisation(name) ?? sub.Name;
             sub.ServiceId = service.Id;
             sub.IsArchived = false;
         }

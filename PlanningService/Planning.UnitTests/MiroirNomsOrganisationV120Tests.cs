@@ -1,8 +1,13 @@
+using System.Reflection;
+using Kyntus.Messaging.Contracts;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Planning.Application.DTOs;
+using Planning.Application.Abstractions;
 using Planning.Domain.Entities;
+using Planning.Infrastructure.Messaging.Consumers;
 using Planning.Infrastructure.Persistence;
 using Planning.Infrastructure.Services;
 using Xunit;
@@ -69,5 +74,57 @@ public class MiroirNomsOrganisationV120Tests
         Assert.Null(PlanningOrgMirrorService.NomOrganisation("  "));
         Assert.Equal("Back office", PlanningOrgMirrorService.NomOrganisation(" Back office "));
         Assert.Equal(100, PlanningOrgMirrorService.NomOrganisation(new string('x', 150))!.Length);
+    }
+
+    // ── Enregistrement dans Organisation RH → Planning suit tout seul (message de renommage) ──────────
+
+    private static PlanningDirectoryOrgProjectionConsumer Consommateur(AppDbContext db) =>
+        new(db, DispatchProxy.Create<IUserService, Neutre>(), NullLogger<PlanningDirectoryOrgProjectionConsumer>.Instance);
+
+    private static ConsumeContext<DirectoryOrgNodeChangedMessage> Contexte(DirectoryOrgNodeChangedMessage m)
+    {
+        var ctx = DispatchProxy.Create<ConsumeContext<DirectoryOrgNodeChangedMessage>, Neutre>();
+        ((Neutre)(object)ctx).Message = m;
+        return ctx;
+    }
+
+    [Fact]
+    public async Task Renommage_avec_parent_applique_tout_de_suite()
+    {
+        await using var db = await BaseAsync();
+        await Consommateur(db).Consume(Contexte(new DirectoryOrgNodeChangedMessage
+        {
+            NodeId = "s1", Name = "Support technicien", Level = OrgNodeLevel.Service, ParentNodeId = "c1",
+        }));
+        Assert.Equal("Support technicien", (await db.SubServices.SingleAsync()).Name);
+    }
+
+    [Fact]
+    public async Task Renommage_sans_parent_applique_quand_meme_rattachement_inchange()
+    {
+        await using var db = await BaseAsync();
+        var c = Consommateur(db);
+        await c.Consume(Contexte(new DirectoryOrgNodeChangedMessage { NodeId = "c1", Name = "BtB", Level = OrgNodeLevel.Cellule }));
+        await c.Consume(Contexte(new DirectoryOrgNodeChangedMessage { NodeId = "s1", Name = "Support technicien", Level = OrgNodeLevel.Service }));
+        Assert.Equal("BtB", (await db.Services.SingleAsync()).Name);
+        var sub = await db.SubServices.SingleAsync();
+        Assert.Equal("Support technicien", sub.Name);
+        Assert.Equal(1, sub.ServiceId);
+    }
+
+    /// <summary>Proxy neutre : message et jeton d'annulation pour MassTransit, valeurs par défaut sinon.</summary>
+    public class Neutre : DispatchProxy
+    {
+        public object? Message { get; set; }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod is null) return null;
+            if (targetMethod.Name == "get_Message") return Message;
+            if (targetMethod.Name == "get_CancellationToken") return CancellationToken.None;
+            var type = targetMethod.ReturnType;
+            if (type == typeof(Task)) return Task.CompletedTask;
+            return type.IsValueType && type != typeof(void) ? Activator.CreateInstance(type) : null;
+        }
     }
 }

@@ -13,3 +13,10 @@
   pôles, cellules et services alignés (100 caractères au plus). La reprise Prime ne touche pas aux noms.
 - Installateur : alignement immédiat listé puis appliqué après « OUI », anciens noms sauvegardés (SQL),
   restaurables. Identifiants, affectations et plannings inchangés.
+
+## Automatique à chaque enregistrement (plus de synchronisation manuelle)
+- Cause des renommages manqués : le message « nœud renommé » d'Organisation RH partait **sans son parent** ;
+  Planning ignorait alors tout renommage de cellule ou de service (seuls les pôles suivaient).
+- Organisation RH envoie désormais le parent avec chaque renommage (`RenameOrgNodeAsync`) ; Planning applique
+  aussi un renommage sans parent (anciens messages) sans toucher au rattachement. Congés (qui effaçait le parent
+  de ses nœuds à chaque renommage) et Prime en profitent aussi.
