@@ -34,6 +34,7 @@ import type {
 } from '../../../core/models/presence.models';
 import { DirectoryFacadeService } from '../../../core/directory/directory-facade.service';
 import { ActiviteStructure, encadrementDans, optionsPerimetre } from '../lib/presence.util';
+import { PresencesHistoriqueHtelComponent } from '../components/presences-historique-htel.component';
 import { PresencesNavComponent } from '../components/presences-nav.component';
 import { KyntusToastService } from '../../../shared/components/ui/kyntus-toast.service';
 import {
@@ -93,7 +94,7 @@ const CHAMPS_JOURNEE = ['mode', 'motif', 'periode', 'au', 'retardAutorise', 'ret
 @Component({
   selector: 'app-presences-tableau',
   standalone: true,
-  imports: [CommonModule, FormsModule, PresencesNavComponent],
+  imports: [CommonModule, FormsModule, PresencesNavComponent, PresencesHistoriqueHtelComponent],
   templateUrl: './presences-tableau.component.html',
   styleUrls: ['../presences-commun.css', './presences-tableau.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
