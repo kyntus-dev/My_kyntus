@@ -154,6 +154,24 @@ public class EmployeSnapshot
         DerniereModification = DateTime.UtcNow;
     }
 
+    /// <summary>
+    /// v119 — Date d'ancienneté retenue pour les congés, lue dans la fiche RH (annuaire) : la date d'ancienneté,
+    /// sinon la date d'embauche, sinon la date d'entrée (même ordre que la consultation de l'annuaire).
+    /// La date du compte n'en fait pas partie : pour un compte créé par synchronisation, c'est le jour de la synchro.
+    /// </summary>
+    public static DateOnly? DateAncienneteFiche(DateOnly? anciennete, DateOnly? embauche, DateOnly? entree)
+        => anciennete ?? embauche ?? entree;
+
+    /// <summary>v119 — Applique la date d'ancienneté de la fiche RH. Vrai si elle a changé.</summary>
+    public bool MettreAJourDateAnciennete(DateOnly date)
+    {
+        var valeur = AsUtc(date.ToDateTime(TimeOnly.MinValue));
+        if (DateEmbauche.Date == valeur.Date) return false;
+        DateEmbauche = valeur;
+        DerniereModification = DateTime.UtcNow;
+        return true;
+    }
+
     /// <summary>Vrai si l'employé a moins de 18 ans à la date du jour (UTC).</summary>
     public static bool ComputeEstMineur(DateOnly? dateNaissance)
     {
