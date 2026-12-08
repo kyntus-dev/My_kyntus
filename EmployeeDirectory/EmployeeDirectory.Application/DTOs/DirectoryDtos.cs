@@ -442,3 +442,18 @@ public record HtelSyncReportDto(
 
 public record HtelLinkRequest(Guid EmployeeId, int IdTechnicien);
 public record HtelUnlinkRequest(Guid EmployeeId);
+
+/// <summary>
+/// v128 — Ligne de réorganisation à appliquer à une fiche. Null = inchangé. Les listes d'ajoutés remplacent celles
+/// du même rôle (null = inchangées).
+/// </summary>
+public record FicheReorganisation(
+    string? ServiceId,
+    Guid? ContratId,
+    string? Role,
+    Guid? ChefDeProjetId,
+    Guid? SuperviseurId,
+    Guid? ReferentTechniqueId,
+    IReadOnlyList<Guid>? ChefsDeProjetAjoutes,
+    IReadOnlyList<Guid>? SuperviseursAjoutes,
+    IReadOnlyList<Guid>? ReferentsAjoutes);

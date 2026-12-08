@@ -1,0 +1,19 @@
+.olc .ku-card { display: flex; flex-direction: column; gap: 10px; }
+.olc-fichier { margin: 0; }
+.olc-select { min-width: 280px; }
+.olc-aucun { margin-left: 8px; font-size: 12px; }
+.olc-conf { margin: 2px 4px; }
+.olc-x { border: 0; background: none; cursor: pointer; font-weight: 700; padding: 0 2px; color: inherit; }
+.olc-pole td { background: color-mix(in srgb, var(--ky-blue) 6%, var(--bg-card)); }
+.olc-ind { padding-left: 28px !important; }
+.olc-ko { color: var(--danger, #dc2626); }
+.olc-barre { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.olc-recherche { min-width: 260px; }
+.olc-agents td { vertical-align: top; font-size: 13px; }
+.olc-introuvable td { background: color-mix(in srgb, #f59e0b 12%, var(--bg-card)); }
+.olc-remarque { color: var(--warning-text, #b45309); font-size: 12px; }
+.olc-barre-txt { text-decoration: line-through; }
+.olc-liste { margin: 0; padding: 4px 16px 4px 28px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.olc-alertes li { color: var(--warning-text, #b45309); }
+.olc-details summary { cursor: pointer; font-weight: 600; }
+.is-disabled { pointer-events: none; opacity: .6; }

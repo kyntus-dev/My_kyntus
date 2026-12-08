@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EmployeeDirectory.Infrastructure.Services;
 
-public sealed class DirectoryWriteService(
+public sealed partial class DirectoryWriteService(
     DirectoryDbContext db,
     IOutboxWriter outbox,
     DirectoryHierarchyService hierarchy,

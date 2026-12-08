@@ -1,0 +1,185 @@
+<div class="ku-page olc">
+  <header class="ku-hero">
+    <div>
+      <p class="ku-hero-eyebrow">Organisation RH · liste des collaborateurs</p>
+      <h1 class="ku-hero-title">Mettre à jour l’organisation depuis le fichier</h1>
+      <p class="ku-hero-sub">Le fichier (Nom, Fonction, Contrat, Pole, Cellule, Référent technique, Superviseur, Chef de projet) fait foi, contrat par contrat.
+        Un aperçu est calculé sans rien modifier ; vous appliquez ensuite. Une case vide ou « - » ne change rien, rien n’est supprimé.</p>
+    </div>
+    <div class="ku-hero-actions">
+      <label class="ku-btn" [class.is-disabled]="loading() || enCours()">
+        {{ fichier() ? 'Changer de fichier' : 'Choisir le fichier Excel' }}
+        <input type="file" accept=".xlsx,.xls,.csv" hidden (change)="choisirFichier($event)" [disabled]="loading() || enCours()" />
+      </label>
+      @if (lignes().length) {
+        <button type="button" class="ku-btn" (click)="apercu()" [disabled]="loading() || enCours()">Recalculer l’aperçu</button>
+      }
+      @if (plan() && droits.autorise('admin.organisation', 'Act')) {
+        <!-- Les responsables des fiches ne sont pas comptés ici : l'annuaire ne réécrit que ce qui diffère. -->
+        <button type="button" class="ku-btn ku-btn--primary" (click)="appliquer()" [disabled]="loading() || enCours()">
+          {{ enCours() ? 'Application en cours…' : 'Appliquer (' + aFaire() + ' changement(s) + responsables des fiches)' }}
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (erreur()) {
+    <div class="ku-alert ku-alert--danger"><div><p>{{ erreur() }}</p></div></div>
+  }
+  @if (fichier()) {
+    <p class="ku-muted olc-fichier">Fichier : <b>{{ fichier() }}</b> — {{ lignes().length }} collaborateur(s).</p>
+  }
+  @if (loading() && !plan()) { <div class="ku-skeleton"></div> }
+
+  @if (synthese(); as s) {
+    <div class="ku-kpis">
+      <div class="ku-kpi"><span class="ku-kpi-label">Collaborateurs reconnus</span><span class="ku-kpi-value">{{ s.trouves + s.approches }} / {{ s.lignes }}</span>
+        <span class="ku-kpi-sub">dont {{ s.approches }} par nom approché (à contrôler)</span></div>
+      <div class="ku-kpi"><span class="ku-kpi-label">Structure</span><span class="ku-kpi-value">{{ s.noeudsCrees + s.noeudsRenommes }}</span>
+        <span class="ku-kpi-sub">{{ s.noeudsCrees }} création(s) dont {{ s.contrats }} contrat(s), {{ s.noeudsRenommes }} renommage(s)</span></div>
+      <div class="ku-kpi"><span class="ku-kpi-label">Agents</span><span class="ku-kpi-value">{{ s.deplaces + s.roles }}</span>
+        <span class="ku-kpi-sub">{{ s.deplaces }} changement(s) de cellule, {{ s.roles }} changement(s) de rôle</span></div>
+      <div class="ku-kpi" [class.ku-kpi--danger]="s.nonAppliques > 0"><span class="ku-kpi-label">Non appliqué</span>
+        <span class="ku-kpi-value">{{ s.nonAppliques }}</span><span class="ku-kpi-sub">noms non reconnus ou pôle sans contrat : signalés, rien n’est fait</span></div>
+    </div>
+  }
+
+  @if (plan(); as p) {
+    @if (aConfirmer().length || confirmes().length) {
+      <section class="ku-card">
+        <h3 class="ku-card-title">1. Noms à confirmer ({{ aConfirmer().length }})</h3>
+        <p class="ku-card-sub">Ces noms du fichier ne correspondent à aucun compte avec certitude. Choisissez le bon compte s’il existe ;
+          sinon laissez « Non appliqué » : la ligne est signalée et rien n’est modifié pour elle (nouvel arrivant à créer d’abord dans Utilisateurs).</p>
+        <div class="ku-table-wrap">
+          <table class="ku-table ky-table">
+            <thead><tr><th>Nom dans le fichier</th><th>Type</th><th>Lignes</th><th>Compte</th></tr></thead>
+            <tbody>
+              @for (n of aConfirmer(); track n.type + n.texte) {
+                <tr>
+                  <td><b>{{ n.texte }}</b></td>
+                  <td><span class="ku-chip">{{ n.type }}</span></td>
+                  <td class="ku-mono">{{ n.lignes.join(', ') }}</td>
+                  <td>
+                    <select class="ku-input olc-select" [ngModel]="''" (ngModelChange)="confirmer(n.texte, $event)" [disabled]="loading() || enCours()"
+                            [attr.aria-label]="'Compte pour ' + n.texte">
+                      <option value="">Non appliqué (signalé)</option>
+                      @for (sg of n.suggestions; track sg.id) { <option [value]="sg.id">{{ sg.nom }} — {{ sg.role }}</option> }
+                    </select>
+                    @if (!n.suggestions.length) { <span class="ku-muted olc-aucun">aucun compte proche</span> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (confirmes().length) {
+          <p class="ku-muted">Confirmés dans cet aperçu :
+            @for (c of confirmes(); track c) {
+              <span class="ku-chip ku-chip--info olc-conf">{{ c }} <button type="button" class="olc-x" (click)="confirmer(c, '')" [attr.aria-label]="'Annuler ' + c">×</button></span>
+            }
+          </p>
+        }
+      </section>
+    }
+
+    <section class="ku-card">
+      <h3 class="ku-card-title">2. Organisation cible (contrat › pôle › cellule)</h3>
+      <p class="ku-card-sub">Chaque cellule a une seule unité (le service le plus nombreux, avec ses horaires) : les agents qui changent de cellule y sont placés.</p>
+      @if (p.contratsACreer.length) {
+        <p>Contrats créés : @for (c of p.contratsACreer; track c) { <span class="ku-chip ku-chip--info">{{ c }}</span> }</p>
+      }
+      <div class="ku-table-wrap">
+        <table class="ku-table ky-table">
+          <thead><tr><th>Contrat</th><th>Pôle / cellule</th><th>Agents (déjà là)</th><th>Action</th></tr></thead>
+          <tbody>
+            @for (b of arbre(); track b.pole.cle) {
+              <tr class="olc-pole">
+                <td>{{ b.pole.contrat || '(vide)' }}</td><td><b>{{ b.pole.nom }}</b></td>
+                <td class="ku-mono">{{ b.pole.agents }} ({{ b.pole.agentsDejaLa }})</td>
+                <td><span class="ku-chip" [class.ku-chip--info]="b.pole.action !== 'identique'" [class.olc-ko]="!b.pole.applicable">{{ b.pole.action }}</span></td>
+              </tr>
+              @for (c of b.cellules; track c.cle) {
+                <tr>
+                  <td></td><td class="olc-ind">{{ c.nom }} @if (c.uniteNom && c.uniteNom !== c.nom) { <span class="ku-muted">· unité « {{ c.uniteNom }} »</span> }</td>
+                  <td class="ku-mono">{{ c.agents }} ({{ c.agentsDejaLa }})</td>
+                  <td><span class="ku-chip" [class.ku-chip--info]="c.action !== 'identique'" [class.olc-ko]="!c.applicable">{{ c.action }}</span></td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ku-card">
+      <h3 class="ku-card-title">3. Collaborateurs</h3>
+      <div class="olc-barre">
+        <div class="ku-seg" role="tablist">
+          <button type="button" [class.is-active]="filtre() === 'changes'" (click)="filtre.set('changes')">Qui changent</button>
+          <button type="button" [class.is-active]="filtre() === 'introuvables'" (click)="filtre.set('introuvables')">Non reconnus</button>
+          <button type="button" [class.is-active]="filtre() === 'remarques'" (click)="filtre.set('remarques')">Avec remarque</button>
+          <button type="button" [class.is-active]="filtre() === 'tous'" (click)="filtre.set('tous')">Tous</button>
+        </div>
+        <input class="ku-input olc-recherche" type="search" placeholder="Rechercher un nom, une cellule…"
+               [ngModel]="recherche()" (ngModelChange)="recherche.set($event)" aria-label="Rechercher" />
+      </div>
+      <div class="ku-table-wrap">
+        <table class="ku-table ky-table olc-agents">
+          <thead><tr><th>Ligne</th><th>Fichier → compte</th><th>Rattachement</th><th>Rôle</th><th>Chef de projet</th><th>Superviseur</th><th>Référent</th></tr></thead>
+          <tbody>
+            @for (a of agentsFiltres(); track a.ligne) {
+              <tr [class.olc-introuvable]="!a.id">
+                <td class="ku-mono">{{ a.ligne }}</td>
+                <td><b>{{ a.nomFichier }}</b>
+                  <div class="ku-muted">{{ a.id ? (a.compte + (a.correspondance === 'exact' ? '' : ' · ' + a.correspondance)) : a.correspondance }}</div>
+                  @for (r of a.remarques; track $index) { <div class="olc-remarque">{{ r }}</div> }
+                </td>
+                <td>@if (a.deplace) { <span class="ku-muted olc-barre-txt">{{ a.avant || '—' }}</span><br />→ <b>{{ a.apres }}</b> } @else { {{ a.avant || '—' }} }</td>
+                <td>@if (a.changeRole) { <span class="ku-muted olc-barre-txt">{{ a.roleAvant }}</span> → <b>{{ a.roleApres }}</b> } @else { {{ a.roleAvant || '—' }} }</td>
+                <td>{{ libelleResponsables(a.chefsDeProjet) }}</td>
+                <td>{{ libelleResponsables(a.superviseurs) }}</td>
+                <td>{{ libelleResponsables(a.referents) }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="ku-muted">Aucun collaborateur pour ce filtre.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="ku-card-sub">Responsables : le premier nom de la case est le principal, les suivants sont ajoutés (ils voient l’agent et peuvent agir).
+        « ? » = nom non reconnu, non appliqué. Les rôles Admin, RH, Manager, RP… ne sont jamais changés par le fichier.</p>
+    </section>
+
+    @if (p.affectations.length) {
+      <section class="ku-card">
+        <h3 class="ku-card-title">4. Responsables sur leur pôle / cellule</h3>
+        <p class="ku-card-sub">Proposé quand le responsable est cité sur au moins la moitié des lignes du pôle ou de la cellule et que son rôle correspond.
+          Aucun titulaire en place n’est retiré.</p>
+        <ul class="olc-liste">
+          @for (f of p.affectations; track f.kind + f.cibleCle + f.responsableId) {
+            <li [class.ku-muted]="!f.aFaire">{{ f.responsable }} — {{ f.kind === 'ChefDeProjet' ? 'chef de projet' : f.kind === 'Superviseur' ? 'superviseur' : 'référent technique' }}
+              de {{ f.noeud }} ({{ f.lignes }}/{{ f.total }} lignes) : <b>{{ f.action }}</b></li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (p.nonApplique.length) {
+      <details class="ku-card olc-details">
+        <summary>Non appliqué ({{ p.nonApplique.length }})</summary>
+        <ul class="olc-liste olc-alertes">@for (m of p.nonApplique; track $index) { <li>{{ m }}</li> }</ul>
+      </details>
+    }
+  }
+
+  @if (journal(); as j) {
+    <section class="ku-card">
+      <h3 class="ku-card-title">Journal de l’application</h3>
+      <ul class="olc-liste">
+        @for (e of j.erreurs; track $index) { <li class="olc-ko">✗ {{ e }}</li> }
+        @for (l of j.lignes; track $index) { <li>✓ {{ l }}</li> }
+        @if (!j.lignes.length && !j.erreurs.length) { <li class="ku-muted">Rien à faire : tout était déjà en place.</li> }
+      </ul>
+    </section>
+  }
+</div>
