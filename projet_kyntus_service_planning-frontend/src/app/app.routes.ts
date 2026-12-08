@@ -345,6 +345,15 @@ export const routes: Routes = [
             .then((m) => m.OrganisationAdminComponent),
       },
       {
+        // v128 : mise à jour de l'organisation depuis la liste des collaborateurs (aperçu puis application).
+        path: 'organisation/liste-collaborateurs',
+        canActivate: [AuthGuard],
+        data: { roles: ROLE_SETS.adminRh, ouvertureIam: 'admin.organisation' },
+        loadComponent: () =>
+          import('./features/organisation-admin/liste-collaborateurs/organisation-liste-collaborateurs.component')
+            .then((m) => m.OrganisationListeCollaborateursComponent),
+      },
+      {
         // v32 : harmonisation sur le fichier de référence (Admin uniquement).
         path: 'organisation/harmonisation',
         canActivate: [AuthGuard],

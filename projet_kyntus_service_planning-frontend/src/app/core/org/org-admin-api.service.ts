@@ -1,6 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type {
+  LigneCollaborateur,
+  ResultatReorganisation,
+} from '../../features/organisation-admin/liste-collaborateurs/liste-collaborateurs.util';
 
 const directoryBase = '/api/directory';
 const orgBase = '/api/directory/org';
@@ -169,6 +173,18 @@ export class OrgAdminApiService {
       default:
         return `${orgBase}/structure/cellules/${enc(parentId)}/services/${enc(id)}`;
     }
+  }
+
+  /**
+   * v128 — Liste des collaborateurs : aperçu (appliquer = false, aucune écriture) ou application.
+   * Mêmes droits que l'écran Organisation.
+   */
+  reorganiserCollaborateurs(
+    lignes: LigneCollaborateur[],
+    appliquer: boolean,
+    correspondances: Record<string, string> = {},
+  ): Observable<ResultatReorganisation> {
+    return this.http.post<ResultatReorganisation>(`${orgBase}/reorganisation-collaborateurs`, { lignes, appliquer, correspondances });
   }
 }
 
