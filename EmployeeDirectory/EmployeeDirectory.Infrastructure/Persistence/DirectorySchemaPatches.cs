@@ -92,6 +92,7 @@ public static class DirectorySchemaPatches
             ALTER TABLE employees ADD COLUMN IF NOT EXISTS "IdTechnicien" integer NULL;
             ALTER TABLE employees ADD COLUMN IF NOT EXISTS "HtelCode" character varying(128) NULL;
             ALTER TABLE employees ADD COLUMN IF NOT EXISTS "HtelTechnicienName" character varying(256) NULL;
+            ALTER TABLE employees ADD COLUMN IF NOT EXISTS "ResponsablesSupplementaires" text NULL;
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_employees_IdTechnicien"
                 ON employees ("IdTechnicien")
                 WHERE "IdTechnicien" IS NOT NULL;

@@ -18,7 +18,17 @@ public record EmployeeDto(
     string? ReferentTechniqueId = null,
     EmployeeHrProfileDto? HrProfile = null,
     int? IdTechnicien = null,
-    string? HtelCode = null);
+    string? HtelCode = null,
+    ResponsablesSupplementairesDto? ResponsablesSupplementaires = null);
+
+/// <summary>
+/// v126 — Chefs de projet, superviseurs et référents techniques ajoutés au responsable principal.
+/// Dans une requête : null = inchangé ; listes vides = personne.
+/// </summary>
+public record ResponsablesSupplementairesDto(
+    IReadOnlyList<Guid>? ChefsDeProjet,
+    IReadOnlyList<Guid>? Superviseurs,
+    IReadOnlyList<Guid>? ReferentsTechniques);
 
 public record EmployeeHrProfileDto(
     DateOnly? DateNaissance,
@@ -162,7 +172,8 @@ public record CreateEmployeeRequest(
     Guid? SuperviseurId = null,
     Guid? ReferentTechniqueId = null,
     EmployeeHrProfileDto? HrProfile = null,
-    int? IdTechnicien = null);
+    int? IdTechnicien = null,
+    ResponsablesSupplementairesDto? ResponsablesSupplementaires = null);
 
 public record BulkCreateEmployeesRequest(IReadOnlyList<CreateEmployeeRequest> Items);
 
@@ -182,7 +193,8 @@ public record UpdateEmployeeRequest(
     Guid? SuperviseurId = null,
     Guid? ReferentTechniqueId = null,
     EmployeeHrProfileDto? HrProfile = null,
-    int? IdTechnicien = null);
+    int? IdTechnicien = null,
+    ResponsablesSupplementairesDto? ResponsablesSupplementaires = null);
 
 /// <summary>
 /// Détache un employé d'un périmètre organisationnel (pole / cellule / service).

@@ -1,5 +1,6 @@
 ﻿using EmployeeDirectory.Application.Abstractions;
 using EmployeeDirectory.Application.Dtos;
+using EmployeeDirectory.Domain.Entities;
 using EmployeeDirectory.Domain.Enums;
 using EmployeeDirectory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -83,10 +84,23 @@ public sealed class OrgResponsibilityResolver(DirectoryDbContext db) : IOrgRespo
             .Concat(polesActivite.Select(p => new { Kind = OrgAssignmentKind.ChefDeProjet, NodeId = p }))
             .ToList();
 
-        if (assignments.Count == 0)
-            return [];
+        // v126 : agents dont la fiche désigne l'acteur comme responsable ajouté (chef de projet, superviseur ou
+        // référent technique en plus du principal) : il les voit et agit sur eux, en plus de son périmètre.
+        var cle = actorId.ToString();
+        var set = (await db.Employees.AsNoTracking()
+                .Where(e => e.IsActive && e.ResponsablesSupplementaires != null && e.ResponsablesSupplementaires.Contains(cle))
+                .Select(e => new { e.Id, e.ResponsablesSupplementaires })
+                .ToListAsync(ct))
+            .Where(e => ResponsablesSupplementaires.Lire(e.ResponsablesSupplementaires).Contient(actorId))
+            .Select(e => e.Id)
+            .ToHashSet();
 
-        var set = new HashSet<Guid>();
+        if (assignments.Count == 0)
+        {
+            set.Remove(actorId);
+            return set.ToList();
+        }
+
         foreach (var a in assignments)
         {
             switch (a.Kind)

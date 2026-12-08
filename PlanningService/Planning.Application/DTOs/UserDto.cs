@@ -31,6 +31,8 @@
     public Guid? ChefDeProjetId { get; set; }
     public Guid? SuperviseurId { get; set; }
     public Guid? ReferentTechniqueId { get; set; }
+    /// <summary>v126 — Responsables ajoutés au principal (listes vides si personne).</summary>
+    public ResponsablesSupplementairesDto ResponsablesSupplementaires { get; set; } = new();
     public int? IdTechnicien { get; set; }
     public string? HtelCode { get; set; }
     public UserHrProfileDto? HrProfile { get; set; }
@@ -145,6 +147,8 @@ public class CreateUserDto
     public Guid? ChefDeProjetId { get; set; }
     public Guid? SuperviseurId { get; set; }
     public Guid? ReferentTechniqueId { get; set; }
+    /// <summary>v126 — Responsables ajoutés (null = inchangés).</summary>
+    public ResponsablesSupplementairesDto? ResponsablesSupplementaires { get; set; }
     public UserHrProfileDto? HrProfile { get; set; }
     public List<int> ManagedServiceIds { get; set; } = new();
     public Dictionary<string, string?> CustomFields { get; set; } = new();
@@ -165,6 +169,8 @@ public class UpdateUserDto
     public Guid? ChefDeProjetId { get; set; }
     public Guid? SuperviseurId { get; set; }
     public Guid? ReferentTechniqueId { get; set; }
+    /// <summary>v126 — Responsables ajoutés (null = inchangés).</summary>
+    public ResponsablesSupplementairesDto? ResponsablesSupplementaires { get; set; }
     public UserHrProfileDto? HrProfile { get; set; }
     public List<int> ManagedServiceIds { get; set; } = new();
     public Dictionary<string, string?> CustomFields { get; set; } = new();
@@ -174,4 +180,12 @@ public class ServiceSimpleDto
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string FloorName { get; set; } = string.Empty;
+}
+
+/// <summary>v126 — Chefs de projet, superviseurs et référents techniques ajoutés au responsable principal.</summary>
+public class ResponsablesSupplementairesDto
+{
+    public List<Guid> ChefsDeProjet { get; set; } = new();
+    public List<Guid> Superviseurs { get; set; } = new();
+    public List<Guid> ReferentsTechniques { get; set; } = new();
 }

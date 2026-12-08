@@ -26,6 +26,18 @@ internal static class DirectoryHrProfileHelper
             employee.ReferentTechniqueId = referentTechniqueId;
     }
 
+    /// <summary>
+    /// v126 — Responsables ajoutés (null = inchangés). Le principal de chaque rôle n'y figure jamais : il reste
+    /// seul N+1 et rattachement des primes.
+    /// </summary>
+    internal static void ApplyResponsablesSupplementaires(Employee employee, ResponsablesSupplementairesDto? dto)
+    {
+        if (dto is null) return;
+        employee.ResponsablesSupplementaires = ResponsablesSupplementaires.Depuis(
+            dto.ChefsDeProjet, dto.Superviseurs, dto.ReferentsTechniques,
+            employee.ChefDeProjetId, employee.SuperviseurId, employee.ReferentTechniqueId).EnJson();
+    }
+
     internal static async Task UpsertAsync(
         DirectoryDbContext db,
         IOutboxWriter outbox,

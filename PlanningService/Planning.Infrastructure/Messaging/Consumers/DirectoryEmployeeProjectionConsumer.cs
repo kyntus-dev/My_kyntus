@@ -135,6 +135,7 @@ public sealed class DirectoryEmployeeProjectionConsumer(
         await db.SaveChangesAsync(context.CancellationToken);
 
         await SyncManagerIdsAsync(user, msg.ChefDeProjetId, msg.SuperviseurId, msg.ReferentTechniqueId, context.CancellationToken);
+        await SyncSupplementairesAsync(user, msg, context.CancellationToken);
         await db.SaveChangesAsync(context.CancellationToken);
 
         if (reparerAnnuaire && directoryWrite is not null)
@@ -174,6 +175,31 @@ public sealed class DirectoryEmployeeProjectionConsumer(
         if (chefDeProjetId.HasValue) profile.ChefDeProjetId = chefDeProjetId;
         if (superviseurId.HasValue) profile.SuperviseurId = superviseurId;
         if (referentTechniqueId.HasValue) profile.ReferentTechniqueId = referentTechniqueId;
+        profile.UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>
+    /// v126 — Responsables ajoutés : l'annuaire envoie l'état complet ; un message d'une version antérieure
+    /// (listes absentes) ne change rien.
+    /// </summary>
+    private async Task SyncSupplementairesAsync(User user, DirectoryEmployeeChangedMessage msg, CancellationToken ct)
+    {
+        if (msg.ChefsDeProjetSupplementaires is null && msg.SuperviseursSupplementaires is null && msg.ReferentsTechniquesSupplementaires is null)
+            return;
+        var profile = db.UserHrProfiles.Local.FirstOrDefault(p => p.UserId == user.Id)
+                      ?? await db.UserHrProfiles.FirstOrDefaultAsync(p => p.UserId == user.Id, ct);
+        var json = ResponsablesSupplementaires.Depuis(
+            msg.ChefsDeProjetSupplementaires, msg.SuperviseursSupplementaires, msg.ReferentsTechniquesSupplementaires,
+            profile?.ChefDeProjetId ?? msg.ChefDeProjetId, profile?.SuperviseurId ?? msg.SuperviseurId,
+            profile?.ReferentTechniqueId ?? msg.ReferentTechniqueId).EnJson();
+        if (profile is null)
+        {
+            if (json is null) return;
+            profile = new UserHrProfile { UserId = user.Id };
+            db.UserHrProfiles.Add(profile);
+        }
+        if (profile.ResponsablesSupplementaires == json) return;
+        profile.ResponsablesSupplementaires = json;
         profile.UpdatedAt = DateTimeOffset.UtcNow;
     }
 

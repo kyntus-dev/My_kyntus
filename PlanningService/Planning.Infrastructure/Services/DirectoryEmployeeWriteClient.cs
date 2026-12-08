@@ -297,6 +297,8 @@ public sealed class DirectoryEmployeeWriteClient(
                     chefDeProjetId = hr?.ChefDeProjetId,
                     superviseurId = hr?.SuperviseurId,
                     referentTechniqueId = hr?.ReferentTechniqueId,
+                    // v126 : responsables ajoutés (état complet ; l'annuaire retire le principal s'il y figure).
+                    responsablesSupplementaires = hr is null ? null : SupplementairesPourAnnuaire(hr.ResponsablesSupplementaires),
                     hrProfile = hr is null ? null : new
                     {
                         hr.DateNaissance,
@@ -560,4 +562,11 @@ public sealed class DirectoryEmployeeWriteClient(
             or System.Net.HttpStatusCode.Conflict
             or System.Net.HttpStatusCode.NotFound
             or System.Net.HttpStatusCode.UnprocessableEntity);
+
+    /// <summary>v126 — Forme attendue par l'annuaire (ResponsablesSupplementairesDto).</summary>
+    private static object SupplementairesPourAnnuaire(string? json)
+    {
+        var r = ResponsablesSupplementaires.Lire(json);
+        return new { chefsDeProjet = r.ChefsDeProjet, superviseurs = r.Superviseurs, referentsTechniques = r.ReferentsTechniques };
+    }
 }
