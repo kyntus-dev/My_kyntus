@@ -39,6 +39,18 @@ export class DirectoryFacadeService {
     );
   }
 
+  /**
+   * v117 — Organisation limitée au périmètre du lecteur, filtrée par le serveur (écrans « Organisation » et
+   * « Contrats, pôles et cellules »). Admin, RH et « Voir les périmètres des autres encadrants » : tout.
+   * Pas de cache : chaque écran relit son périmètre.
+   */
+  getOrgOverviewPerimetre<T = unknown>(): Observable<T> {
+    return this.http.get<T>(`${orgOverviewUrl}/perimetre`, {
+      params: this.noCacheParams(),
+      headers: this.noCacheHeaders(),
+    });
+  }
+
   getEmployees<T = unknown>(): Observable<T> {
     return this.getOrRefresh('employees', () =>
       this.http.get<T>(employeesUrl, {

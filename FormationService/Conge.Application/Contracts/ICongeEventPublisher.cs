@@ -78,6 +78,26 @@ public interface ICongeEventPublisher
         CancellationToken ct = default)
         => Task.CompletedTask;
 
+    /// <summary>
+    /// v119 — congé validé dans HTEL, à venir ou en cours, repris automatiquement : Planning pose l'absence et
+    /// marque les journées des plannings existants, sans régénération ; personne n'est notifié. Sans effet par défaut.
+    /// </summary>
+    Task PublishCongeHtelAVenirAsync(
+        Guid employeId,
+        Guid demandeId,
+        DateTime dateDebut,
+        DateTime dateFin,
+        double nombreJours,
+        CancellationToken ct = default)
+        => Task.CompletedTask;
+
+    /// <summary>v119 — congé HTEL à venir retiré de HTEL : absence retirée, journées rendues. Sans effet par défaut.</summary>
+    Task PublishCongeHtelAVenirRetireAsync(
+        Guid employeId,
+        Guid demandeId,
+        CancellationToken ct = default)
+        => Task.CompletedTask;
+
     Task PublishCongeDemandeAsync(
         Guid employeId,
         Guid demandeId,

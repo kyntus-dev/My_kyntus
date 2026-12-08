@@ -3,6 +3,7 @@
 
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
+import { AuthGuard } from '../../guard/guards/auth';
 
 const routes: Routes = [
   // ── Liste des contrats ──
@@ -18,9 +19,11 @@ const routes: Routes = [
     redirectTo: '/notifications',
     pathMatch: 'full',
   },
-  // ── Nouveau contrat ──
+  // ── Nouveau contrat ── (v117 : « Contrats › Modifier »)
   {
     path: 'new',
+    canActivate: [AuthGuard],
+    data: { ouvertureIam: 'rh.contrats', capabilityVerb: 'Act' },
     loadComponent: () =>
       import('./pages/contract-form/contract-form.component')
         .then(m => m.ContractFormComponent)
@@ -32,9 +35,11 @@ const routes: Routes = [
       import('./pages/contract-detail/contract-detail.component')
         .then(m => m.ContractDetailComponent)
   },
-  // ── Modifier contrat ──
+  // ── Modifier contrat ── (v117 : « Contrats › Modifier »)
   {
     path: ':id/edit',
+    canActivate: [AuthGuard],
+    data: { ouvertureIam: 'rh.contrats', capabilityVerb: 'Act' },
     loadComponent: () =>
       import('./pages/contract-form/contract-form.component')
         .then(m => m.ContractFormComponent)

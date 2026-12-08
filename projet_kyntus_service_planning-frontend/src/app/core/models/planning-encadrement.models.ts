@@ -12,9 +12,25 @@ export interface PoleEncadrementDto {
 }
 
 export interface PolesEncadrementDto {
+  /** v116 — Plannings visibles : Encadrement (0), Formation (-1), Qualité (-2). */
   poles: PoleEncadrementDto[];
   peutModifier: boolean;
   peutConfigurer: boolean;
+  /** v116 — Admin : désigne les responsables des plannings Formation et Qualité. */
+  peutDesignerResponsables?: boolean;
+}
+
+/** v116 — Responsable (superviseur) d'un planning Formation / Qualité. */
+export interface ResponsableEncadrementDto {
+  userId: number;
+  nom: string;
+  role: string | null;
+}
+
+export interface ResponsablesEncadrementDto {
+  responsables: ResponsableEncadrementDto[];
+  /** Superviseurs qu'on peut désigner (Admin seulement). */
+  candidats: ResponsableEncadrementDto[];
 }
 
 export interface HoraireEncadrementDto {
@@ -36,6 +52,8 @@ export interface MembreEncadrementDto {
   groupeSamedi: number;
   /** v101 — Activité (cellule) de la personne dans le pôle : sa couleur dans le tableau. */
   activite?: string | null;
+  /** v116 — Horaire fixe (superviseurs) : tenu chaque jour travaillé, sans rotation. */
+  horaireFixeId?: number | null;
 }
 
 export interface CandidatEncadrementDto {
@@ -77,6 +95,8 @@ export interface LigneEncadrementDto {
   /** v101 — Horaire tenu cette semaine (rotation hebdomadaire) et celui de la dernière semaine travaillée. */
   horaireSemaineId?: number | null;
   horairePrecedentId?: number | null;
+  /** v116 — Le lecteur peut corriger cette ligne. */
+  modifiable?: boolean;
 }
 
 export interface AlerteEncadrementDto {
@@ -99,6 +119,11 @@ export interface SemaineEncadrementDto {
   finDeServiceId: number | null;
   /** Faux : un brouillon existe mais n'est pas encore publié pour ce lecteur. */
   visible: boolean;
+  /** v116 — Générer / publier et configurer ce planning. */
+  peutGenerer?: boolean;
+  peutConfigurer?: boolean;
+  /** v116 — Toutes les lignes sont affichées (sinon les effectifs par horaire ne sont pas montrés). */
+  complet?: boolean;
 }
 
 export interface CaseEncadrementRequest {

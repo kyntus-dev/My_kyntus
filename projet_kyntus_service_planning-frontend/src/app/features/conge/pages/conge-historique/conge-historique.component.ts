@@ -17,6 +17,7 @@ import { PlatformAccessService } from '../../../../core/platform-access/platform
 import { KyntusToastService } from '../../../../shared/components/ui/kyntus-toast.service';
 import { KyntusSessionService } from '../../../../core/session/kyntus-session.service';
 import { ImportHtelCongesComponent } from '../../components/import-htel/import-htel.component';
+import { SynchroHtelAVenirComponent } from '../../components/synchro-htel-a-venir/synchro-htel-a-venir.component';
 import {
   apercuModification,
   controlerModification,
@@ -64,7 +65,7 @@ const ORGANISATION_VIDE = {
 @Component({
   selector: 'app-conge-historique',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideIconComponent, KyntusSelectSyncDirective, KyntusPageHeaderComponent, BodyPortalDirective, ImportHtelCongesComponent],
+  imports: [CommonModule, FormsModule, LucideIconComponent, KyntusSelectSyncDirective, KyntusPageHeaderComponent, BodyPortalDirective, ImportHtelCongesComponent, SynchroHtelAVenirComponent],
   templateUrl: './conge-historique.component.html',
   styleUrls: ['./conge-historique.component.css'],
 })

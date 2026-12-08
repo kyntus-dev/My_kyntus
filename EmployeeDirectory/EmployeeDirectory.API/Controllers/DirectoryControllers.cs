@@ -208,6 +208,28 @@ public class DirectoryOrgController(
         return Ok(await mediator.Send(new GetOrgOverviewQuery(), ct));
     }
 
+    /// <summary>
+    /// v117 — Organisation limitée au périmètre du lecteur (écrans « Organisation » et « Contrats, pôles et
+    /// cellules ») : Admin, RH et « Voir les périmètres des autres encadrants » voient tout ; les autres,
+    /// les contrats, pôles, cellules et services dont ils ont la charge (Organisation RH), leurs agents, et
+    /// les nœuds parents pour situer. Le filtre est fait ici, côté serveur.
+    /// </summary>
+    [HttpGet("overview/perimetre")]
+    public async Task<ActionResult<OrgOverviewDto>> OverviewPerimetre(
+        [FromServices] IPerimetreOrganisationService perimetres, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "private, no-store, no-cache, must-revalidate";
+        Response.Headers.Pragma = "no-cache";
+        var vue = await mediator.Send(new GetOrgOverviewQuery(), ct);
+        var role = User.GetAuthRole() ?? "Employee";
+        if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase) || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase))
+            return Ok(vue);
+        var sujet = User.GetSubjectId();
+        var global = await mediator.Send(new EvaluatePolicyCommand(sujet ?? Guid.Empty, role, "perimetre.global.View", "platform", null), ct);
+        if (global.Allowed) return Ok(vue);
+        return Ok(FiltreOrganisation.Filtrer(vue, await perimetres.CalculerAsync(sujet, ct)));
+    }
+
     [HttpGet("assignments/as-of")]
     public async Task<ActionResult<OrgAssignmentAsOfDto>> AsOf([FromQuery] DateTime date, CancellationToken ct) =>
         Ok(await mediator.Send(new GetAssignmentsAsOfQuery(date), ct));
@@ -1064,6 +1086,64 @@ public class DirectoryHtelController(IHtelFusionService htelFusion) : Controller
 
     public sealed record HtelCorrespondanceCongesDto(
         Guid Id, string FirstName, string LastName, string Email, bool IsActive, int? IdTechnicien);
+
+    /// <summary>
+    /// v119 — Même correspondance, pour la synchronisation automatique des congés HTEL à venir (Conge.API,
+    /// sans utilisateur connecté). Réservée au service Congés : en-tête X-Conges-Htel-Key égal à la clé
+    /// <c>CongesHtel:CleInterne</c> ; clé non configurée = point d'accès fermé.
+    /// </summary>
+    [HttpGet("correspondance-conges/interne")]
+    [AllowAnonymous]
+    public async Task<ActionResult<IReadOnlyList<HtelCorrespondanceCongesDto>>> CorrespondanceCongesInterne(
+        [FromServices] EmployeeDirectory.Infrastructure.Persistence.DirectoryDbContext db,
+        [FromServices] IConfiguration configuration,
+        CancellationToken ct)
+    {
+        if (!CleCongesValide(configuration))
+            return Unauthorized();
+        return await CorrespondanceConges(db, ct);
+    }
+
+    /// <summary>
+    /// v121 — Fiche d'un collaborateur pour la synchronisation des congés HTEL sans utilisateur connecté (création
+    /// de sa fiche Congés). Même réponse que <c>GET api/directory/employees/{id}</c>, réservée au service Congés.
+    /// </summary>
+    [HttpGet("employe-interne/{id:guid}")]
+    [AllowAnonymous]
+    public async Task<ActionResult<EmployeeDto>> EmployeInterne(
+        Guid id, [FromServices] IMediator mediator, [FromServices] IConfiguration configuration, CancellationToken ct)
+    {
+        if (!CleCongesValide(configuration))
+            return Unauthorized();
+        var e = await mediator.Send(new GetEmployeeByIdQuery(id), ct);
+        return e is null ? NotFound() : Ok(e);
+    }
+
+    /// <summary>v121 — Même chose par e-mail (réservé au service Congés).</summary>
+    [HttpGet("employe-interne/par-email")]
+    [AllowAnonymous]
+    public async Task<ActionResult<EmployeeDto>> EmployeInterneParEmail(
+        [FromQuery] string email, [FromServices] IMediator mediator, [FromServices] IConfiguration configuration, CancellationToken ct)
+    {
+        if (!CleCongesValide(configuration))
+            return Unauthorized();
+        if (string.IsNullOrWhiteSpace(email))
+            return BadRequest(new { error = "email requis." });
+        var e = await mediator.Send(new GetEmployeeByEmailQuery(email.Trim()), ct);
+        return e is null ? NotFound() : Ok(e);
+    }
+
+    /// <summary>
+    /// v119 — En-tête X-Conges-Htel-Key égal à la clé <c>CongesHtel:CleInterne</c> ; clé non configurée = refus.
+    /// </summary>
+    private bool CleCongesValide(IConfiguration configuration)
+    {
+        var attendue = configuration["CongesHtel:CleInterne"]?.Trim();
+        var recue = Request.Headers["X-Conges-Htel-Key"].ToString().Trim();
+        return !string.IsNullOrEmpty(attendue) && recue.Length > 0
+               && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                   System.Text.Encoding.UTF8.GetBytes(attendue), System.Text.Encoding.UTF8.GetBytes(recue));
+    }
 
     [HttpGet("liaisons")]
     [Authorize(Roles = "Admin,RH")]

@@ -3,6 +3,11 @@ import type { ShiftConfigResponseNew, WeekShiftConfigResponse } from '../service
 export interface PlanningOverrideShiftOptions {
   weekday: ShiftConfigResponseNew[];
   saturday: ShiftConfigResponseNew[];
+  /**
+   * v120.1 — Choix offert sur la case du samedi (correction à la main) : les horaires du samedi d'abord,
+   * puis ceux de la semaine (ex. le shift de 10h), triés par heure de début, sans doublon.
+   */
+  saturdayChoix: ShiftConfigResponseNew[];
 }
 
 /**
@@ -15,8 +20,13 @@ export function planningOverrideShiftOptions(
 ): PlanningOverrideShiftOptions {
   const weekday = r?.shifts ?? [];
   const dedicatedSaturday = r?.saturdayShifts ?? [];
-  return {
-    weekday,
-    saturday: dedicatedSaturday.length > 0 ? dedicatedSaturday : weekday,
-  };
+  const saturday = dedicatedSaturday.length > 0 ? dedicatedSaturday : weekday;
+  const ids = new Set(saturday.map(s => s.id));
+  const parDebut = (a: ShiftConfigResponseNew, b: ShiftConfigResponseNew) =>
+    (a.startTime ?? '').localeCompare(b.startTime ?? '') || a.id - b.id;
+  const saturdayChoix = [
+    ...[...saturday].sort(parDebut),
+    ...weekday.filter(s => !ids.has(s.id)).sort(parDebut),
+  ];
+  return { weekday, saturday, saturdayChoix };
 }

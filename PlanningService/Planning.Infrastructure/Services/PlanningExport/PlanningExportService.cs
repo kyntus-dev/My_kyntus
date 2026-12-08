@@ -47,6 +47,9 @@ public sealed class PlanningExportService(AppDbContext db, IPresenceService pres
                 Debut = a.SubServiceShiftConfig != null ? (TimeOnly?)a.SubServiceShiftConfig.StartTime : a.Shift != null ? (TimeOnly?)a.Shift.StartTime : null,
                 Heures = a.SubServiceShiftConfig != null ? (int?)a.SubServiceShiftConfig.WorkHours : null,
                 Pause = a.SubServiceShiftConfig != null ? (int?)a.SubServiceShiftConfig.BreakDurationMinutes : null,
+                // v120 — horaires saisis à la main (samedi).
+                a.HeureDebutManuelle,
+                a.HeureFinManuelle,
             })
             .ToListAsync(ct);
         var parJour = affectations
@@ -89,6 +92,10 @@ public sealed class PlanningExportService(AppDbContext db, IPresenceService pres
                         return new PlanningExportJourDto(jour, "Congé", null, null, 0, true, false, a.IsReinforcement);
                     if (a.IsHoliday)
                         return new PlanningExportJourDto(jour, "Férié", null, null, 0, false, true, a.IsReinforcement);
+                    if (a.HeureDebutManuelle is { } md && a.HeureFinManuelle is { } mf)
+                        return new PlanningExportJourDto(
+                            jour, a.Libelle, md.ToString("HH:mm"), mf.ToString("HH:mm"),
+                            HorairesSamediManuels.MinutesTravaillees(md, mf, a.Pause ?? 0), false, false, a.IsReinforcement);
                     var minutes = a.IsHalfDaySaturday ? 4 * 60 : (a.Heures ?? 0) * 60;
                     var fin = a.Debut is { } d && minutes > 0
                         ? d.AddMinutes(minutes + (a.IsHalfDaySaturday ? 0 : a.Pause ?? 0))

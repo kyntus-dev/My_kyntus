@@ -15,6 +15,7 @@ public sealed class OrgWriteAccessAttribute() : TypeFilterAttribute(typeof(OrgWr
 
 public sealed class OrgWriteAccessFilter(
     IIamReadService iam,
+    IPerimetreOrganisationService perimetres,
     ILogger<OrgWriteAccessFilter> logger) : IAsyncActionFilter
 {
     public const string ManageUsersAction = "users:manage";
@@ -54,7 +55,18 @@ public sealed class OrgWriteAccessFilter(
                 // et le serveur suivent la même règle.
                 if (await iam.EvaluateAsync(subject, role, OrganisationAgirAction, "platform", null, http.RequestAborted))
                 {
-                    await next();
+                    // v117 — Hors Admin / RH / « Voir les périmètres des autres encadrants » : seulement les
+                    // pôles, cellules et services de son périmètre (Organisation RH).
+                    if (await iam.EvaluateAsync(subject, role, "perimetre.global.View", "platform", null, http.RequestAborted)
+                        || await DansLePerimetreAsync(context, subject, http.RequestAborted))
+                    {
+                        await next();
+                        return;
+                    }
+                    context.Result = new ObjectResult(new { error = "Ce nœud n'est pas dans votre périmètre (Organisation RH)." })
+                    {
+                        StatusCode = StatusCodes.Status403Forbidden,
+                    };
                     return;
                 }
 
@@ -84,6 +96,25 @@ public sealed class OrgWriteAccessFilter(
         {
             StatusCode = StatusCodes.Status403Forbidden,
         };
+    }
+
+    /// <summary>Clés de route qui désignent un nœud de l'organisation.</summary>
+    private static readonly string[] ClesNoeud = ["poleId", "celluleId", "serviceId", "nodeId"];
+
+    /// <summary>
+    /// v117 — Tous les nœuds désignés par l'adresse sont dans le périmètre (complet). Sans nœud dans
+    /// l'adresse (création d'un pôle, regroupement…) : réservé à la vue globale.
+    /// </summary>
+    private async Task<bool> DansLePerimetreAsync(ActionExecutingContext context, Guid subject, CancellationToken ct)
+    {
+        var noeuds = ClesNoeud
+            .Select(k => context.RouteData.Values.TryGetValue(k, out var v) ? v?.ToString() : null)
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Select(v => v!)
+            .ToList();
+        if (noeuds.Count == 0) return false;
+        var p = await perimetres.CalculerAsync(subject, ct);
+        return noeuds.All(n => p.Poles.Contains(n) || p.Cellules.Contains(n) || p.Services.Contains(n));
     }
 
     private static bool IsAdminOrHr(string? role) =>

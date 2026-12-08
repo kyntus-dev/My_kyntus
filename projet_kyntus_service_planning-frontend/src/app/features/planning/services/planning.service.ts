@@ -178,6 +178,8 @@ export interface DayAssignment {
   shiftModeProfileId?: number | null;
   shiftModeTitle?: string | null;
   isModeOverride?: boolean;
+  /** v120 — horaires saisis à la main (samedi) : startTime / endTime sont les leurs. */
+  horairesManuels?: boolean;
 }
 
 export interface EmployeePlanning {
@@ -612,6 +614,11 @@ export interface OverrideSaturdayDto {
   newSubServiceShiftConfigId: number;
   weeklyPlanningId?:          number;
   userId?:                    number;
+  /** v120 — horaires saisis à la main pour ce samedi (« HH:mm »), les deux ou aucun. */
+  heureDebut?:                string | null;
+  heureFin?:                  string | null;
+  /** v120 — revenir à l'horaire prévu. */
+  effacerHorairesManuels?:    boolean;
 }
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•

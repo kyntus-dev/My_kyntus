@@ -76,6 +76,58 @@ public sealed class ImportHtelController(
         return Ok(new { debut = effectif.ToString("yyyy-MM-dd") });
     }
 
+    /// <summary>
+    /// v119 — Congés validés dans HTEL, à venir ou en cours, absents de MyKyntus : aperçu (ne modifie rien).
+    /// </summary>
+    [HttpGet("a-venir/apercu")]
+    public Task<IActionResult> AVenirApercu(CancellationToken ct) => SynchroAVenirAsync(false, ct);
+
+    /// <summary>
+    /// v119 — Synchronise maintenant : congés HTEL à venir repris (soldes déduits, absence au planning sans
+    /// régénération, aucune notification), congés retirés de HTEL retirés. Relançable sans doublon.
+    /// </summary>
+    [HttpPost("a-venir")]
+    public Task<IActionResult> AVenirSynchroniser(CancellationToken ct) => SynchroAVenirAsync(true, ct);
+
+    /// <summary>v119 — Synchronisation automatique activée ou non, et bilan de la dernière.</summary>
+    [HttpGet("a-venir/etat")]
+    public async Task<IActionResult> AVenirEtat(
+        [FromServices] Conge.Infrastructure.Persistence.CongeDbContext db, [FromServices] IConfiguration configuration, CancellationToken ct) =>
+        Ok(await SynchroHtelParametres.EtatAsync(db, !string.IsNullOrWhiteSpace(configuration["CongesHtel:CleInterne"]), ct));
+
+    /// <summary>v119 — Active ou coupe la synchronisation automatique (toutes les 4 heures).</summary>
+    [HttpPut("a-venir/auto")]
+    public async Task<IActionResult> AVenirAuto(
+        [FromQuery] bool actif, [FromServices] Conge.Infrastructure.Persistence.CongeDbContext db,
+        [FromServices] IConfiguration configuration, CancellationToken ct)
+    {
+        await SynchroHtelParametres.DefinirAutoAsync(db, actif, ct);
+        logger.LogInformation("Synchro automatique des congés HTEL à venir {Etat} par {Acteur}.", actif ? "activée" : "coupée", User.GetEmail());
+        return Ok(await SynchroHtelParametres.EtatAsync(db, !string.IsNullOrWhiteSpace(configuration["CongesHtel:CleInterne"]), ct));
+    }
+
+    private async Task<IActionResult> SynchroAVenirAsync(bool appliquer, CancellationToken ct)
+    {
+        var acteurId = User.GetSubjectId() ?? Guid.Empty;
+        var email = User.GetEmail();
+        var acteur = await employes.GetByEmployeIdOrEmailAsync(acteurId, email, ct);
+        var nom = acteur?.NomComplet is { Length: > 0 } n ? n : email ?? "RH";
+        try
+        {
+            return Ok(await import.SynchroniserAVenirAsync(appliquer, false, acteur?.EmployeId ?? acteurId, nom, ct));
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning(ex, "Synchro HTEL : service distant injoignable.");
+            return StatusCode(StatusCodes.Status502BadGateway, new { message = "HTEL ou l'annuaire ne répond pas : rien n'a été modifié." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            logger.LogWarning(ex, "Synchro HTEL : {Message}", ex.Message);
+            return StatusCode(StatusCodes.Status502BadGateway, new { message = ex.Message + " Rien n'a été modifié." });
+        }
+    }
+
     [HttpPost("annuler")]
     public async Task<IActionResult> Annuler(CancellationToken ct)
     {

@@ -158,6 +158,12 @@ selectedHolidayShiftId      = 0;
   selectedSaturdayAction       = ''; // 'work' = OFF → faire travailler | 'off' = WORK → mettre OFF
   selectedSaturdayShiftId      = 0;
   savingSaturday               = false;
+  // v120 — horaires saisis à la main sur la case du samedi
+  saturdayChoixShifts: any[]   = [];  // v120.1 — horaires du samedi puis ceux de la semaine (ex. 10h)
+  saisieManuelleSamedi         = false;
+  heureDebutSamedi             = '';
+  heureFinSamedi               = '';
+  horairesManuelsActuels       = false;
   private currentSubServiceId  = 0;
   saturdayShiftConfigs: any[]  = [];  // ✅ alias de weekShiftConfigs pour le modal samedi
 
@@ -290,6 +296,7 @@ selectedHolidayShiftId      = 0;
     const opts = planningOverrideShiftOptions(r);
     this.weekShiftConfigs = opts.weekday;
     this.saturdayShiftConfigs = opts.saturday;
+    this.saturdayChoixShifts = opts.saturdayChoix;
     this.cdr.detectChanges();
   }
 
@@ -1357,6 +1364,12 @@ selectedHolidayShiftId      = 0;
     this.selectedSaturdayAssignmentId = assignment?.assignmentId ?? 0;
     this.selectedSaturdayAction       = assignment && !assignment.isOnLeave ? 'off' : 'work';
     this.selectedSaturdayShiftId      = 0;
+    // v120 — horaires de la case (saisis à la main ou ceux de l'horaire) proposés pour une saisie manuelle.
+    const travaille = !!assignment && !assignment.isOnLeave && !assignment.isHoliday;
+    this.horairesManuelsActuels       = travaille && !!assignment?.horairesManuels;
+    this.saisieManuelleSamedi         = this.horairesManuelsActuels;
+    this.heureDebutSamedi             = travaille ? (assignment?.startTime ?? '') : '';
+    this.heureFinSamedi               = travaille ? (assignment?.endTime ?? '') : '';
     this.showSaturdayOverride         = true;
 
     if (this.saturdayShiftConfigs.length === 0 && this.planning.subServiceId && this.planning.weekCode) {
@@ -1406,16 +1419,19 @@ selectedHolidayShiftId      = 0;
  
   } else {
     // OFF → WORK
-    if (!this.selectedSaturdayShiftId) {
+    if (!this.samediPretATravailler) {
       this.savingSaturday = false;
       return;
     }
  
+    const manuel = this.saisieManuelleSamedi && !!this.heureDebutSamedi && !!this.heureFinSamedi;
     this.planningService.overrideSaturdayShift({
       shiftAssignmentId:          this.selectedSaturdayAssignmentId,
       newSubServiceShiftConfigId: this.selectedSaturdayShiftId,
       weeklyPlanningId:           this.planning.id,
-      userId:                     this.selectedSaturdayEmployeeId
+      userId:                     this.selectedSaturdayEmployeeId,
+      heureDebut:                 manuel ? this.heureDebutSamedi : null,
+      heureFin:                   manuel ? this.heureFinSamedi : null
     }).subscribe({
       next: () => {
         // Sauvegarder dans l'historique
@@ -1438,6 +1454,54 @@ selectedHolidayShiftId      = 0;
     });
   }
 }
+
+  /** v120 — « Faire travailler » : un shift choisi, ou des horaires saisis à la main. */
+  get samediPretATravailler(): boolean {
+    return !!this.selectedSaturdayShiftId
+      || (this.saisieManuelleSamedi && !!this.heureDebutSamedi && !!this.heureFinSamedi);
+  }
+
+  /**
+   * v120.1 — Agent qui travaille ce samedi : changer de shift (liste complète, ex. 10h) et/ou saisir les
+   * horaires à la main. Sans shift choisi, le shift le plus proche des heures saisies est retenu.
+   */
+  get samediModifiable(): boolean {
+    const manuelComplet = this.saisieManuelleSamedi && !!this.heureDebutSamedi && !!this.heureFinSamedi;
+    const retourPrevu = this.horairesManuelsActuels && !this.saisieManuelleSamedi;
+    return !!this.selectedSaturdayShiftId || manuelComplet || retourPrevu;
+  }
+
+  enregistrerHorairesSamedi(effacer = false): void {
+    if (!this.planning) return;
+    const manuel = !effacer && this.saisieManuelleSamedi && !!this.heureDebutSamedi && !!this.heureFinSamedi;
+    const shift = effacer ? 0 : this.selectedSaturdayShiftId;
+    const retour = effacer || (!manuel && !shift && this.horairesManuelsActuels);
+    if (!manuel && !shift && !retour) return;
+    this.savingSaturday = true;
+    this.error          = '';
+    this.planningService.overrideSaturdayShift({
+      shiftAssignmentId:          this.selectedSaturdayAssignmentId,
+      newSubServiceShiftConfigId: shift,
+      weeklyPlanningId:           this.planning.id,
+      userId:                     this.selectedSaturdayEmployeeId,
+      heureDebut:                 manuel ? this.heureDebutSamedi : null,
+      heureFin:                   manuel ? this.heureFinSamedi : null,
+      effacerHorairesManuels:     retour && !shift
+    }).subscribe({
+      next: () => {
+        this.savingSaturday       = false;
+        this.showSaturdayOverride = false;
+        this.afterManualOverride(retour && !shift
+          ? 'Samedi revenu à l’horaire prévu — validez pour republier.'
+          : 'Samedi modifié — validez pour republier.');
+      },
+      error: err => {
+        this.savingSaturday = false;
+        this.error = `Erreur : ${err.error?.message ?? 'Erreur serveur'}`;
+        this.cdr.detectChanges();
+      }
+    });
+  }
 
   private getSubServiceIdFromPlanning(): number {
     return this.planning?.subServiceId ?? 0;
