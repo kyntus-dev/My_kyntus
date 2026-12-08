@@ -6,11 +6,15 @@ import { readStoredAccessToken, readStoredRefreshToken } from './kyntus-auth-tok
 import { currentAppReturnUrl } from './kyntus-return-url.util';
 import { KyntusToastService } from '../../shared/components/ui/kyntus-toast.service';
 import { KyntusFormDraftService } from '../drafts/kyntus-form-draft.service';
+import {
+  KYNTUS_DERNIERE_ACTIVITE_KEY,
+  KYNTUS_IDLE_SILENCE_MS,
+  KYNTUS_IDLE_WARNING_MS,
+  silenceRestantMs,
+} from './kyntus-idle.util';
 
-/** Silence avant avertissement (activité réelle : souris, clavier, scroll, navigation…). */
-export const KYNTUS_IDLE_SILENCE_MS = 5 * 60_000;
-/** Durée de l’avertissement avant déconnexion. */
-export const KYNTUS_IDLE_WARNING_MS = 60_000;
+export { KYNTUS_IDLE_SILENCE_MS, KYNTUS_IDLE_WARNING_MS } from './kyntus-idle.util';
+
 /** Throttle des events d’activité (évite de reset le timer à chaque pixel). */
 const ACTIVITY_THROTTLE_MS = 1_000;
 
@@ -55,6 +59,11 @@ export class KyntusIdleLogoutService {
         window.addEventListener(evt, this.onActivity, { passive: true, capture: true });
       }
 
+      // v127 : activité dans un autre onglet → ce compte-ci repart aussi (sans réécrire, pas de ping-pong).
+      window.addEventListener('storage', (ev: StorageEvent) => {
+        if (ev.key === KYNTUS_DERNIERE_ACTIVITE_KEY && ev.newValue) this.rearmer();
+      });
+
       // Cache navigateur (bfcache) : après déconnexion, Retour ne doit pas restaurer la SPA.
       window.addEventListener('pageshow', (ev: PageTransitionEvent) => {
         if (ev.persisted && !this.hasSession()) {
@@ -75,6 +84,11 @@ export class KyntusIdleLogoutService {
     }
 
     this.lastBumpAt = Date.now();
+    try {
+      localStorage.setItem(KYNTUS_DERNIERE_ACTIVITE_KEY, String(this.lastBumpAt));
+    } catch {
+      // stockage indisponible : la minuterie de cet onglet suffit
+    }
 
     if (this.warningActive) {
       this.warningActive = false;
@@ -97,8 +111,40 @@ export class KyntusIdleLogoutService {
     this.bump();
   }
 
+  /** Activité vue dans un autre onglet : avertissement retiré, minuterie relancée. */
+  private rearmer(): void {
+    if (!this.hasSession()) return;
+    if (this.warningActive) {
+      this.warningActive = false;
+      this.zone.run(() => this.toast.dismiss());
+    }
+    this.clearTimers();
+    this.zone.runOutsideAngular(() => {
+      this.silenceTimer = setTimeout(() => this.onSilenceElapsed(), Math.max(1_000, this.restant() || KYNTUS_IDLE_SILENCE_MS));
+    });
+  }
+
+  /** Silence restant d'après la dernière activité de tous les onglets. */
+  private restant(): number {
+    let partagee = 0;
+    try {
+      partagee = Number(localStorage.getItem(KYNTUS_DERNIERE_ACTIVITE_KEY) ?? 0);
+    } catch {
+      partagee = 0;
+    }
+    return silenceRestantMs(Math.max(partagee, this.lastBumpAt), Date.now());
+  }
+
   private onSilenceElapsed(): void {
     if (!this.hasSession()) return;
+    // v127 : un autre onglet a servi entre-temps → pas d'avertissement, on attend la suite.
+    const reste = this.restant();
+    if (reste > 1_000) {
+      this.zone.runOutsideAngular(() => {
+        this.silenceTimer = setTimeout(() => this.onSilenceElapsed(), reste);
+      });
+      return;
+    }
     this.warningActive = true;
     this.zone.run(() => {
       this.toast.info(
@@ -113,6 +159,10 @@ export class KyntusIdleLogoutService {
 
   private onIdle(): void {
     if (!this.hasSession()) return;
+    if (this.restant() > 1_000) {
+      this.rearmer();
+      return;
+    }
     this.warningActive = false;
     this.clearTimers();
     this.zone.run(() => {
