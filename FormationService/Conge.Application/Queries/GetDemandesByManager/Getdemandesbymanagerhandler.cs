@@ -82,7 +82,12 @@ public class GetDemandesByManagerHandler
                 request.ManagerId,
                 managedNodes is { Count: > 0 } ? managedNodes : null,
                 ct);
-            demandes = all.Where(d => d.Statut == StatutDemande.EnAttente);
+            // v143 : la file garde aussi les demandes déjà décidées (validées, refusées, transmises à la RH,
+            // annulées, suspendues) de l'année en cours et de la précédente : après « Valider », la demande
+            // passe dans l'onglet « Validées » au lieu de disparaître. Seules les demandes en attente restent
+            // actionnables (l'écran ne propose Valider / Refuser que sur elles ; le serveur le vérifie aussi).
+            var annee = DateTime.UtcNow.Year;
+            demandes = all.Where(d => FileSuivi.Garder(d.Statut, d.DateDebut, d.DateFin, annee)).ToList();
 
             // v118 — Chef de projet (RP) : ses pôles n'apparaissent ni comme cellules ni comme services ; ses
             // demandes à valider étaient donc absentes de sa file alors que le serveur l'autorisait à les
@@ -99,7 +104,19 @@ public class GetDemandesByManagerHandler
                     {
                         var deja = demandes.Select(d => d.Id).ToHashSet();
                         var duPerimetre = (await _demandeRepo.GetByStatutAsync(StatutDemande.EnAttente, ct))
-                            .Where(d => equipe.Contains(d.EmployeId) && !deja.Contains(d.Id));
+                            .Where(d => equipe.Contains(d.EmployeId) && !deja.Contains(d.Id))
+                            .ToList();
+                        // v143 : et les demandes décidées récentes de ce périmètre (onglets Validées / Refusées).
+                        var annee = DateTime.UtcNow.Year;
+                        foreach (var a in new[] { annee, annee - 1 })
+                        {
+                            foreach (var d in await _demandeRepo.GetByAnneeAsync(a, ct))
+                            {
+                                if (d.Statut == StatutDemande.EnAttente || !equipe.Contains(d.EmployeId)
+                                    || deja.Contains(d.Id) || duPerimetre.Any(x => x.Id == d.Id)) continue;
+                                if (FileSuivi.Garder(d.Statut, d.DateDebut, d.DateFin, annee)) duPerimetre.Add(d);
+                            }
+                        }
                         demandes = demandes.Concat(duPerimetre).ToList();
                     }
                 }
@@ -183,4 +200,16 @@ public class GetDemandesByManagerHandler
         return r.Equals("RH", StringComparison.OrdinalIgnoreCase)
             || r.Equals("Admin", StringComparison.OrdinalIgnoreCase);
     }
+}
+
+/// <summary>
+/// v143 — File de validation d'un responsable (superviseur, référent, chef de projet) : les demandes en
+/// attente, plus les demandes déjà décidées de l'année en cours et de la précédente (suivi « Validées »,
+/// « Refusées »…). Fonction pure, testée.
+/// </summary>
+public static class FileSuivi
+{
+    public static bool Garder(StatutDemande statut, DateTime debut, DateTime fin, int anneeCourante) =>
+        statut == StatutDemande.EnAttente
+        || debut.Year >= anneeCourante - 1 || fin.Year >= anneeCourante - 1;
 }
