@@ -101,6 +101,10 @@ public static class DependencyInjection
         services.AddScoped<Planning.Infrastructure.Services.Encadrement.PlanningEncadrementService>();
         services.AddMemoryCache();
         services.AddScoped<Planning.Application.Presence.IPresenceService, Planning.Infrastructure.Services.Presence.PresenceService>();
+        // v125 — reprise de l'historique du calendrier de présence HTEL (v2_api_commentaires.php).
+        services.AddScoped<Planning.Infrastructure.Services.Presence.ImportPresencesHtelService>();
+        services.AddHttpClient(Planning.Infrastructure.Services.Presence.ImportPresencesHtelService.ClientHttp,
+            c => c.Timeout = TimeSpan.FromSeconds(120));
         services.AddScoped<Planning.Application.Presence.IPresenceSuiviService, Planning.Infrastructure.Services.Presence.PresenceSuiviService>();
         // v48 : bibliothèque Process Bytel (procédures partagées aux agents).
         services.AddScoped<Planning.Application.Presence.IProcessDocumentService, Planning.Infrastructure.Services.Presence.ProcessDocumentService>();
