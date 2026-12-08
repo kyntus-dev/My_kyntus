@@ -26,6 +26,8 @@ public sealed class DirectoryEmployeeProjectionConsumer(
             return;
         }
 
+        // v133 : unité avant / après, pour recopier les horaires dans une unité nouvelle qui n'en a pas.
+        int? uniteAvant = null;
         var user = await db.Users
             .Include(u => u.Role)
             .FirstOrDefaultAsync(u => u.Guid == msg.EmployeeId, context.CancellationToken);
@@ -105,6 +107,7 @@ public sealed class DirectoryEmployeeProjectionConsumer(
                     roleChanged = true;
                 }
             }
+            uniteAvant = user.SubServiceId;
             if (!string.IsNullOrWhiteSpace(msg.ServiceId))
             {
                 // v51 : service de référence (déterministe même en cas de doublon dans le miroir).
@@ -133,6 +136,21 @@ public sealed class DirectoryEmployeeProjectionConsumer(
         }
 
         await db.SaveChangesAsync(context.CancellationToken);
+
+        if (uniteAvant is not null && user.SubServiceId is not null && uniteAvant != user.SubServiceId)
+        {
+            try
+            {
+                var copies = await HorairesUnite.CopierSiVideAsync(db, uniteAvant, user.SubServiceId, context.CancellationToken);
+                if (copies > 0)
+                    logger.LogInformation("Unité {Cible} sans horaires : {Nombre} horaire(s) recopié(s) depuis {Source} (arrivée de {Email}).",
+                        user.SubServiceId, copies, uniteAvant, user.Email);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Horaires non recopiés vers l'unité {Cible}.", user.SubServiceId);
+            }
+        }
 
         await SyncManagerIdsAsync(user, msg.ChefDeProjetId, msg.SuperviseurId, msg.ReferentTechniqueId, context.CancellationToken);
         await SyncSupplementairesAsync(user, msg, context.CancellationToken);

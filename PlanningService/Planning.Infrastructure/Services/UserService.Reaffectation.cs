@@ -287,6 +287,16 @@ public partial class UserService
         _context.ReaffectationsAgents.Add(ligne);
         await _context.SaveChangesAsync(ct);
 
+        // v133 : unité de destination sans horaires (nouvelle) → horaires de l'unité quittée recopiés.
+        if (changeService)
+        {
+            try { await HorairesUnite.CopierSiVideAsync(_context, ancienId, cible?.Id, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Horaires non recopiés vers l'unité {Cible}.", cible?.Id);
+            }
+        }
+
         // Nouveau poste : rôle de connexion (menu, droits) aligné tout de suite.
         if (nouveauRole is not null)
         {
