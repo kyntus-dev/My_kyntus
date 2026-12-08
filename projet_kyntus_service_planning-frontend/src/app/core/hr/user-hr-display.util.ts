@@ -188,6 +188,32 @@ export function resolveEmployeeName(
   return emp ? `${emp.firstName} ${emp.lastName}`.trim() : guid;
 }
 
+/**
+ * v128 — Responsable principal puis responsables ajoutés (v126), séparés par une virgule :
+ * « Asmae RAMDANI, Salah Eddine ZEMMOURI ». Sans doublon ; « — » si personne.
+ */
+export function resolveResponsablesNames(
+  employees: readonly { id: string; firstName: string; lastName: string }[],
+  principal: string | null | undefined,
+  ajoutes: readonly string[] | null | undefined,
+): string {
+  const vus = new Set<string>();
+  const noms: string[] = [];
+  for (const id of [principal, ...(ajoutes ?? [])]) {
+    const cle = (id ?? '').trim().toLowerCase();
+    if (!cle || vus.has(cle)) continue;
+    vus.add(cle);
+    noms.push(resolveEmployeeName(employees, id));
+  }
+  return noms.length ? noms.join(', ') : '—';
+}
+
+/** Libellé au pluriel quand il y a plusieurs responsables du même rôle. */
+function libelleResponsables(singulier: string, pluriel: string, principal: string | null | undefined, ajoutes: readonly string[] | null | undefined): string {
+  const n = new Set([principal, ...(ajoutes ?? [])].map((x) => (x ?? '').trim().toLowerCase()).filter(Boolean)).size;
+  return n > 1 ? pluriel : singulier;
+}
+
 export function buildEmployeeDetailSections(
   user: User,
   options: {
@@ -197,6 +223,7 @@ export function buildEmployeeDetailSections(
   } = {},
 ): EmployeeDetailSection[] {
   const mentors = options.mentorEmployees ?? [];
+  const sup = user.responsablesSupplementaires;
   const hr = user.hrProfile;
   const allHr = buildCompleteHrProfileDisplayRows(hr);
 
@@ -227,18 +254,19 @@ export function buildEmployeeDetailSections(
       id: 'mentors',
       title: 'Responsables hiérarchiques',
       description: 'Encadrement explicite renseigné sur la fiche employé.',
+      // v128 : le principal puis les responsables ajoutés (v126).
       rows: [
         {
-          label: 'Chef de projet',
-          value: resolveEmployeeName(mentors, user.chefDeProjetId),
+          label: libelleResponsables('Chef de projet', 'Chefs de projet', user.chefDeProjetId, sup?.chefsDeProjet),
+          value: resolveResponsablesNames(mentors, user.chefDeProjetId, sup?.chefsDeProjet),
         },
         {
-          label: 'Superviseur',
-          value: resolveEmployeeName(mentors, user.superviseurId),
+          label: libelleResponsables('Superviseur', 'Superviseurs', user.superviseurId, sup?.superviseurs),
+          value: resolveResponsablesNames(mentors, user.superviseurId, sup?.superviseurs),
         },
         {
-          label: 'Référent technique',
-          value: resolveEmployeeName(mentors, user.referentTechniqueId),
+          label: libelleResponsables('Référent technique', 'Référents techniques', user.referentTechniqueId, sup?.referentsTechniques),
+          value: resolveResponsablesNames(mentors, user.referentTechniqueId, sup?.referentsTechniques),
         },
       ],
     },

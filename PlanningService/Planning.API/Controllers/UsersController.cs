@@ -242,6 +242,16 @@ public class UsersController(
     private bool IsHrOrAdminConnected() =>
         IsHrOrAdmin(User.GetAuthRole() ?? string.Empty);
 
+    /// <summary>v128 — Lecture de la fiche : périmètre habituel, ou responsable ajouté sur la fiche (v126).</summary>
+    private async Task<bool> CanReadUserAsync(int targetUserId, CancellationToken ct)
+    {
+        if (await CanAccessUserAsync(targetUserId, ct)) return true;
+        var authUserId = User.GetAuthUserId();
+        return IsScopedManager(User.GetAuthRole() ?? string.Empty)
+               && authUserId is > 0
+               && await userService.EstResponsableAjouteAsync(authUserId.Value, targetUserId, ct);
+    }
+
     private async Task<bool> CanAccessUserAsync(int targetUserId, CancellationToken ct)
     {
         if (IsHrOrAdminConnected())
@@ -384,7 +394,7 @@ public class UsersController(
     [HttpGet("{id}")]
     public async Task<ActionResult<UserDto>> GetById(int id, CancellationToken ct)
     {
-        if (!await CanAccessUserAsync(id, ct))
+        if (!await CanReadUserAsync(id, ct))
             return Forbid();
 
         var user = await userService.GetUserByIdAsync(id);

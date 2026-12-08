@@ -25,3 +25,10 @@ Endpoint : `POST /api/directory/org/reorganisation-collaborateurs` `{ lignes, ap
 
 Écritures : uniquement via `IDirectoryWriteService` (mêmes événements que l'écran Organisation et la fiche). Elles sont
 reprises par le Planning, les Congés, les Primes et Auth. Les fiches sont mises à jour sans appel HTEL ni profil RH.
+
+## Responsables ajoutés visibles partout
+- Fiche employé (Responsables hiérarchiques) : le principal puis les ajoutés (« Asmae RAMDANI, Salah Eddine ZEMMOURI »),
+  avec le libellé au pluriel quand ils sont plusieurs.
+- Planning : « Mon équipe » (liste des agents du responsable) et l'ouverture de la fiche en lecture incluent les agents
+  dont la fiche le désigne comme responsable ajouté. Les droits de modification ne changent pas.
+- Déjà couverts par la v126 : congés (équipe, validation) et présences.
