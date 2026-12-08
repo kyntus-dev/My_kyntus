@@ -32,7 +32,8 @@ public sealed record SynchroHtelAVenirRapport(
     IReadOnlyList<ImportHtelPersonne> NonRattachees,
     IReadOnlyList<string> Erreurs,
     DateTime? DepuisLe = null,
-    int Reconfirmes = 0);
+    int Reconfirmes = 0,
+    IReadOnlyList<CongeHtelAVenir>? Reattribues = null);
 
 /// <summary>v119 — Dernière synchronisation enregistrée (affichée aux RH).</summary>
 public sealed record SynchroHtelAVenirEtat(bool Auto, bool CleInterne, DateTime? DerniereLe, bool? DerniereAutomatique,
@@ -282,9 +283,34 @@ public sealed partial class ImportCongesHtelService
             }
         }
 
+        // ── v124 : périodes portées par un autre agent que celui de la liaison HTEL (liaison corrigée après la
+        // reprise, liaisons inversées) : retirées de cet agent, puis reprises ci-dessous chez le bon. ──────────
+        var proprietaires = PlanRattachementHtel.ProprietairesParLiaison(agents.Select(a => (a.Id, a.IdTechnicien)));
+        var liensAgents = await LireLiensAgentsAsync(ct);
+        var malRattaches = PlanRattachementHtel.MalRattaches(liensAgents, proprietaires, debutFenetre);
+        var anciensMalRattaches = PlanRattachementHtel.MalRattaches(liensAgents, proprietaires, DateTime.MinValue).Count - malRattaches.Count;
+        if (anciensMalRattaches > 0)
+            erreurs.Add($"{anciensMalRattaches} congé(s) HTEL terminé(s) avant le {debutFenetre:dd/MM/yyyy} rattaché(s) à un autre agent que celui de la liaison HTEL : "
+                        + "hors de la fenêtre de synchronisation, non déplacé(s) (à revoir avec la reprise de l'historique).");
+        var reattribues = new List<CongeHtelAVenir>();
+        var horsRattachement = new HashSet<Guid>();
+        if (malRattaches.Count > 0)
+        {
+            var nomsAgents = agents.GroupBy(a => a.Id).ToDictionary(g => g.Key, g => $"{g.First().LastName} {g.First().FirstName}".Trim());
+            var idsMal = malRattaches.Select(l => l.DemandeId).ToList();
+            var joursMal = await db.DemandeConges.AsNoTracking().Where(d => idsMal.Contains(d.Id))
+                .ToDictionaryAsync(d => d.Id, d => d.NombreJours, ct);
+            reattribues = DecrireReattributions(malRattaches, proprietaires, nomsAgents, joursMal);
+            if (!appliquer || await RetirerMalRattachesAsync(malRattaches, erreurs, ct))
+                horsRattachement = idsMal.ToHashSet();
+            else
+                reattribues.Clear();
+        }
+
         var liens = (await db.Database.SqlQuery<LienSynchroSql>($"""
                 SELECT "HtelId", "Du"::timestamp AS "Du", "Au"::timestamp AS "Au", "DemandeId", "Synchro" FROM conges_htel_importes
                 """).ToListAsync(ct))
+            .Where(l => !horsRattachement.Contains(l.DemandeId))
             .Select(l => new PlanSynchroHtel.Lien(l.HtelId, l.Du.Date, l.Au.Date, l.DemandeId, l.Synchro))
             .ToList();
         var employes = aVenir.Select(p => p.EmployeId).Distinct().ToList();
@@ -331,7 +357,7 @@ public sealed partial class ImportCongesHtelService
         var retires = plan.Retraits
             .Select(l => nomsRetraits.TryGetValue(l.DemandeId, out var c) ? c : new CongeHtelAVenir($"HTEL {l.HtelId}", l.Du, l.Au, 0))
             .ToList();
-        if (appliquer && (ajoutes.Count > 0 || retires.Count > 0))
+        if (appliquer && (ajoutes.Count > 0 || retires.Count > 0 || reattribues.Count > 0))
             logger.LogInformation("Synchro HTEL ({Mode}) : {A} congé(s) à venir ajouté(s), {R} retiré(s).",
                 automatique ? "auto" : acteurNom, ajoutes.Count, retires.Count);
 
@@ -343,7 +369,8 @@ public sealed partial class ImportCongesHtelService
             nonRattachees.Where(n => fichesAVenir.Contains(n.HtelId)).OrderBy(n => n.Nom).ToList(),
             erreurs,
             debutFenetre,
-            reconfirmes);
+            reconfirmes,
+            reattribues);
     }
 
     /// <summary>

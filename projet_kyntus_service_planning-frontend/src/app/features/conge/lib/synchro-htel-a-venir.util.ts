@@ -22,6 +22,8 @@ export interface SynchroHtelAVenirRapport {
   depuisLe?: string | null;
   /** v121 — congés déjà synchronisés renvoyés au planning (réconciliation). */
   reconfirmes?: number;
+  /** v124 — congés repris chez un autre agent que celui de la liaison HTEL, replacés chez le bon. */
+  reattribues?: CongeHtelAVenir[] | null;
 }
 
 export interface SynchroHtelAVenirEtat {
@@ -51,6 +53,7 @@ export function resumeAVenir(r: SynchroHtelAVenirRapport): { libelle: string; va
     { libelle: r.depuisLe ? `Périodes lues dans HTEL depuis le ${formatJour(r.depuisLe)} (agents rattachés)` : 'Périodes lues dans HTEL (agents rattachés)',
       valeur: `${r.periodesAVenir} sur ${r.fichesHtel} fiche(s)`, ton: 'neutre' },
     ...(r.appliquee && r.reconfirmes ? [{ libelle: 'Déjà synchronisés, renvoyés au planning', valeur: String(r.reconfirmes), ton: 'neutre' as const }] : []),
+    ...(r.reattribues?.length ? [{ libelle: r.appliquee ? 'Replacés chez le bon agent' : 'À replacer chez le bon agent', valeur: String(r.reattribues.length), ton: 'warn' as const }] : []),
     { libelle: 'Fiches avec congés à venir non rattachées', valeur: String(r.nonRattachees.length), ton: r.nonRattachees.length ? 'warn' : 'neutre' },
   ];
 }
