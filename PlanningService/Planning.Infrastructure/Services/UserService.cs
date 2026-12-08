@@ -952,9 +952,16 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
     public Task<ResetPasswordResultDto?> ResetPasswordAsync(int userId, CancellationToken ct = default) =>
         ResetPasswordAsync(userId, null, ct);
 
+    /// <summary>
+    /// v135 — « Mot de passe oublié » : mot de passe généré (envoyé par e-mail), et la personne devra choisir le
+    /// sien dès sa connexion, comme avec le mot de passe commun de première connexion.
+    /// </summary>
+    public Task<ResetPasswordResultDto?> ReinitialiserAvecChangementImposeAsync(int userId, CancellationToken ct = default) =>
+        ResetPasswordAsync(userId, null, ct, imposerChangement: true);
+
     /// <param name="motDePasseCommun">v131 — Mot de passe commun de première connexion (null : généré).
     /// La personne devra choisir le sien ; il n'est jamais renvoyé dans le résultat.</param>
-    private async Task<ResetPasswordResultDto?> ResetPasswordAsync(int userId, string? motDePasseCommun, CancellationToken ct)
+    private async Task<ResetPasswordResultDto?> ResetPasswordAsync(int userId, string? motDePasseCommun, CancellationToken ct, bool imposerChangement = false)
     {
         var user = await _context.Users
             .Include(u => u.Role)
@@ -979,7 +986,8 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
 
         // Le mot de passe Planning n'est changé qu'une fois le compte de connexion (Auth) à jour :
         // un échec côté Auth ne laisse plus deux mots de passe différents.
-        var auth = await ResetAuthPasswordAsync(user, password, ct, commun ? true : null);
+        var imposer = commun || imposerChangement;
+        var auth = await ResetAuthPasswordAsync(user, password, ct, imposer ? true : null);
         if (!auth.Ok && auth.Introuvable)
         {
             // Compte de connexion absent (jamais créé, ou supprimé) : on le recrée, ou on le
@@ -989,7 +997,7 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
                 user.Email, user.AuthUserId);
             auth = await ReprovisionnerAuthAsync(user, password, ct);
             // v131 — Compte recréé : le changement imposé est posé ensuite (même mot de passe).
-            if (auth.Ok && commun)
+            if (auth.Ok && imposer)
                 auth = await ResetAuthPasswordAsync(user, password, ct, true) is { Ok: true } pose ? pose with { Corrections = auth.Corrections } : auth;
         }
         if (!auth.Ok)

@@ -20,3 +20,8 @@
   mot de passe ; il n'est ni stocké ailleurs, ni renvoyé, ni affiché. Il fait 12 à 64 caractères (règle Auth inchangée).
 - À la connexion, le jeton porte `kyntus_doit_changer_mdp` : toutes les pages ramènent à « Changer mon mot de passe ».
   Une fois le mot de passe changé, l'indicateur est retiré, puis on se reconnecte.
+
+## v135 — « Mot de passe oublié » : changement imposé
+Le mot de passe envoyé par e-mail après « Mot de passe oublié » est provisoire : à la connexion, l'application
+impose « Changer mon mot de passe » (même mécanisme que le mot de passe commun, indicateur Auth v131).
+Les réinitialisations faites par Admin / RH (bouton « Régénérer ») ne changent pas.

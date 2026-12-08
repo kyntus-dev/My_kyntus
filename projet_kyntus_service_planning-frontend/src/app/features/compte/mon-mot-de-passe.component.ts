@@ -31,15 +31,15 @@ import { readJwtDoitChangerMotDePasse, readStoredAccessToken } from '../../core/
 
       @if (premiere) {
         <div class="mdp-alerte mdp-alerte--info">
-          Première connexion : vous vous êtes connecté(e) avec le mot de passe commun. Choisissez votre propre
-          mot de passe pour accéder à l'application.
+          Vous êtes connecté(e) avec un mot de passe provisoire (mot de passe commun de première connexion, ou
+          reçu par e-mail après « Mot de passe oublié »). Choisissez votre propre mot de passe pour accéder à l'application.
         </div>
       }
       @if (erreur()) { <div class="mdp-alerte mdp-alerte--erreur">{{ erreur() }}</div> }
       @if (succes()) { <div class="mdp-alerte mdp-alerte--ok">{{ succes() }}</div> }
 
       <label class="mdp-champ">
-        <span>{{ premiere ? 'Mot de passe commun reçu' : 'Mot de passe actuel' }}</span>
+        <span>{{ premiere ? 'Mot de passe provisoire reçu' : 'Mot de passe actuel' }}</span>
         <input class="ky-input" type="password" autocomplete="current-password"
                [ngModel]="ancien()" (ngModelChange)="ancien.set($event)" name="ancien" />
       </label>
