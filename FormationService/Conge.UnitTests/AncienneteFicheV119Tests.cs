@@ -14,12 +14,12 @@ public class AncienneteFicheV119Tests
         null, null, null, null);
 
     [Fact]
-    public void Ordre_de_la_fiche_anciennete_puis_embauche_puis_entree()
+    public void V132_ordre_de_la_fiche_entree_puis_anciennete_puis_embauche()
     {
         var a = new DateOnly(2016, 11, 17); var e = new DateOnly(2025, 9, 1); var n = new DateOnly(2026, 9, 21);
-        Assert.Equal(a, EmployeSnapshot.DateAncienneteFiche(a, e, n));
-        Assert.Equal(e, EmployeSnapshot.DateAncienneteFiche(null, e, n));
-        Assert.Equal(n, EmployeSnapshot.DateAncienneteFiche(null, null, n));
+        Assert.Equal(n, EmployeSnapshot.DateAncienneteFiche(a, e, n));
+        Assert.Equal(a, EmployeSnapshot.DateAncienneteFiche(a, e, null));
+        Assert.Equal(e, EmployeSnapshot.DateAncienneteFiche(null, e, null));
         Assert.Null(EmployeSnapshot.DateAncienneteFiche(null, null, null));
     }
 
