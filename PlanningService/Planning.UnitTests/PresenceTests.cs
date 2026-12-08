@@ -96,6 +96,36 @@ public class PresenceTests
     }
 
     [Fact]
+    public async Task Tableau_du_superviseur_tout_en_consultation_saisie_dans_son_perimetre_v140()
+    {
+        await using var db = await SeedAsync();
+        var svc = new PresenceService(db, new FakePointage(), new FakePerimetre([10]), new Monitor(new PointageOptions()));
+        var sup = new PresenceViewer(500, null, null, "Superviseur", false);
+
+        // Écran « Tableau des présences » : tous les agents, seuls ceux du périmètre modifiables.
+        var tableau = await svc.GetGrilleAsync(sup, Lundi, Lundi, true, vueTableau: true);
+        Assert.True(tableau!.ConsultationEtendue);
+        Assert.False(tableau.ToutesActivites); // pas d'outils réservés à Admin / RH
+        Assert.Equal(2, tableau.Agents.Count);
+        Assert.Null(tableau.Agents.Single(a => a.UserId == 2).Modifiable);
+        Assert.False(tableau.Agents.Single(a => a.UserId == 3).Modifiable);
+
+        // Autres écrans (retards, export paie) : périmètre inchangé.
+        var export = await svc.GetGrilleAsync(sup, Lundi, Lundi, true);
+        Assert.False(export!.ConsultationEtendue);
+        Assert.Equal(2, Assert.Single(export.Agents).UserId);
+
+        // La saisie hors périmètre reste refusée par le serveur.
+        var hors = await Assert.ThrowsAsync<PresenceRefusException>(() =>
+            svc.SaisirAsync(sup, new PresenceSaisieRequest(3, Lundi, null, "AM", false, false, null, null), Lundi, Lundi));
+        Assert.True(hors.HorsPerimetre);
+
+        // Un référent technique garde son périmètre, même sur l'écran du tableau.
+        var refTech = await svc.GetGrilleAsync(new PresenceViewer(500, null, null, "Référent technique", false), Lundi, Lundi, true, vueTableau: true);
+        Assert.False(refTech!.ConsultationEtendue);
+    }
+
+    [Fact]
     public async Task Grille_du_superviseur_montre_ses_agents_en_formation_en_lecture_v37()
     {
         await using var db = await SeedAsync();

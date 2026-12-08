@@ -56,7 +56,7 @@ public sealed class PresenceService(
     /// <summary>Période affichée au plus (une période de paie du 24 au 23 tient dans 31 jours).</summary>
     public const int PeriodeMaxJours = 31;
 
-    public async Task<PresenceGrilleDto?> GetGrilleAsync(PresenceViewer viewer, DateOnly du, DateOnly au, bool peutModifier, CancellationToken ct = default)
+    public async Task<PresenceGrilleDto?> GetGrilleAsync(PresenceViewer viewer, DateOnly du, DateOnly au, bool peutModifier, CancellationToken ct = default, bool vueTableau = false)
     {
         (du, au) = Borner(du, au);
         var me = await FindViewerAsync(viewer, ct);
@@ -66,7 +66,19 @@ public sealed class PresenceService(
         // v37 : la grille (et donc l'export paie) montre aussi au responsable ses agents en formation,
         // en lecture : la saisie de leurs présences reste à l'équipe formation.
         var (ids, libelle) = await AgentsVisiblesAsync(me, viewer, ct, inclureFormation: true);
+        // v140 : tableau des présences d'un chef de projet ou d'un superviseur : tous les agents en consultation,
+        // saisie seulement dans son périmètre (SaisirAsync le vérifie aussi). Retards et export paie inchangés.
+        HashSet<int>? modifiables = null;
+        if (vueTableau && me is not null && ConsulteTout(viewer))
+        {
+            modifiables = ids.ToHashSet();
+            var (tous, _) = await AgentsVisiblesAsync(me, viewer with { Global = true }, ct, inclureFormation: true);
+            ids = tous.Union(ids).ToList();
+            libelle = $"Toute l'entreprise en consultation — votre périmètre : {modifiables.Count} agent(s), seuls modifiables";
+        }
         var agents = await ConstruireAsync(ids, du, au, ct);
+        if (modifiables is not null)
+            agents = agents.Select(a => modifiables.Contains(a.UserId) ? a : a with { Modifiable = false }).ToList();
         return new PresenceGrilleDto(
             libelle,
             du,
@@ -80,8 +92,13 @@ public sealed class PresenceService(
             VoitEncadrement(viewer),
             peutModifier && (viewer.Global ? viewer.EncadrementAgir ?? true : SaisitEncadrement(viewer)),
             viewer.Global,
-            viewer.Global ? viewer.EncadrementVoir ?? true : VoitEncadrement(viewer));
+            viewer.Global ? viewer.EncadrementVoir ?? true : VoitEncadrement(viewer),
+            modifiables is not null);
     }
+
+    /// <summary>v140 : chefs de projet (RP) et superviseurs consultent tout le tableau des présences.</summary>
+    internal static bool ConsulteTout(PresenceViewer viewer) =>
+        !viewer.Global && (KyntusRoleNames.IsChefDeProjet(viewer.Role) || KyntusRoleNames.IsSuperviseur(viewer.Role));
 
     /// <summary>v46 : superviseurs et référents techniques n'autorisent ni retard ni dépassement de pause.</summary>
     internal static bool PeutAutoriserRetard(string? role) =>

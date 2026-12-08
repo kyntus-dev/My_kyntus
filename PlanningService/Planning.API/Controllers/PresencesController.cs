@@ -30,11 +30,13 @@ public sealed class PresencesController(IPresenceService presences, IPolicyEvalu
 
     /// <summary>Tableau du <paramref name="du"/> au <paramref name="au"/> (31 jours au plus).</summary>
     [HttpGet]
-    public async Task<ActionResult<PresenceGrilleDto>> Grille([FromQuery] DateOnly? du, [FromQuery] DateOnly? au, CancellationToken ct)
+    public async Task<ActionResult<PresenceGrilleDto>> Grille([FromQuery] DateOnly? du, [FromQuery] DateOnly? au, [FromQuery] string? vue, CancellationToken ct)
     {
         if (!await PeutAsync(CapVoir, ct)) return Forbid();
         var (d, a) = PeriodeParDefaut(du, au);
-        var result = await presences.GetGrilleAsync(await ViewerAsync(ct), d, a, await PeutAsync(CapAgir, ct), ct);
+        // v140 : « vue=tableau » = écran Tableau des présences (consultation étendue des chefs de projet et superviseurs).
+        var result = await presences.GetGrilleAsync(await ViewerAsync(ct), d, a, await PeutAsync(CapAgir, ct), ct,
+            vueTableau: string.Equals(vue, "tableau", StringComparison.OrdinalIgnoreCase));
         return result is null ? NotFound(new { message = "Compte introuvable dans le Planning." }) : Ok(result);
     }
 
