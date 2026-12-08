@@ -79,17 +79,18 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
         <p class="ku-muted pm-aide">Saisissez l'heure d'arrivée (9h30, 10h…), OFF ou Férié, puis « Enregistrer ». Le dimanche ne peut être que OFF.
           Une case grisée est déjà déclarée ou planifiée dans une autre équipe.</p>
       }
-      <div class="ku-table-wrap pm-wrap">
+      <!-- data-ky-no-liste : pas de barre de recherche automatique sur cette grille (modèle Excel). -->
+      <div class="pm-wrap" data-ky-no-liste>
         <table class="pm-table">
           <thead>
             <tr>
-              <th class="pm-nom"></th>
-              @for (c of colonnes(); track c.jour) { <th class="pm-sem" [class.pm-debut]="c.debutSemaine">{{ c.debutSemaine ? c.semaine : '' }}</th> }
+              <th class="pm-nom pm-coin"></th>
+              @for (s of semaines(); track s.debut) { <th class="pm-sem" [attr.colspan]="s.jours">{{ s.libelle }}</th> }
             </tr>
             <tr>
               <th class="pm-nom">Collaborateur</th>
               @for (c of colonnes(); track c.jour) {
-                <th [class.pm-debut]="c.debutSemaine" [class.pm-dim]="c.dimanche"><span class="pm-ini">{{ c.initiale }}</span><br />{{ c.numero }}</th>
+                <th class="pm-jour" [class.pm-debut]="c.debutSemaine" [class.pm-dim]="c.dimanche">{{ c.numero }}/{{ numeroMoisAffiche() }}<br /><span class="pm-ini">{{ c.initiale }}</span></th>
               }
             </tr>
           </thead>
@@ -120,17 +121,25 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
   </div>`,
   styles: [`
     .pm-mois { min-width: 130px; text-align: center; font-weight: 600; align-self: center; }
-    .pm-wrap { overflow: auto; max-height: 72vh; }
-    .pm-table { border-collapse: collapse; font-size: 12px; }
-    .pm-table th, .pm-table td { border: 1px solid var(--border-color); padding: 2px 3px; text-align: center; min-width: 46px; }
-    .pm-table thead th { position: sticky; top: 0; background: var(--bg-card); z-index: 2; }
-    .pm-table thead tr:nth-child(2) th { top: 22px; }
-    .pm-nom { position: sticky; left: 0; background: var(--bg-card); z-index: 3; text-align: left !important; min-width: 210px; white-space: nowrap; }
-    .pm-sem { font-weight: 700; color: var(--ky-blue, #2563eb); }
+    /* v137 — Grille au format du modèle Excel : cases lisibles, couleurs pleines, en-têtes figés. */
+    .pm-wrap { overflow: auto; max-height: 74vh; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); }
+    .pm-table { border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+    .pm-table th, .pm-table td { border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);
+      padding: 0; text-align: center; min-width: 56px; height: 30px; white-space: nowrap; }
+    .pm-table thead th { position: sticky; top: 0; background: var(--bg-card); z-index: 2; font-weight: 600; }
+    .pm-table thead tr:nth-child(2) th { top: 28px; height: 38px; line-height: 1.15; }
+    .pm-table thead tr:first-child th { height: 28px; }
+    .pm-nom { position: sticky; left: 0; background: var(--bg-card); z-index: 3; text-align: left !important;
+      min-width: 220px; padding: 0 10px !important; font-weight: 600; }
+    .pm-table thead .pm-nom { z-index: 4; }
+    .pm-sem { font-weight: 700; color: var(--ky-blue, #2563eb); border-left: 2px solid var(--text-muted) !important; }
     .pm-debut { border-left: 2px solid var(--text-muted) !important; }
+    .pm-jour { font-size: 11.5px; }
     .pm-ini { color: var(--text-muted); font-weight: 400; }
     .pm-dim { background: color-mix(in srgb, var(--text-muted) 12%, var(--bg-card)); }
-    .pm-case { width: 44px; border: 0; background: transparent; text-align: center; font: inherit; color: inherit; }
+    .pm-case { all: unset; box-sizing: border-box; display: block; width: 100%; height: 30px; line-height: 30px;
+      text-align: center; font: inherit; color: inherit; cursor: text; }
+    .pm-case:focus { outline: 2px solid #2563eb; outline-offset: -2px; background: var(--bg-card); }
     .pm-travail { background: color-mix(in srgb, #16a34a 12%, var(--bg-card)); }
     .pm-off-l, .pm-off-c { background: color-mix(in srgb, var(--text-muted) 18%, var(--bg-card)); }
     .pm-ferie { background: color-mix(in srgb, #7c3aed 16%, var(--bg-card)); }
@@ -163,6 +172,16 @@ export class PlanningManuelComponent implements OnInit {
   readonly equipe = computed(() => this.equipes().find((e) => e.id === this.equipeId()) ?? null);
   readonly colonnes = computed(() => colonnesMois(this.annee(), this.numeroMois()));
   readonly libelleMois = computed(() => `${MOIS[this.numeroMois() - 1]} ${this.annee()}`);
+  readonly numeroMoisAffiche = computed(() => String(this.numeroMois()).padStart(2, '0'));
+  /** En-tête des semaines (S-49, S-50…) sur toute leur largeur, comme le modèle Excel. */
+  readonly semaines = computed(() => {
+    const res: { debut: string; libelle: string; jours: number }[] = [];
+    for (const c of this.colonnes()) {
+      if (c.debutSemaine || !res.length) res.push({ debut: c.jour, libelle: c.semaine, jours: 0 });
+      res[res.length - 1].jours++;
+    }
+    return res;
+  });
   readonly aEnvoyer = computed(() => (this.mois() ? casesModifiees(this.mois()!, this.saisies()) : []));
 
   async ngOnInit(): Promise<void> {

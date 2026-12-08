@@ -265,6 +265,9 @@ public static class AdminFeatureRouteMap
         yield return R("/api/planning/notification-email", "admin.modules", Methods.Read, "View");
         yield return R("/api/planning/notification-email", "admin.modules", Methods.Write, "Configure");
         yield return R("/api/planning/planning-it", "planning-it");
+        // v137 — Planning Facturation saisi à la main : droits vérifiés par le service (équipe, référent,
+        // superviseur, chef de projet, Admin / RH), sans rubrique d'« Accès par rôle ».
+        yield return R("/api/planning/planning-manuel", Core);
         // v100 — Planning de l'encadrement : horaires et membres = Configurer ; générer, corriger, publier = Agir.
         yield return R("/api/planning/encadrement/horaires", "planning-encadrement", Methods.Write, "Configure");
         yield return R("/api/planning/encadrement/membres", "planning-encadrement", Methods.Write, "Configure");
