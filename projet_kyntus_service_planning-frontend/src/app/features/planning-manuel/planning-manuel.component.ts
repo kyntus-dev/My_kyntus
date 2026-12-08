@@ -13,6 +13,7 @@ import {
   type PlanningManuelMois,
   casesModifiees,
   colonnesMois,
+  grouperLignes,
   lireImport,
   normaliserCase,
   versModele,
@@ -95,21 +96,26 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
             </tr>
           </thead>
           <tbody>
-            @for (l of m.lignes; track l.userId) {
-              <tr [class.pm-moi]="l.estMoi">
-                <th class="pm-nom">{{ l.nom }}</th>
-                @for (j of l.jours; track j.jour; let i = $index) {
-                  <td [class]="classe(l.userId, j)" [class.pm-debut]="colonnes()[i]?.debutSemaine"
-                      [attr.title]="titre(j)">
-                    @if (m.peutModifier && !j.verrouillee) {
-                      <input class="pm-case" list="pm-valeurs" [ngModel]="valeur(l.userId, j)" (change)="saisir(l.userId, j, $any($event.target).value)"
-                             [attr.aria-label]="l.nom + ' ' + j.jour" />
-                    } @else {
-                      {{ valeur(l.userId, j) }}
-                    }
-                  </td>
-                }
-              </tr>
+            <!-- v141 : blocs comme le modèle Excel (Bytel bleu marine, Orange orange, encadrement gris). -->
+            @for (g of groupes(); track g.cle) {
+              <tr class="pm-grp"><th class="pm-nom" [class]="'pm-nom pm-grp-nom pm-t-' + g.teinte">{{ g.libelle }} · {{ g.lignes.length }}</th>
+                <td class="pm-grp-fond" [attr.colspan]="colonnes().length"></td></tr>
+              @for (l of g.lignes; track l.userId) {
+                <tr [class.pm-moi]="l.estMoi">
+                  <th class="pm-nom" [class]="'pm-nom pm-t-' + g.teinte">{{ l.nom }}</th>
+                  @for (j of l.jours; track j.jour; let i = $index) {
+                    <td [class]="classe(l.userId, j)" [class.pm-debut]="colonnes()[i]?.debutSemaine"
+                        [attr.title]="titre(j)">
+                      @if (m.peutModifier && !j.verrouillee) {
+                        <input class="pm-case" list="pm-valeurs" [ngModel]="valeur(l.userId, j)" (change)="saisir(l.userId, j, $any($event.target).value)"
+                               [attr.aria-label]="l.nom + ' ' + j.jour" />
+                      } @else {
+                        {{ valeur(l.userId, j) }}
+                      }
+                    </td>
+                  }
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -125,7 +131,7 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
     .pm-wrap { overflow: auto; max-height: 74vh; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); }
     .pm-table { border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
     .pm-table th, .pm-table td { border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);
-      padding: 0; text-align: center; min-width: 56px; height: 30px; white-space: nowrap; }
+      padding: 0; text-align: center; min-width: 58px; height: 32px; white-space: nowrap; }
     .pm-table thead th { position: sticky; top: 0; background: var(--bg-card); z-index: 2; font-weight: 600; }
     .pm-table thead tr:nth-child(2) th { top: 28px; height: 38px; line-height: 1.15; }
     .pm-table thead tr:first-child th { height: 28px; }
@@ -137,11 +143,29 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
     .pm-jour { font-size: 11.5px; }
     .pm-ini { color: var(--text-muted); font-weight: 400; }
     .pm-dim { background: color-mix(in srgb, var(--text-muted) 12%, var(--bg-card)); }
-    .pm-case { all: unset; box-sizing: border-box; display: block; width: 100%; height: 30px; line-height: 30px;
-      text-align: center; font: inherit; color: inherit; cursor: text; }
-    .pm-case:focus { outline: 2px solid #2563eb; outline-offset: -2px; background: var(--bg-card); }
-    .pm-travail { background: color-mix(in srgb, #16a34a 12%, var(--bg-card)); }
-    .pm-off-l, .pm-off-c { background: color-mix(in srgb, var(--text-muted) 18%, var(--bg-card)); }
+    /* v141 : les styles globaux des champs (.ks-content input … !important) rétrécissaient les cases :
+       règles renforcées, comme le planning IT. La case occupe toute la cellule, texte centré lisible. */
+    .pm-table.pm-table td { padding: 0 !important; }
+    .pm-table td input.pm-case.pm-case.pm-case.pm-case {
+      box-sizing: border-box !important; display: block !important; width: 100% !important; min-width: 0 !important;
+      height: 32px !important; margin: 0 !important; padding: 0 2px !important; border: 0 !important; border-radius: 0 !important;
+      background: transparent !important; box-shadow: none !important; text-align: center !important;
+      font: inherit !important; font-weight: 600 !important; color: inherit !important; line-height: 32px !important; cursor: text; }
+    .pm-table td input.pm-case.pm-case.pm-case.pm-case:focus {
+      outline: 2px solid #2563eb !important; outline-offset: -2px; background: var(--bg-card) !important; }
+    .pm-table td input.pm-case::-webkit-calendar-picker-indicator { display: none !important; }
+    /* v141 : couleurs du modèle Excel. */
+    .pm-table thead th { background: #002060 !important; color: #fff !important; }
+    .pm-table thead .pm-ini { color: #c7d2fe; }
+    .pm-table thead .pm-sem { color: #fff !important; }
+    .pm-t-bytel { background: #002060 !important; color: #fff !important; }
+    .pm-t-orange { background: #ffc000 !important; color: #1f2937 !important; }
+    .pm-t-encadrement { background: #8497b0 !important; color: #fff !important; }
+    .pm-t-autre { background: #e2e8f0 !important; color: #1f2937 !important; }
+    .pm-grp th.pm-grp-nom { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; height: 24px; }
+    .pm-grp-fond { background: color-mix(in srgb, var(--text-muted) 8%, var(--bg-card)); height: 24px; }
+    .pm-travail { background: var(--bg-card); }
+    .pm-off-l, .pm-off-c { background: #fff2cc; color: #7c5e10; }
     .pm-ferie { background: color-mix(in srgb, #7c3aed 16%, var(--bg-card)); }
     .pm-absent { background: color-mix(in srgb, #f59e0b 30%, var(--bg-card)); }
     .pm-modif { outline: 2px solid #2563eb; outline-offset: -2px; }
@@ -182,6 +206,8 @@ export class PlanningManuelComponent implements OnInit {
     }
     return res;
   });
+  /** v141 : lignes regroupées comme le modèle Excel (Bytel, Orange, encadrement). */
+  readonly groupes = computed(() => grouperLignes(this.mois()?.lignes ?? []));
   readonly aEnvoyer = computed(() => (this.mois() ? casesModifiees(this.mois()!, this.saisies()) : []));
 
   async ngOnInit(): Promise<void> {
@@ -316,7 +342,9 @@ export class PlanningManuelComponent implements OnInit {
   exporter(): void {
     const m = this.mois();
     if (!m) return;
-    const ws = XLSX.utils.aoa_to_sheet(versModele(m), { cellDates: true });
+    // v141 : export dans l'ordre de la grille (blocs du modèle).
+    const ordre = { ...m, lignes: this.groupes().flatMap((g) => g.lignes) };
+    const ws = XLSX.utils.aoa_to_sheet(versModele(ordre), { cellDates: true });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Planning');
     XLSX.writeFile(wb, `Planning_${m.equipe}_${this.libelleMois().replace(' ', '_')}.xlsx`);

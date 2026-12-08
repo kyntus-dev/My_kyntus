@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { casesModifiees, colonnesMois, lireImport, normaliserCase, trouverAgent, versModele, type PlanningManuelMois } from './planning-manuel.util';
+import { casesModifiees, colonnesMois, grouperLignes, lireImport, normaliserCase, trouverAgent, versModele, type PlanningManuelMois } from './planning-manuel.util';
 
 const lignes = [
   { userId: 1, nom: 'CHAHID Latifa' },
@@ -61,5 +61,32 @@ describe('v131 planning Facturation (modèle Excel)', () => {
     const aoa = versModele(mois);
     expect(aoa[0]).toEqual(['', 'S-49', '']);
     expect(aoa[2]).toEqual(['CHAHID Latifa', '9h30', 'OFF']);
+  });
+});
+
+describe('v141 grille regroupée comme le modèle Excel', () => {
+  const l = (userId: number, nom: string, unite: string | null, role: string | null = 'Pilote') =>
+    ({ userId, nom, unite, role, estMoi: false, jours: [] });
+
+  it('Bytel puis l\'autre unité (orange), puis l\'encadrement', () => {
+    const g = grouperLignes([
+      l(1, 'ZERHOUNI Imad', 'Facturation'),
+      l(2, 'CHAHID Latifa', 'Facturation Bytel'),
+      l(3, 'FATINI Mohammed', 'Facturation', 'Superviseur'),
+      l(4, 'ARABI Amina', 'Facturation Bytel'),
+      l(5, 'RAHMANI Miloud', 'Facturation Bytel', 'Référent technique'),
+      l(6, 'ELKASSIMI Fatine', 'Facturation'),
+    ]);
+    expect(g.map((x) => [x.libelle, x.teinte])).toEqual([
+      ['Facturation Bytel', 'bytel'], ['Facturation', 'orange'], ['Encadrement', 'encadrement'],
+    ]);
+    expect(g[0].lignes.map((x) => x.nom)).toEqual(['ARABI Amina', 'CHAHID Latifa']);
+    expect(g[1].lignes.map((x) => x.nom)).toEqual(['ELKASSIMI Fatine', 'ZERHOUNI Imad']);
+    expect(g[2].lignes.map((x) => x.nom)).toEqual(['FATINI Mohammed', 'RAHMANI Miloud']);
+  });
+
+  it('une unité nommée Orange garde l\'orange', () => {
+    const g = grouperLignes([l(1, 'A', 'Facturation Orange'), l(2, 'B', 'Facturation Bytel')]);
+    expect(g.map((x) => x.teinte)).toEqual(['bytel', 'orange']);
   });
 });

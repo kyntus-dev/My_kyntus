@@ -97,7 +97,8 @@ public sealed class PlanningManuelService(AppDbContext db, IPlanningPerimeterRes
         var du = new DateOnly(annee, mois, 1);
         var au = du.AddMonths(1).AddDays(-1);
         var membres = await MembresQuery(e)
-            .Select(u => new { u.Id, u.LastName, u.FirstName, Role = u.Role != null ? u.Role.Name : null })
+            .Select(u => new { u.Id, u.LastName, u.FirstName, Role = u.Role != null ? u.Role.Name : null,
+                Unite = u.SubService != null ? u.SubService.Name : null })
             .ToListAsync(ct);
         var ids = membres.Select(m => m.Id).ToList();
 
@@ -130,7 +131,7 @@ public sealed class PlanningManuelService(AppDbContext db, IPlanningPerimeterRes
                     var valeur = a.IsHoliday ? "Férié"
                         : (a.HeureDebutManuelle ?? a.Debut) is TimeOnly t ? R.Libelle(t) : "OFF";
                     return new PlanningManuelCaseDto(j, valeur, absence, JoursFeries.Nom(j), a.Declaree || autre is not null, autre);
-                }).ToList()))
+                }).ToList(), m.Unite))
             .ToList();
 
         var exemple = new TimeOnly(9, 30);
