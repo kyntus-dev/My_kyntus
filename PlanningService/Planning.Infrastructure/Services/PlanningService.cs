@@ -5119,13 +5119,35 @@ public partial class PlanningService : IPlanningService
         if (subServiceIds.Count == 0)
             return [];
 
+        // v134 — Avant : les 10 derniers plannings de TOUT le périmètre. Un chef de projet de plusieurs pôles
+        // (118 plannings publiés) ne voyait que 10 unités : le pôle Technicien disparaissait de « Planning de
+        // l'équipe » et des renforts samedi. Désormais : les derniers plannings publiés de CHAQUE unité active.
+        var unitesActives = await _context.SubServices
+            .AsNoTracking()
+            .Where(ss => subServiceIds.Contains(ss.Id)
+                         && !ss.IsArchived
+                         && (ss.Service == null || !ss.Service.IsArchived)
+                         && (ss.Service == null || ss.Service.Floor == null || !ss.Service.Floor.IsArchived))
+            .Select(ss => ss.Id)
+            .ToListAsync();
+        if (unitesActives.Count == 0)
+            return [];
+        var publies = await _context.WeeklyPlannings
+            .AsNoTracking()
+            .Where(p => unitesActives.Contains(p.SubServiceId) && p.Status == PlanningStatus.Published)
+            .Select(p => new { p.Id, p.SubServiceId, p.WeekStartDate })
+            .ToListAsync();
+        var retenus = EquipePlanningsSelection.Choisir(
+            publies.Select(p => (p.Id, p.SubServiceId, p.WeekStartDate)).ToList());
+        if (retenus.Count == 0)
+            return [];
+
         // One light query — no GetPlanningByIdAsync / coverage / timelines.
         var summaries = await _context.WeeklyPlannings
             .AsNoTracking()
-            .Where(p => subServiceIds.Contains(p.SubServiceId)
-                        && p.Status == PlanningStatus.Published)
+            .Where(p => retenus.Contains(p.Id))
             .OrderByDescending(p => p.WeekStartDate)
-            .Take(10)
+            .ThenBy(p => p.SubService != null ? p.SubService.Name : string.Empty)
             .Select(p => new EquipePlanningSummaryDto
             {
                 Id = p.Id,
