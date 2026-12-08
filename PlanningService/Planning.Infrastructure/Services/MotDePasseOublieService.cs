@@ -41,7 +41,13 @@ public sealed class MotDePasseOublieService(
         if (adresse.Length == 0 || !adresse.Contains('@', StringComparison.Ordinal))
             return false;
 
-        if (!emailSender.IsConfigured)
+        // v142 : même règle que l'envoi réel — clé API (Brevo / SendGrid) ou SMTP saisis à l'écran
+        // (Auto-génération › e-mails), sinon SMTP du .env. Avant, seul le .env était regardé : une
+        // installation dont l'e-mail est réglé à l'écran refusait « Mot de passe oublié ».
+        var pret = emailSender is IPlanningEmailReadiness readiness
+            ? await readiness.IsReadyAsync(ct)
+            : emailSender.IsConfigured;
+        if (!pret)
         {
             logger.LogWarning("Mot de passe oublié : aucun serveur d'e-mail configuré, demande refusée.");
             throw new InvalidOperationException(
