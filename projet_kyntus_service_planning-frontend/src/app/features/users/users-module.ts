@@ -86,6 +86,8 @@ export interface User {
   chefDeProjetId?: string | null;
   superviseurId?: string | null;
   referentTechniqueId?: string | null;
+  /** v126 — responsables ajoutés au principal (voir core/org/responsables-supplementaires.util). */
+  responsablesSupplementaires?: { chefsDeProjet: string[]; superviseurs: string[]; referentsTechniques: string[] } | null;
   hrProfile?: UserHrProfile | null;
   niveauExpertiseMetier?: number | null;
   idTechnicien?: number | null;
@@ -131,6 +133,8 @@ export interface CreateUserDto {
   chefDeProjetId?: string | null;
   superviseurId?: string | null;
   referentTechniqueId?: string | null;
+  /** v126 — responsables ajoutés au principal (voir core/org/responsables-supplementaires.util). */
+  responsablesSupplementaires?: { chefsDeProjet: string[]; superviseurs: string[]; referentsTechniques: string[] } | null;
   hrProfile?: UserHrProfile | null;
   niveauExpertiseMetier?: number | null;
   customFields?: Record<string, string | null>;
@@ -150,6 +154,8 @@ export interface UpdateUserDto {
   chefDeProjetId?: string | null;
   superviseurId?: string | null;
   referentTechniqueId?: string | null;
+  /** v126 — responsables ajoutés au principal (voir core/org/responsables-supplementaires.util). */
+  responsablesSupplementaires?: { chefsDeProjet: string[]; superviseurs: string[]; referentsTechniques: string[] } | null;
   hrProfile?: UserHrProfile | null;
   niveauExpertiseMetier?: number | null;
   customFields?: Record<string, string | null>;

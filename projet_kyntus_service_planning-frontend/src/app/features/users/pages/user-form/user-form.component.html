@@ -939,6 +939,26 @@
                   <span class="hint">Aucun chef de projet rattaché à cette activité.</span>
                 }
 
+                <!-- v126 : responsables ajoutés (choix multiple) — le principal ci-dessus reste N+1 et primes. -->
+                <div class="resp-sup">
+                  @for (id of supplementaires.chefsDeProjet; track id) {
+                    <span class="resp-sup-chip">
+                      {{ nomResponsableSupplementaire('chefsDeProjet', id) }}
+                      <button type="button" (click)="retirerResponsableSupplementaire('chefsDeProjet', id)"
+                        [attr.aria-label]="'Retirer ' + nomResponsableSupplementaire('chefsDeProjet', id)">×</button>
+                    </span>
+                  }
+                  @if (choixResponsablesSupplementaires('chefsDeProjet').length) {
+                    <select class="ky-input resp-sup-ajout" (change)="ajouterResponsableSupplementaire('chefsDeProjet', $event)"
+                      [attr.aria-label]="libelleRoleResponsable.chefsDeProjet.ajouter">
+                      <option value="">{{ libelleRoleResponsable.chefsDeProjet.ajouter }}</option>
+                      @for (inc of choixResponsablesSupplementaires('chefsDeProjet'); track inc.userId) {
+                        <option [value]="inc.userId">{{ inc.displayName }}</option>
+                      }
+                    </select>
+                  }
+                </div>
+
               </div>
 
 
@@ -963,6 +983,26 @@
                   <span class="hint">Aucun superviseur responsable de cette activité.</span>
                 }
 
+                <!-- v126 : responsables ajoutés (choix multiple) — le principal ci-dessus reste N+1 et primes. -->
+                <div class="resp-sup">
+                  @for (id of supplementaires.superviseurs; track id) {
+                    <span class="resp-sup-chip">
+                      {{ nomResponsableSupplementaire('superviseurs', id) }}
+                      <button type="button" (click)="retirerResponsableSupplementaire('superviseurs', id)"
+                        [attr.aria-label]="'Retirer ' + nomResponsableSupplementaire('superviseurs', id)">×</button>
+                    </span>
+                  }
+                  @if (choixResponsablesSupplementaires('superviseurs').length) {
+                    <select class="ky-input resp-sup-ajout" (change)="ajouterResponsableSupplementaire('superviseurs', $event)"
+                      [attr.aria-label]="libelleRoleResponsable.superviseurs.ajouter">
+                      <option value="">{{ libelleRoleResponsable.superviseurs.ajouter }}</option>
+                      @for (inc of choixResponsablesSupplementaires('superviseurs'); track inc.userId) {
+                        <option [value]="inc.userId">{{ inc.displayName }}</option>
+                      }
+                    </select>
+                  }
+                </div>
+
               </div>
 
 
@@ -986,6 +1026,26 @@
                 @if (orgCelluleId && referentTechniqueOptions.length === 0) {
                   <span class="hint">Aucun référent technique responsable de cette cellule.</span>
                 }
+
+                <!-- v126 : responsables ajoutés (choix multiple) — le principal ci-dessus reste N+1 et primes. -->
+                <div class="resp-sup">
+                  @for (id of supplementaires.referentsTechniques; track id) {
+                    <span class="resp-sup-chip">
+                      {{ nomResponsableSupplementaire('referentsTechniques', id) }}
+                      <button type="button" (click)="retirerResponsableSupplementaire('referentsTechniques', id)"
+                        [attr.aria-label]="'Retirer ' + nomResponsableSupplementaire('referentsTechniques', id)">×</button>
+                    </span>
+                  }
+                  @if (choixResponsablesSupplementaires('referentsTechniques').length) {
+                    <select class="ky-input resp-sup-ajout" (change)="ajouterResponsableSupplementaire('referentsTechniques', $event)"
+                      [attr.aria-label]="libelleRoleResponsable.referentsTechniques.ajouter">
+                      <option value="">{{ libelleRoleResponsable.referentsTechniques.ajouter }}</option>
+                      @for (inc of choixResponsablesSupplementaires('referentsTechniques'); track inc.userId) {
+                        <option [value]="inc.userId">{{ inc.displayName }}</option>
+                      }
+                    </select>
+                  }
+                </div>
 
               </div>
 

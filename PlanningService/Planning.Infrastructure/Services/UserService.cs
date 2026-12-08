@@ -1343,12 +1343,13 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
             }
 
             await _fieldService.UpsertCustomFieldsAsync(user.Id, dto.CustomFields, isCreate: true);
-            await UpsertLocalHrProfileAsync(user.Id, dto.ChefDeProjetId, dto.SuperviseurId, dto.ReferentTechniqueId, dto.HrProfile, dto.NiveauExpertiseMetier);
+            await UpsertLocalHrProfileAsync(user.Id, dto.ChefDeProjetId, dto.SuperviseurId, dto.ReferentTechniqueId, dto.HrProfile, dto.NiveauExpertiseMetier, dto.ResponsablesSupplementaires);
 
             // Un seul write Directory supplémentaire seulement si mentors / formation à pousser.
             var needsHrDirectorySync = dto.ChefDeProjetId.HasValue
                 || dto.SuperviseurId.HasValue
                 || dto.ReferentTechniqueId.HasValue
+                || dto.ResponsablesSupplementaires is { ChefsDeProjet.Count: > 0 } or { Superviseurs.Count: > 0 } or { ReferentsTechniques.Count: > 0 }
                 || dto.NiveauExpertiseMetier is not null
                 || dto.HrProfile is { EnFormation: true };
             if (needsHrDirectorySync)
@@ -1678,7 +1679,7 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
         }
 
         await _fieldService.UpsertCustomFieldsAsync(id, dto.CustomFields, isCreate: false);
-        await UpsertLocalHrProfileAsync(id, dto.ChefDeProjetId, dto.SuperviseurId, dto.ReferentTechniqueId, dto.HrProfile, dto.NiveauExpertiseMetier);
+        await UpsertLocalHrProfileAsync(id, dto.ChefDeProjetId, dto.SuperviseurId, dto.ReferentTechniqueId, dto.HrProfile, dto.NiveauExpertiseMetier, dto.ResponsablesSupplementaires);
         if (IsDirectoryWriteMaster())
             await _directoryEmployeeWrite.TryUpdateEmployeeAsync(user);
 
@@ -2360,6 +2361,7 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
             ChefDeProjetId = hr?.ChefDeProjetId,
             SuperviseurId = hr?.SuperviseurId,
             ReferentTechniqueId = hr?.ReferentTechniqueId,
+            ResponsablesSupplementaires = MapSupplementaires(hr?.ResponsablesSupplementaires),
             IdTechnicien = u.IdTechnicien,
             HtelCode = u.HtelCode,
             HrProfile = hr is null ? null : MapHrProfileDto(hr),
@@ -2487,19 +2489,33 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
         return profiles.ToDictionary(p => p.UserId);
     }
 
+    /// <summary>v126 — Responsables ajoutés de la fiche (listes vides si personne).</summary>
+    private static ResponsablesSupplementairesDto MapSupplementaires(string? json)
+    {
+        var r = ResponsablesSupplementaires.Lire(json);
+        return new ResponsablesSupplementairesDto
+        {
+            ChefsDeProjet = r.ChefsDeProjet.ToList(),
+            Superviseurs = r.Superviseurs.ToList(),
+            ReferentsTechniques = r.ReferentsTechniques.ToList(),
+        };
+    }
+
     private async Task UpsertLocalHrProfileAsync(
         int userId,
         Guid? chefDeProjetId,
         Guid? superviseurId,
         Guid? referentTechniqueId,
         UserHrProfileDto? dto,
-        int? niveauExpertiseMetier)
+        int? niveauExpertiseMetier,
+        ResponsablesSupplementairesDto? supplementaires = null)
     {
         if (dto is null
             && !chefDeProjetId.HasValue
             && !superviseurId.HasValue
             && !referentTechniqueId.HasValue
-            && !niveauExpertiseMetier.HasValue)
+            && !niveauExpertiseMetier.HasValue
+            && supplementaires is null)
             return;
 
         var profile = _context.UserHrProfiles.Local.FirstOrDefault(p => p.UserId == userId)
@@ -2520,6 +2536,12 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
             referentTechniqueId,
             dto,
             niveauExpertiseMetier);
+
+        // v126 : responsables ajoutés (null = inchangés) ; le principal de chaque rôle n'y figure jamais.
+        if (supplementaires is not null)
+            profile.ResponsablesSupplementaires = ResponsablesSupplementaires.Depuis(
+                supplementaires.ChefsDeProjet, supplementaires.Superviseurs, supplementaires.ReferentsTechniques,
+                profile.ChefDeProjetId, profile.SuperviseurId, profile.ReferentTechniqueId).EnJson();
 
         // SaveChanges est global au DbContext : un User encore en Added (course Directory)
         // ferait échouer tout le chunk avec « See the inner exception » / IX_Users_Email.

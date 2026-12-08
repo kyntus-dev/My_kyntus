@@ -423,7 +423,15 @@ public sealed class DirectoryReadService(
         e.ReferentTechniqueId?.ToString(),
         MapHrProfile(e),
         e.IdTechnicien,
-        e.HtelCode);
+        e.HtelCode,
+        MapSupplementaires(e.ResponsablesSupplementaires));
+
+    /// <summary>v126 — Responsables ajoutés (toujours présents dans la réponse, listes vides si personne).</summary>
+    private static ResponsablesSupplementairesDto MapSupplementaires(string? json)
+    {
+        var r = ResponsablesSupplementaires.Lire(json);
+        return new ResponsablesSupplementairesDto(r.ChefsDeProjet, r.Superviseurs, r.ReferentsTechniques);
+    }
 
     private static EmployeeHrProfileDto? MapHrProfile(Employee e)
     {

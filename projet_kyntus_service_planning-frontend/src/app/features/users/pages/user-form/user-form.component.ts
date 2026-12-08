@@ -60,6 +60,17 @@ import {
 } from '../../../../core/org/operational-org-picker';
 import { normalizeOrgSearch } from '../../../../core/org/org-structure-filter';
 import {
+  LIBELLE_ROLE_RESPONSABLE,
+  aucunResponsableSupplementaire,
+  choixSupplementaires,
+  lireResponsablesSupplementaires,
+  nettoyerSupplementaires,
+  nomResponsable,
+  tousLesTitulaires,
+  type ResponsablesSupplementaires,
+  type RoleResponsable,
+} from '../../../../core/org/responsables-supplementaires.util';
+import {
   resolvePlanningServiceIdByPrimeCelluleId,
   resolveSubServiceIdByPrimeServiceId,
 } from '../../../../core/org/planning-org-picker';
@@ -255,6 +266,10 @@ export class UserFormComponent implements OnInit, OnDestroy {
     referentTechniqueId: '',
     niveauExpertiseMetier: null as number | null,
   };
+
+  /** v126 — responsables ajoutés au principal (choix multiple). */
+  supplementaires: ResponsablesSupplementaires = aucunResponsableSupplementaire();
+  readonly libelleRoleResponsable = LIBELLE_ROLE_RESPONSABLE;
 
   hrProfile = {
     dateNaissance: '',
@@ -512,6 +527,7 @@ export class UserFormComponent implements OnInit, OnDestroy {
   }
 
   private resetCreateFormState(): void {
+    this.supplementaires = aucunResponsableSupplementaire();
     this.form = {
       roleId: 0,
       subServiceId: null,
@@ -1245,6 +1261,47 @@ export class UserFormComponent implements OnInit, OnDestroy {
         ? this.toOptionalDateIso(this.hrProfile.dateFinFormationPrevue)
         : null,
     };
+  }
+
+  // ── v126 : responsables ajoutés (choix multiple, en plus du principal) ─────────────────────────
+  private titulairesCache: { source: unknown; parRole: Partial<Record<RoleResponsable, ReturnType<typeof tousLesTitulaires>>> } = {
+    source: null,
+    parRole: {},
+  };
+
+  /** Titulaires du rôle dans toute l'organisation RH (calculés une fois par chargement de l'organisation). */
+  titulairesSupplementaires(role: RoleResponsable) {
+    if (this.titulairesCache.source !== this.orgOverview) this.titulairesCache = { source: this.orgOverview, parRole: {} };
+    return (this.titulairesCache.parRole[role] ??= tousLesTitulaires(this.orgOverview, role));
+  }
+
+  choixResponsablesSupplementaires(role: RoleResponsable) {
+    return choixSupplementaires(this.titulairesSupplementaires(role), this.principalDe(role), this.supplementaires[role]);
+  }
+
+  nomResponsableSupplementaire(role: RoleResponsable, id: string): string {
+    return nomResponsable(this.orgOverview, this.titulairesSupplementaires(role), id);
+  }
+
+  ajouterResponsableSupplementaire(role: RoleResponsable, event: Event): void {
+    const select = event.target as HTMLSelectElement | null;
+    const id = (select?.value ?? '').trim();
+    if (select) select.value = '';
+    if (!id) return;
+    this.supplementaires = {
+      ...this.supplementaires,
+      [role]: nettoyerSupplementaires([...this.supplementaires[role], id], this.principalDe(role)),
+    };
+    this.cdr.detectChanges();
+  }
+
+  retirerResponsableSupplementaire(role: RoleResponsable, id: string): void {
+    this.supplementaires = { ...this.supplementaires, [role]: this.supplementaires[role].filter((x) => x !== id) };
+    this.cdr.detectChanges();
+  }
+
+  private principalDe(role: RoleResponsable): string {
+    return role === 'chefsDeProjet' ? this.form.chefDeProjetId : role === 'superviseurs' ? this.form.superviseurId : this.form.referentTechniqueId;
   }
 
   patchChefDeProjet(userId: string): void {
@@ -2681,6 +2738,7 @@ export class UserFormComponent implements OnInit, OnDestroy {
           referentTechniqueId: user.referentTechniqueId ?? '',
           niveauExpertiseMetier: user.niveauExpertiseMetier ?? null,
         };
+        this.supplementaires = lireResponsablesSupplementaires(user.responsablesSupplementaires);
         this.applyHrProfileFromUser(user.hrProfile);
         this.syncNationalityPickersFromProfile();
         this.loadedManagedServiceIds = user.managedServices?.map(s => s.id) ?? [];
@@ -2914,6 +2972,7 @@ export class UserFormComponent implements OnInit, OnDestroy {
     | 'chefDeProjetId'
     | 'superviseurId'
     | 'referentTechniqueId'
+    | 'responsablesSupplementaires'
     | 'hrProfile'
     | 'niveauExpertiseMetier'
   > {
@@ -2944,6 +3003,11 @@ export class UserFormComponent implements OnInit, OnDestroy {
       chefDeProjetId: this.toOptionalGuid(this.form.chefDeProjetId),
       superviseurId: this.toOptionalGuid(this.form.superviseurId),
       referentTechniqueId: this.toOptionalGuid(this.form.referentTechniqueId),
+      responsablesSupplementaires: {
+        chefsDeProjet: nettoyerSupplementaires(this.supplementaires.chefsDeProjet, this.form.chefDeProjetId),
+        superviseurs: nettoyerSupplementaires(this.supplementaires.superviseurs, this.form.superviseurId),
+        referentsTechniques: nettoyerSupplementaires(this.supplementaires.referentsTechniques, this.form.referentTechniqueId),
+      },
       hrProfile: this.buildHrProfilePayload(),
       niveauExpertiseMetier: this.form.niveauExpertiseMetier,
     };
