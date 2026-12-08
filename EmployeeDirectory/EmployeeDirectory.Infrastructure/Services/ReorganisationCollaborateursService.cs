@@ -19,7 +19,7 @@ public interface IReorganisationCollaborateursService
 }
 
 /// <summary>
-/// v128 — Aperçu puis application de la liste des collaborateurs. Toutes les écritures passent par
+/// v130 — Aperçu puis application de la liste des collaborateurs. Toutes les écritures passent par
 /// <see cref="IDirectoryWriteService"/> (mêmes règles et mêmes événements que l'écran Organisation et la fiche),
 /// dans l'ordre : contrats, pôles, cellules, unités, fiches agents, affectations structurelles.
 /// Une étape en erreur est journalisée et n'arrête pas les autres ; rien n'est supprimé ni archivé.
@@ -29,7 +29,7 @@ public sealed class ReorganisationCollaborateursService(
     IDirectoryWriteService write,
     ILogger<ReorganisationCollaborateursService> logger) : IReorganisationCollaborateursService
 {
-    private const string Motif = "Réorganisation v128 (liste des collaborateurs)";
+    private const string Motif = "Réorganisation v130 (liste des collaborateurs)";
     private static readonly SemaphoreSlim UneSeuleFois = new(1, 1);
 
     public async Task<ResultatReorganisation> ExecuterAsync(IReadOnlyList<Ligne> lignes, IReadOnlyDictionary<string, Guid>? confirmees,
@@ -91,7 +91,7 @@ public sealed class ReorganisationCollaborateursService(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogWarning(ex, "Réorganisation v128 : échec « {Etape} »", libelle);
+                logger.LogWarning(ex, "Réorganisation v130 : échec « {Etape} »", libelle);
                 erreurs.Add($"{libelle} : {ex.Message}");
                 return default;
             }
@@ -206,7 +206,7 @@ public sealed class ReorganisationCollaborateursService(
                 () => write.AssignStructureRoleAsync(f.Kind, noeud, f.ResponsableId, changedBy, Motif, ct: ct));
         }
 
-        logger.LogInformation("Réorganisation v128 appliquée : {Ok} étape(s), {Ko} erreur(s)", journal.Count, erreurs.Count);
+        logger.LogInformation("Réorganisation v130 appliquée : {Ok} étape(s), {Ko} erreur(s)", journal.Count, erreurs.Count);
         return (journal, erreurs);
     }
 

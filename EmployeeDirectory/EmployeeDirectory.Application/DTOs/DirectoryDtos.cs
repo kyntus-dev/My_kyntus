@@ -444,7 +444,7 @@ public record HtelLinkRequest(Guid EmployeeId, int IdTechnicien);
 public record HtelUnlinkRequest(Guid EmployeeId);
 
 /// <summary>
-/// v128 — Ligne de réorganisation à appliquer à une fiche. Null = inchangé. Les listes d'ajoutés remplacent celles
+/// v130 — Ligne de réorganisation à appliquer à une fiche. Null = inchangé. Les listes d'ajoutés remplacent celles
 /// du même rôle (null = inchangées).
 /// </summary>
 public record FicheReorganisation(

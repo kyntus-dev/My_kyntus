@@ -5,7 +5,7 @@ import { buildEmployeeDetailSections, resolveResponsablesNames } from './user-hr
 const asmae = { id: 'A1', firstName: 'Asmae', lastName: 'RAMDANI' };
 const salah = { id: 'S2', firstName: 'Salah Eddine', lastName: 'ZEMMOURI' };
 
-describe('v128 responsables affichés partout (principal + ajoutés)', () => {
+describe('v130 responsables affichés partout (principal + ajoutés)', () => {
   it('principal puis ajoutés, sans doublon', () => {
     expect(resolveResponsablesNames([asmae, salah], 'A1', ['S2', 'a1'])).toBe('Asmae RAMDANI, Salah Eddine ZEMMOURI');
     expect(resolveResponsablesNames([asmae], 'A1', [])).toBe('Asmae RAMDANI');

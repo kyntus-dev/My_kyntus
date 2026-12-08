@@ -242,7 +242,7 @@ public class UsersController(
     private bool IsHrOrAdminConnected() =>
         IsHrOrAdmin(User.GetAuthRole() ?? string.Empty);
 
-    /// <summary>v128 — Lecture de la fiche : périmètre habituel, ou responsable ajouté sur la fiche (v126).</summary>
+    /// <summary>v130 — Lecture de la fiche : périmètre habituel, ou responsable ajouté sur la fiche (v126).</summary>
     private async Task<bool> CanReadUserAsync(int targetUserId, CancellationToken ct)
     {
         if (await CanAccessUserAsync(targetUserId, ct)) return true;

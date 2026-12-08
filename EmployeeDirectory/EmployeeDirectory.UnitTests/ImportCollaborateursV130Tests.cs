@@ -5,7 +5,7 @@ using static EmployeeDirectory.Application.Org.ImportCollaborateurs;
 
 namespace EmployeeDirectory.UnitTests;
 
-public class ImportCollaborateursV128Tests
+public class ImportCollaborateursV130Tests
 {
     private static readonly Guid Orange = Guid.NewGuid();
     private static readonly Guid Sfr = Guid.NewGuid();

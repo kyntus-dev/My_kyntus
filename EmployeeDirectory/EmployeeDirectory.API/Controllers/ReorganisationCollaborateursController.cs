@@ -15,7 +15,7 @@ public sealed record ReorganisationRequest(IReadOnlyList<LigneCollaborateurDto>?
     IReadOnlyDictionary<string, Guid>? Correspondances = null);
 
 /// <summary>
-/// v128 — Mise à jour de l'organisation depuis la liste des collaborateurs. <c>Appliquer = false</c> : aperçu sans
+/// v130 — Mise à jour de l'organisation depuis la liste des collaborateurs. <c>Appliquer = false</c> : aperçu sans
 /// aucune écriture. <c>Appliquer = true</c> : applique (mêmes droits que l'écran Organisation).
 /// </summary>
 [ApiController]

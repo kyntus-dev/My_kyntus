@@ -176,7 +176,7 @@ export class OrgAdminApiService {
   }
 
   /**
-   * v128 — Liste des collaborateurs : aperçu (appliquer = false, aucune écriture) ou application.
+   * v130 — Liste des collaborateurs : aperçu (appliquer = false, aucune écriture) ou application.
    * Mêmes droits que l'écran Organisation.
    */
   reorganiserCollaborateurs(

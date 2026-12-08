@@ -189,7 +189,7 @@ export function resolveEmployeeName(
 }
 
 /**
- * v128 — Responsable principal puis responsables ajoutés (v126), séparés par une virgule :
+ * v130 — Responsable principal puis responsables ajoutés (v126), séparés par une virgule :
  * « Asmae RAMDANI, Salah Eddine ZEMMOURI ». Sans doublon ; « — » si personne.
  */
 export function resolveResponsablesNames(
@@ -254,7 +254,7 @@ export function buildEmployeeDetailSections(
       id: 'mentors',
       title: 'Responsables hiérarchiques',
       description: 'Encadrement explicite renseigné sur la fiche employé.',
-      // v128 : le principal puis les responsables ajoutés (v126).
+      // v130 : le principal puis les responsables ajoutés (v126).
       rows: [
         {
           label: libelleResponsables('Chef de projet', 'Chefs de projet', user.chefDeProjetId, sup?.chefsDeProjet),

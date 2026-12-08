@@ -109,7 +109,7 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
 
         var allowedSubServiceIds =
             await _perimeter.GetManagedSubServiceIdsAsync(supervisorId, ct);
-        // v128 : plus les agents dont la fiche le désigne comme responsable ajouté (v126).
+        // v130 : plus les agents dont la fiche le désigne comme responsable ajouté (v126).
         var ajoutes = await AgentsResponsableAjouteAsync(supervisorId, ct);
 
         if (allowedSubServiceIds.Count == 0 && ajoutes.Count == 0)

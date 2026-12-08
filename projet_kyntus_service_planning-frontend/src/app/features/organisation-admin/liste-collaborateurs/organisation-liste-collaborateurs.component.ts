@@ -19,7 +19,7 @@ import {
 } from './liste-collaborateurs.util';
 
 /**
- * v128 — Mise à jour de l'organisation depuis la liste des collaborateurs.
+ * v130 — Mise à jour de l'organisation depuis la liste des collaborateurs.
  * 1. Lecture du fichier (dans le navigateur) ; 2. aperçu calculé par l'annuaire, sans aucune écriture ;
  * 3. application après confirmation, puis nouvel aperçu pour vérifier que tout est en place.
  */

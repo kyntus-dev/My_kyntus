@@ -4,7 +4,7 @@ using Planning.Domain.Entities;
 namespace Planning.Infrastructure.Services;
 
 /// <summary>
-/// v128 — Les responsables ajoutés sur une fiche (v126, ex. « Asmae RAMDANI - Salah Eddine ZEMMOURI ») voient l'agent
+/// v130 — Les responsables ajoutés sur une fiche (v126, ex. « Asmae RAMDANI - Salah Eddine ZEMMOURI ») voient l'agent
 /// comme le principal : liste « Mon équipe » et fiche en lecture. Les droits de modification sont inchangés.
 /// </summary>
 public partial class UserService

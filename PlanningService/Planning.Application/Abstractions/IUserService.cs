@@ -13,7 +13,7 @@ public interface IUserService
         int targetUserId,
         CancellationToken ct = default);
     /// <summary>
-    /// v128 — Vrai si la fiche de l'agent désigne ce responsable comme chef de projet, superviseur ou référent ajouté
+    /// v130 — Vrai si la fiche de l'agent désigne ce responsable comme chef de projet, superviseur ou référent ajouté
     /// (v126) : il voit la fiche (lecture). L'implémentation par défaut refuse.
     /// </summary>
     Task<bool> EstResponsableAjouteAsync(int authUserId, int targetUserId, CancellationToken ct = default) =>

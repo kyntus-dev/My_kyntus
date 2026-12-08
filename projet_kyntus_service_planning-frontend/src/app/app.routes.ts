@@ -345,7 +345,7 @@ export const routes: Routes = [
             .then((m) => m.OrganisationAdminComponent),
       },
       {
-        // v128 : mise à jour de l'organisation depuis la liste des collaborateurs (aperçu puis application).
+        // v130 : mise à jour de l'organisation depuis la liste des collaborateurs (aperçu puis application).
         path: 'organisation/liste-collaborateurs',
         canActivate: [AuthGuard],
         data: { roles: ROLE_SETS.adminRh, ouvertureIam: 'admin.organisation' },
