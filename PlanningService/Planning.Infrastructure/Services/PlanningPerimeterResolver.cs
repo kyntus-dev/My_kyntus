@@ -106,6 +106,13 @@ public sealed class PlanningPerimeterResolver(
         try
         {
             var cle = guid.ToString();
+            // v139 : jamais vers le haut ni entre égaux — une fiche qui désigne un subordonné comme responsable
+            // (ex. chef de projet dont la fiche nomme son superviseur) n'ouvre rien à ce subordonné.
+            var rangActeur = KyntusRoleNames.RangHierarchique(await db.Users.AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => u.Role != null ? u.Role.Name : null)
+                .FirstOrDefaultAsync(ct));
+            if (rangActeur == 0) return ids;
             var fiches = await db.UserHrProfiles.AsNoTracking()
                 .Where(p => p.UserId != userId && p.User.IsActive && p.User.SubServiceId != null
                             && !p.User.SubService!.IsArchived
@@ -116,9 +123,11 @@ public sealed class PlanningPerimeterResolver(
                     SubServiceId = p.User.SubServiceId!.Value,
                     Principal = p.ChefDeProjetId == guid || p.SuperviseurId == guid || p.ReferentTechniqueId == guid,
                     p.ResponsablesSupplementaires,
+                    Role = p.User.Role != null ? p.User.Role.Name : null,
                 })
                 .ToListAsync(ct);
             ids.UnionWith(fiches
+                .Where(f => KyntusRoleNames.RangHierarchique(f.Role) < rangActeur)
                 .Where(f => f.Principal || ResponsablesSupplementaires.Lire(f.ResponsablesSupplementaires).Contient(guid))
                 .Select(f => f.SubServiceId));
         }
