@@ -45,6 +45,18 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
+// v123 — IP réelle du poste derrière nginx / auth-frontend / passerelle (réseau Docker privé) : sans cela,
+// la limite d'essais de connexion était comptée pour tout le monde sur l'IP de la passerelle.
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor;
+    o.ForwardLimit = 1; // dernière adresse ajoutée par notre propre proxy : une adresse inventée par le poste est ignorée
+    o.KnownProxies.Clear();
+    o.KnownNetworks.Clear();
+    foreach (var (reseau, masque) in new[] { ("10.0.0.0", 8), ("172.16.0.0", 12), ("192.168.0.0", 16), ("127.0.0.0", 8) })
+        o.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(System.Net.IPAddress.Parse(reseau), masque));
+});
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -145,6 +157,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseCors("AllowAll");
 app.UseRateLimiter();

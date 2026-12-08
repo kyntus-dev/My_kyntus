@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Kyntus.Identity.Jwt;
+using System;
 using System.Threading.Tasks;
 using Formation.Application.Commands.CreateFormation;
 using Formation.Application.Commands.DeleteFormationn;
@@ -29,6 +30,7 @@ public class FormationsController : ControllerBase
         => Ok(await _mediator.Send(new GetFormationByIdQuery(id)));
 
     [HttpPost]
+    [RolesKyntus("Admin", "RH", "Formateur", "Equipe_Formation", "Equipe formation")]
     public async Task<IActionResult> Create([FromBody] CreateFormationCommand cmd)
     {
         var id = await _mediator.Send(cmd);
@@ -36,6 +38,7 @@ public class FormationsController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [RolesKyntus("Admin", "RH", "Formateur", "Equipe_Formation", "Equipe formation")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateFormationCommand cmd)
     {
         await _mediator.Send(cmd with { Id = id });
@@ -43,6 +46,7 @@ public class FormationsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [RolesKyntus("Admin", "RH", "Formateur", "Equipe_Formation", "Equipe formation")]
     public async Task<IActionResult> Delete(Guid id)
     {
         await _mediator.Send(new DeleteFormationCommand(id));
@@ -50,6 +54,7 @@ public class FormationsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/valider")]
+    [RolesKyntus("Admin", "RH")]
     public async Task<IActionResult> Valider(Guid id)
     {
         await _mediator.Send(new ValiderFormationCommand(id));

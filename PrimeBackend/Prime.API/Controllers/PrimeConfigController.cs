@@ -1,3 +1,4 @@
+using Kyntus.Identity.Jwt;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Prime.Application.Abstractions;
@@ -24,6 +25,7 @@ public sealed class PrimeConfigController(IMediator mediator, IPrimeAdminReadApp
     }
 
     [HttpPost]
+    [RolesKyntus("Admin")]
     public async Task<ActionResult<PrimeConfigItem>> CreateConfig([FromBody] PrimeConfigUpsertRequest req, CancellationToken ct)
     {
         if (admin is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -31,6 +33,7 @@ public sealed class PrimeConfigController(IMediator mediator, IPrimeAdminReadApp
     }
 
     [HttpPut("{id}")]
+    [RolesKyntus("Admin")]
     public async Task<ActionResult<PrimeConfigItem>> UpdateConfig(string id, [FromBody] PrimeConfigUpsertRequest req, CancellationToken ct)
     {
         if (admin is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -38,6 +41,7 @@ public sealed class PrimeConfigController(IMediator mediator, IPrimeAdminReadApp
     }
 
     [HttpDelete("{id}")]
+    [RolesKyntus("Admin")]
     public async Task<ActionResult> DeleteConfig(string id, CancellationToken ct)
     {
         if (admin is null) return StatusCode(503, new { error = "Base de données non configurée." });

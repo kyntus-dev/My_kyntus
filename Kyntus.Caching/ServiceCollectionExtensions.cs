@@ -25,9 +25,10 @@ public static class ServiceCollectionExtensions
 
         if (!string.IsNullOrWhiteSpace(redis))
         {
+            var options = OptionsRedis(redis, configuration["Caching:RedisPassword"]);
             services.AddStackExchangeRedisCache(o =>
             {
-                o.Configuration = redis.Trim();
+                o.ConfigurationOptions = options;
                 o.InstanceName = configuration["Caching:InstanceName"] ?? "kyntus:";
             });
         }
@@ -60,6 +61,28 @@ public static class ServiceCollectionExtensions
         });
 
         return services;
+    }
+
+    /// <summary>
+    /// v123 — Options de connexion Redis : mot de passe (<c>Caching:RedisPassword</c>) ajouté s'il n'est pas déjà
+    /// dans la chaîne ; jamais d'arrêt si Redis est absent au démarrage ; délais courts (2 s pour se connecter,
+    /// 1 s par opération) pour qu'un Redis lent ne ralentisse pas les écrans.
+    /// </summary>
+    public static StackExchange.Redis.ConfigurationOptions OptionsRedis(string connexion, string? motDePasse)
+    {
+        var o = StackExchange.Redis.ConfigurationOptions.Parse(connexion.Trim(), ignoreUnknown: true);
+        var brut = connexion.ToLowerInvariant();
+        if (string.IsNullOrEmpty(o.Password) && !string.IsNullOrWhiteSpace(motDePasse))
+            o.Password = motDePasse.Trim();
+        if (!brut.Contains("abortconnect"))
+            o.AbortOnConnectFail = false;
+        if (!brut.Contains("connecttimeout"))
+            o.ConnectTimeout = 2000;
+        if (!brut.Contains("synctimeout"))
+            o.SyncTimeout = 1000;
+        if (!brut.Contains("asynctimeout"))
+            o.AsyncTimeout = 1000;
+        return o;
     }
 }
 

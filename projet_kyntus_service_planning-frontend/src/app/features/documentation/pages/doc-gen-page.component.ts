@@ -37,6 +37,7 @@ import { DocumentationApiService } from '../services/documentation-api.service';
 import { DocumentationNavigationService } from '../services/documentation-navigation.service';
 import { cleanDocumentRequestTypeLabel } from '../lib/documentation-request-labels';
 import { SafeUrlPipe } from '../lib/safe-url.pipe';
+import { sanitizeDocumentPreviewHtml } from '../lib/document-preview-html.util';
 
 @Component({
   standalone: true,
@@ -708,7 +709,7 @@ export class DocGenPageComponent implements OnInit, OnDestroy {
       try {
         const html = await this.mammothDocxArrayBufferToHtml(buf);
         this.draftPreviewKind = 'docx';
-        this.draftPreviewHtml = this.sanitizer.bypassSecurityTrustHtml(html);
+        this.draftPreviewHtml = this.sanitizer.bypassSecurityTrustHtml(sanitizeDocumentPreviewHtml(html));
         return true;
       } catch {
         this.notify.showError('Aperçu : conversion du document Word impossible.');
@@ -875,7 +876,7 @@ export class DocGenPageComponent implements OnInit, OnDestroy {
       try {
         const buf = await blob.arrayBuffer();
         const html = await this.mammothDocxArrayBufferToHtml(buf);
-        this.embedPreviewHtml = this.sanitizer.bypassSecurityTrustHtml(html);
+        this.embedPreviewHtml = this.sanitizer.bypassSecurityTrustHtml(sanitizeDocumentPreviewHtml(html));
         this.embedPreviewKind = 'docx';
         return;
       } catch {
@@ -892,7 +893,7 @@ export class DocGenPageComponent implements OnInit, OnDestroy {
       if (looksZip) {
         try {
           const html = await this.mammothDocxArrayBufferToHtml(buf);
-          this.embedPreviewHtml = this.sanitizer.bypassSecurityTrustHtml(html);
+          this.embedPreviewHtml = this.sanitizer.bypassSecurityTrustHtml(sanitizeDocumentPreviewHtml(html));
           this.embedPreviewKind = 'docx';
           return;
         } catch {
@@ -905,7 +906,7 @@ export class DocGenPageComponent implements OnInit, OnDestroy {
 
     if (mime.includes('html') || lower.endsWith('.html') || lower.endsWith('.htm')) {
       const text = await blob.text();
-      this.embedPreviewHtml = this.sanitizer.bypassSecurityTrustHtml(text);
+      this.embedPreviewHtml = this.sanitizer.bypassSecurityTrustHtml(sanitizeDocumentPreviewHtml(text));
       this.embedPreviewKind = 'html';
       return;
     }

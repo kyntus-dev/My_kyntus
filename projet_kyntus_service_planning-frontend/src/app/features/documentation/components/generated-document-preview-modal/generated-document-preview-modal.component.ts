@@ -21,6 +21,7 @@ import {
 } from '../../lib/documentation-download.util';
 import { DocIconComponent } from '../doc-icon/doc-icon.component';
 import { BodyPortalDirective } from '../../../../shared/directives/body-portal.directive';
+import { sanitizeDocumentPreviewHtml } from '../../lib/document-preview-html.util';
 
 @Component({
   selector: 'app-generated-document-preview-modal',
@@ -225,7 +226,7 @@ export class GeneratedDocumentPreviewModalComponent implements OnChanges, OnDest
       { arrayBuffer: buf },
       { convertImage: mammoth.images.dataUri },
     );
-    this.docxHtml = this.sanitizer.bypassSecurityTrustHtml(result.value);
+    this.docxHtml = this.sanitizer.bypassSecurityTrustHtml(sanitizeDocumentPreviewHtml(result.value));
     this.previewKind = 'docx';
     this.pdfSafeUrl = null;
     this.cachedPdfBlob = null;

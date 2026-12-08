@@ -1,3 +1,4 @@
+using Kyntus.Identity.Jwt;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Prime.Application.Abstractions;
@@ -19,6 +20,7 @@ public sealed class WorkflowConfigController(IMediator mediator, IWorkflowConfig
     }
 
     [HttpPost("steps")]
+    [RolesKyntus("Admin")]
     public async Task<ActionResult<WorkflowStepConfigDto>> CreateStep([FromBody] UpsertWorkflowStepConfigRequest body, CancellationToken ct)
     {
         if (workflowAdmin is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -33,6 +35,7 @@ public sealed class WorkflowConfigController(IMediator mediator, IWorkflowConfig
     }
 
     [HttpPut("steps/{id:guid}")]
+    [RolesKyntus("Admin")]
     public async Task<ActionResult<WorkflowStepConfigDto>> UpdateStep(Guid id, [FromBody] UpsertWorkflowStepConfigRequest body, CancellationToken ct)
     {
         if (workflowAdmin is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -41,6 +44,7 @@ public sealed class WorkflowConfigController(IMediator mediator, IWorkflowConfig
     }
 
     [HttpPost("steps/rechain")]
+    [RolesKyntus("Admin")]
     public async Task<ActionResult<List<WorkflowStepConfigDto>>> RechainAllSteps(CancellationToken ct)
     {
         if (workflowAdmin is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -48,6 +52,7 @@ public sealed class WorkflowConfigController(IMediator mediator, IWorkflowConfig
     }
 
     [HttpDelete("steps/{id:guid}")]
+    [RolesKyntus("Admin")]
     public async Task<IActionResult> DeleteStep(Guid id, CancellationToken ct)
     {
         if (workflowAdmin is null) return StatusCode(503, new { error = "Base de données non configurée." });
@@ -63,6 +68,7 @@ public sealed class WorkflowConfigController(IMediator mediator, IWorkflowConfig
     }
 
     [HttpPut("global")]
+    [RolesKyntus("Admin")]
     public async Task<ActionResult<WorkflowGlobalConfigDto>> UpdateGlobal([FromBody] UpdateWorkflowGlobalConfigRequest body, CancellationToken ct)
     {
         if (workflowAdmin is null) return StatusCode(503, new { error = "Base de données non configurée." });

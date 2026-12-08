@@ -1,3 +1,4 @@
+using Parrainage.API.Securite;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Parrainage.Application.Config;
@@ -14,6 +15,7 @@ public sealed class ConfigController(IMediator mediator) : ControllerBase
         Ok(await mediator.Send(new GetSystemConfigQuery(), ct));
 
     [HttpPatch]
+    [RhParrainage]
     public async Task<ActionResult<SystemConfigDto>> Update([FromBody] UpdateConfigRequest body, CancellationToken ct) =>
         Ok(await mediator.Send(new UpdateSystemConfigCommand(body), ct));
 }

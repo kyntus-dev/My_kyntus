@@ -228,6 +228,7 @@ public sealed class DocumentTemplateAppService(
         CancellationToken ct = default)
     {
         EnsureAuthenticated();
+        EnsureRhOrAdmin(); // v122 — gestion des modèles : RH et Admin (comme la suppression).
         if (string.IsNullOrWhiteSpace(body.Code) || string.IsNullOrWhiteSpace(body.Name))
             throw new DocumentationApiException(400, "Code et nom du template sont obligatoires.");
         if (!IsValidTemplateCode(body.Code))
@@ -297,6 +298,7 @@ public sealed class DocumentTemplateAppService(
         UpdateDocumentTemplateRequest body,
         CancellationToken ct = default)
     {
+        EnsureRhOrAdmin(); // v122 — gestion des modèles : RH et Admin (comme la suppression).
         var template = await db.DocumentTemplates.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (template is null)
             throw new DocumentationApiException(404, "Template introuvable.");
@@ -319,6 +321,7 @@ public sealed class DocumentTemplateAppService(
         UpdateTemplateStatusRequest body,
         CancellationToken ct = default)
     {
+        EnsureRhOrAdmin(); // v122 — gestion des modèles : RH et Admin (comme la suppression).
         var template = await db.DocumentTemplates.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (template is null)
             throw new DocumentationApiException(404, "Template introuvable.");
@@ -397,6 +400,7 @@ public sealed class DocumentTemplateAppService(
         CancellationToken ct = default)
     {
         EnsureAuthenticated();
+        EnsureRhOrAdmin(); // v122 — gestion des modèles : RH et Admin (comme la suppression).
         if (file is null || file.Length == 0)
             throw new DocumentationApiException(400, "Fichier « file » requis (multipart/form-data).");
 
@@ -538,6 +542,7 @@ public sealed class DocumentTemplateAppService(
         CancellationToken ct = default)
     {
         EnsureAuthenticated();
+        EnsureRhOrAdmin(); // v122 — gestion des modèles : RH et Admin (comme la suppression).
         if (string.IsNullOrWhiteSpace(body.Description))
             throw new DocumentationApiException(400, "La description est obligatoire pour la génération IA.");
         if (body.Description.Length > 4000)
@@ -567,6 +572,7 @@ public sealed class DocumentTemplateAppService(
         RuleGenerateTemplateRequest body,
         CancellationToken ct = default)
     {
+        EnsureRhOrAdmin(); // v122 — gestion des modèles : RH et Admin (comme la suppression).
         if (string.IsNullOrWhiteSpace(body.Description))
             throw new DocumentationApiException(400, "La description RH est obligatoire.");
         if (body.Description.Length > 2000)
@@ -603,6 +609,7 @@ public sealed class DocumentTemplateAppService(
         CreateTemplateVersionRequest body,
         CancellationToken ct = default)
     {
+        EnsureRhOrAdmin(); // v122 — gestion des modèles : RH et Admin (comme la suppression).
         logger.LogDebug(
             "CreateTemplateVersion:entry templateId={TemplateId} status={Status} contentLen={Len} vars={VarCount}",
             id,

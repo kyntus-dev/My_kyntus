@@ -85,6 +85,12 @@ import {
                 <ul>@for (c of r.retires; track c.nom + c.du) {<li>{{ ligne(c) }}</li>}</ul>
               </details>
             }
+            @if (r.reattribues?.length) {
+              <details open>
+                <summary>{{ r.appliquee ? 'Replacés' : 'À replacer' }} chez l'agent de la liaison HTEL ({{ r.reattribues!.length }})</summary>
+                <ul>@for (c of r.reattribues!; track c.nom + c.du) {<li>{{ ligne(c) }}</li>}</ul>
+              </details>
+            }
             @if (r.dejaDansMyKyntus.length) {
               <details>
                 <summary>Déjà demandés dans MyKyntus, ignorés ({{ r.dejaDansMyKyntus.length }})</summary>
