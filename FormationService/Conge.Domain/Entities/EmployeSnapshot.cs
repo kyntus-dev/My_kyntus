@@ -155,12 +155,12 @@ public class EmployeSnapshot
     }
 
     /// <summary>
-    /// Date de départ des congés, lue dans la fiche RH (annuaire). v132 (décision du 08/12/2026) : la date
-    /// d'entrée est la date principale, puis la date d'ancienneté, puis la date d'embauche (v119 : ancienneté,
-    /// embauche, entrée). La date du compte n'en fait pas partie : pour un compte synchronisé, c'est le jour de la synchro.
+    /// Date de départ des congés, lue dans la fiche RH (annuaire). v136 (décision du 08/12/2026, remplace la v132) :
+    /// la date d'ancienneté est la date principale ; si elle est vide, la date d'entrée, puis la date d'embauche.
+    /// La date du compte n'en fait pas partie : pour un compte synchronisé, c'est le jour de la synchro.
     /// </summary>
     public static DateOnly? DateAncienneteFiche(DateOnly? anciennete, DateOnly? embauche, DateOnly? entree)
-        => entree ?? anciennete ?? embauche;
+        => anciennete ?? entree ?? embauche;
 
     /// <summary>v119 — Applique la date d'ancienneté de la fiche RH. Vrai si elle a changé.</summary>
     public bool MettreAJourDateAnciennete(DateOnly date)
