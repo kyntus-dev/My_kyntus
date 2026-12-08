@@ -23,6 +23,7 @@ import { filterItemsByHat } from './workspace-hat.util';
 import { PlatformAccessService } from '../platform-access/platform-access.service';
 import { mapJwtRoleToParrainageRole } from '../session/kyntus-role-ui.config';
 import { HEURE_SORTIE_ROUTE, HeureSortieAccessService } from '../services/heure-sortie-access.service';
+import { PLANNING_MANUEL_ROUTE, PlanningManuelAccessService } from '../services/planning-manuel.service';
 
 /** v60 — Rubriques « Accès par rôle » des entrées d'administration de Prime, Parrainage et Documentation. */
 export function ecransAdminModule(item: MenuItem): readonly string[] {
@@ -55,6 +56,7 @@ export class NavigationMenuService {
   private readonly access = inject(PlatformAccessService);
   private readonly appGuides = inject(AppGuideService);
   private readonly heureSortie = inject(HeureSortieAccessService);
+  private readonly planningManuel = inject(PlanningManuelAccessService);
 
   buildVisibleGroups(jwtRole: string): Microservice[] {
     void this.access.ensureLoaded();
@@ -103,7 +105,9 @@ export class NavigationMenuService {
     }
     return {
       ...group,
-      children: group.children.filter((c) => this.itemAllowed(c, jwtRole)),
+      // v131 — « Planning Facturation » : seulement si le serveur ouvre une équipe à planning manuel.
+      children: group.children.filter((c) =>
+        this.itemAllowed(c, jwtRole) && (c.route !== PLANNING_MANUEL_ROUTE || this.planningManuel.acces() === true)),
     };
   }
 

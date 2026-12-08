@@ -949,7 +949,12 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
     private static string ResolveOrGeneratePassword(string? password) =>
         PasswordGenerator.ResolveOrGenerate(password);
 
-    public async Task<ResetPasswordResultDto?> ResetPasswordAsync(int userId, CancellationToken ct = default)
+    public Task<ResetPasswordResultDto?> ResetPasswordAsync(int userId, CancellationToken ct = default) =>
+        ResetPasswordAsync(userId, null, ct);
+
+    /// <param name="motDePasseCommun">v131 — Mot de passe commun de première connexion (null : généré).
+    /// La personne devra choisir le sien ; il n'est jamais renvoyé dans le résultat.</param>
+    private async Task<ResetPasswordResultDto?> ResetPasswordAsync(int userId, string? motDePasseCommun, CancellationToken ct)
     {
         var user = await _context.Users
             .Include(u => u.Role)
@@ -969,11 +974,12 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
                 "Ce collaborateur n'a pas encore de mail interne : attribuez-lui son adresse "
                 + "(Utilisateurs › Mails internes) avant de réinitialiser son mot de passe.");
 
-        var password = PasswordGenerator.Generate();
+        var commun = !string.IsNullOrWhiteSpace(motDePasseCommun);
+        var password = commun ? motDePasseCommun!.Trim() : PasswordGenerator.Generate();
 
         // Le mot de passe Planning n'est changé qu'une fois le compte de connexion (Auth) à jour :
         // un échec côté Auth ne laisse plus deux mots de passe différents.
-        var auth = await ResetAuthPasswordAsync(user, password, ct);
+        var auth = await ResetAuthPasswordAsync(user, password, ct, commun ? true : null);
         if (!auth.Ok && auth.Introuvable)
         {
             // Compte de connexion absent (jamais créé, ou supprimé) : on le recrée, ou on le
@@ -982,6 +988,9 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
                 "PasswordReset: compte Auth introuvable pour {Email} (AuthUserId={AuthUserId}) — réprovisionnement.",
                 user.Email, user.AuthUserId);
             auth = await ReprovisionnerAuthAsync(user, password, ct);
+            // v131 — Compte recréé : le changement imposé est posé ensuite (même mot de passe).
+            if (auth.Ok && commun)
+                auth = await ResetAuthPasswordAsync(user, password, ct, true) is { Ok: true } pose ? pose with { Corrections = auth.Corrections } : auth;
         }
         if (!auth.Ok)
             throw new InvalidOperationException(
@@ -1007,7 +1016,8 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
         {
             UserId = user.Id,
             Email = user.Email,
-            TemporaryPassword = password,
+            // v131 — Le mot de passe commun n'est jamais renvoyé (l'Admin / RH le connaît déjà).
+            TemporaryPassword = commun ? string.Empty : password,
             FirstName = user.FirstName,
             LastName = user.LastName,
             Corrections = auth.Corrections.ToList(),
@@ -1022,6 +1032,10 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
         var nodeId = (request.NodeId ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(scope) || string.IsNullOrWhiteSpace(nodeId))
             throw new ArgumentException("Le type de groupe et l’identifiant sont requis.");
+        // v131 — Mot de passe commun : mêmes règles que le compte de connexion (12 à 64 caractères).
+        if (!string.IsNullOrWhiteSpace(request.MotDePasseCommun)
+            && request.MotDePasseCommun.Trim().Length is < 12 or > 64)
+            throw new ArgumentException("Le mot de passe commun doit contenir entre 12 et 64 caractères.");
 
         var normalized = scope.ToLowerInvariant() switch
         {
@@ -1084,7 +1098,7 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
         {
             try
             {
-                var reset = await ResetPasswordAsync(user.Id, ct);
+                var reset = await ResetPasswordAsync(user.Id, request.MotDePasseCommun, ct);
                 if (reset is null)
                 {
                     result.FailedCount++;
@@ -1128,7 +1142,7 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
         public List<string>? Corrections { get; set; }
     }
 
-    private async Task<ResultatAuth> ResetAuthPasswordAsync(User user, string newPassword, CancellationToken ct)
+    private async Task<ResultatAuth> ResetAuthPasswordAsync(User user, string newPassword, CancellationToken ct, bool? doitChanger = null)
     {
         try
         {
@@ -1141,6 +1155,7 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
                     Email = user.Email,
                     NewPassword = newPassword,
                     Activer = user.IsActive,
+                    DoitChanger = doitChanger,
                 },
                 ct);
 

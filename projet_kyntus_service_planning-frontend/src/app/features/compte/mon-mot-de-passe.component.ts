@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { formatHttpErrorMessage } from '../../core/lib/http-error-message.util';
+import { readJwtDoitChangerMotDePasse, readStoredAccessToken } from '../../core/session/kyntus-auth-token.util';
 
 /**
  * v56 — « Changer mon mot de passe », pour tout le monde.
@@ -28,11 +29,17 @@ import { formatHttpErrorMessage } from '../../core/lib/http-error-message.util';
         </p>
       </header>
 
+      @if (premiere) {
+        <div class="mdp-alerte mdp-alerte--info">
+          Première connexion : vous vous êtes connecté(e) avec le mot de passe commun. Choisissez votre propre
+          mot de passe pour accéder à l'application.
+        </div>
+      }
       @if (erreur()) { <div class="mdp-alerte mdp-alerte--erreur">{{ erreur() }}</div> }
       @if (succes()) { <div class="mdp-alerte mdp-alerte--ok">{{ succes() }}</div> }
 
       <label class="mdp-champ">
-        <span>Mot de passe actuel</span>
+        <span>{{ premiere ? 'Mot de passe commun reçu' : 'Mot de passe actuel' }}</span>
         <input class="ky-input" type="password" autocomplete="current-password"
                [ngModel]="ancien()" (ngModelChange)="ancien.set($event)" name="ancien" />
       </label>
@@ -75,6 +82,10 @@ import { formatHttpErrorMessage } from '../../core/lib/http-error-message.util';
       border: 1px solid color-mix(in srgb, #dc2626 35%, var(--border-color));
       color: var(--kyd-red, #b91c1c);
     }
+    .mdp-alerte--info {
+      background: color-mix(in srgb, #2563eb 10%, var(--bg-card));
+      border: 1px solid color-mix(in srgb, #2563eb 35%, var(--border-color));
+    }
     .mdp-alerte--ok {
       background: color-mix(in srgb, #16a34a 10%, var(--bg-card));
       border: 1px solid color-mix(in srgb, #16a34a 35%, var(--border-color));
@@ -85,6 +96,9 @@ import { formatHttpErrorMessage } from '../../core/lib/http-error-message.util';
 export class MonMotDePasseComponent {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+
+  /** v131 — Mot de passe commun de première connexion : changement imposé avant tout le reste. */
+  readonly premiere = readJwtDoitChangerMotDePasse(readStoredAccessToken());
 
   readonly ancien = signal('');
   readonly nouveau = signal('');

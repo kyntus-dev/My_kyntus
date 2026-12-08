@@ -698,6 +698,9 @@ public partial class PlanningService : IPlanningService
 
         var weekCode = string.IsNullOrWhiteSpace(dto.WeekCode) ? planning.WeekCode : dto.WeekCode!;
         var subServiceId = dto.SubServiceId > 0 ? dto.SubServiceId : planning.SubServiceId;
+        // v131 — Planning saisi à la main (Facturation) : jamais généré ni régénéré.
+        if (await Planning.Infrastructure.Services.PlanningManuel.PlanningManuelEquipes.EstManuelAsync(_context, subServiceId))
+            throw new InvalidOperationException(Planning.Infrastructure.Services.PlanningManuel.PlanningManuelEquipes.MessageGeneration);
         var wasPublished = planning.Status == PlanningStatus.Published;
         var weekSaturday = planning.WeekStartDate.AddDays(5);
 
@@ -1735,6 +1738,9 @@ public partial class PlanningService : IPlanningService
             .Include(p => p.ShiftAssignments)
             .FirstOrDefaultAsync(p => p.Id == dto.WeeklyPlanningId)
             ?? throw new Exception("Planning introuvable.");
+        // v131 — Planning saisi à la main (Facturation) : jamais généré.
+        if (await Planning.Infrastructure.Services.PlanningManuel.PlanningManuelEquipes.EstManuelAsync(_context, planning.SubServiceId))
+            throw new InvalidOperationException(Planning.Infrastructure.Services.PlanningManuel.PlanningManuelEquipes.MessageGeneration);
 
         await ValidatePlanningInputsAsync(planning.SubServiceId, planning.WeekStartDate, dto.TotalEffectif);
         planning.TotalEffectif = dto.TotalEffectif;
@@ -5416,6 +5422,15 @@ public partial class PlanningService : IPlanningService
         var scoped = await ResolveViewerSubServiceScopeAsync(actorUserId);
         if (scoped is not null)
             templateSubIds = templateSubIds.Where(scoped.Contains).ToList();
+
+        // v131 — Équipes à planning saisi à la main (Facturation) : jamais générées automatiquement.
+        var manuels = await Planning.Infrastructure.Services.PlanningManuel.PlanningManuelEquipes.SousServicesAsync(_context);
+        foreach (var subId in templateSubIds.Where(manuels.Contains))
+        {
+            result.Skipped++;
+            result.Messages.Add($"SubService {subId}: planning saisi à la main — ignoré.");
+        }
+        templateSubIds = templateSubIds.Where(id => !manuels.Contains(id)).ToList();
 
         var allSubs = await _context.SubServices.Select(s => s.Id).ToListAsync();
         if (scoped is not null)

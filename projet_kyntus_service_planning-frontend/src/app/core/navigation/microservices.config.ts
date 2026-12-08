@@ -279,6 +279,8 @@ export const MICROSERVICES: Microservice[] = [
       { label: 'Mes demandes exceptionnelles', route: '/mes-demandes-exceptionnelles', roles: PLANNING_SELF_SERVICE_ROLES, hat: 'self', ouvertureIam: 'planning.self' },
       { label: 'Mes renforts samedi', route: '/mes-renforts', roles: PLANNING_SELF_SERVICE_ROLES, hat: 'self', ouvertureIam: 'planning.reinforcement' },
       { label: 'Planning IT', route: '/planning-it', roles: ROLE_SETS.planningIt, hat: 'both', capability: 'planning-it' },
+      // v131 — Affiché seulement aux personnes qui voient une équipe à planning manuel (réponse du serveur).
+      { label: 'Planning Facturation', route: '/planning-facturation', hat: 'both' },
       { label: 'Planning managérial', route: '/planning-encadrement', roles: ROLE_SETS.planningEncadrement, hat: 'both', capability: 'planning-encadrement' },
       { label: 'Membres de mon équipe', route: '/mon-equipe', roles: ROLE_SETS.congesEquipe.filter((r) => r !== 'Admin' && r !== 'RH'), hat: 'team', ouvertureIam: 'planning.equipe' },
       { label: 'Planning de l’équipe', route: '/planning/equipe', roles: ['Manager', 'Coach', 'Référent technique', 'Superviseur'], hat: 'team', ouvertureIam: 'planning.equipe' },

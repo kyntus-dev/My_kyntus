@@ -19,6 +19,7 @@ internal static class AuthResponseMapper
             Email = user.Email,
             Role = user.Role?.Name ?? "Employee",
             IsSuperAdmin = user.EstSuperAdminEffectif,
+            DoitChangerMotDePasse = user.DoitChangerMotDePasse,
         },
     };
 }
