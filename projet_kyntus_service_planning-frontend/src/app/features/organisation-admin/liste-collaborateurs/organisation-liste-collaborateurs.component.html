@@ -15,8 +15,9 @@
         <button type="button" class="ku-btn" (click)="apercu()" [disabled]="loading() || enCours()">Recalculer l’aperçu</button>
       }
       @if (plan() && droits.autorise('admin.organisation', 'Act')) {
-        <button type="button" class="ku-btn ku-btn--primary" (click)="appliquer()" [disabled]="!aFaire() || loading() || enCours()">
-          {{ enCours() ? 'Application en cours…' : aFaire() ? 'Appliquer ' + aFaire() + ' changement(s)' : 'Tout est déjà en place' }}
+        <!-- Les responsables des fiches ne sont pas comptés ici : l'annuaire ne réécrit que ce qui diffère. -->
+        <button type="button" class="ku-btn ku-btn--primary" (click)="appliquer()" [disabled]="loading() || enCours()">
+          {{ enCours() ? 'Application en cours…' : 'Appliquer (' + aFaire() + ' changement(s) + responsables des fiches)' }}
         </button>
       }
     </div>
