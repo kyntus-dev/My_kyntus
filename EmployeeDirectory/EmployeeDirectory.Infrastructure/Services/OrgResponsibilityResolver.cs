@@ -3,7 +3,6 @@ using EmployeeDirectory.Application.Dtos;
 using EmployeeDirectory.Domain.Entities;
 using EmployeeDirectory.Domain.Enums;
 using EmployeeDirectory.Infrastructure.Persistence;
-using Kyntus.Messaging.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace EmployeeDirectory.Infrastructure.Services;
@@ -99,7 +98,7 @@ public sealed class OrgResponsibilityResolver(DirectoryDbContext db) : IOrgRespo
         // voit tous les agents que le fichier lui confie, même hors de ses pôles / cellules / unités inscrits.
         // v139 : jamais vers le haut ni entre égaux (une fiche de chef de projet qui nomme son superviseur ne donne
         // pas à ce superviseur la main sur son chef de projet). Le v126 (responsables ajoutés) reste inchangé.
-        var rangActeur = KyntusRoleNames.RangHierarchique(await db.Employees.AsNoTracking()
+        var rangActeur = global::Kyntus.Messaging.Contracts.KyntusRoleNames.RangHierarchique(await db.Employees.AsNoTracking()
             .Where(e => e.Id == actorId)
             .Select(e => e.Role)
             .FirstOrDefaultAsync(ct));
@@ -108,7 +107,7 @@ public sealed class OrgResponsibilityResolver(DirectoryDbContext db) : IOrgRespo
                     .Where(e => e.IsActive && (e.ChefDeProjetId == actorId || e.SuperviseurId == actorId || e.ReferentTechniqueId == actorId))
                     .Select(e => new { e.Id, e.Role })
                     .ToListAsync(ct))
-                .Where(e => KyntusRoleNames.RangHierarchique(e.Role) < rangActeur)
+                .Where(e => global::Kyntus.Messaging.Contracts.KyntusRoleNames.RangHierarchique(e.Role) < rangActeur)
                 .Select(e => e.Id));
 
         if (assignments.Count == 0)
