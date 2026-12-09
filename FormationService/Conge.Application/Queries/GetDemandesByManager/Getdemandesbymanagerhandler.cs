@@ -107,7 +107,6 @@ public class GetDemandesByManagerHandler
                             .Where(d => equipe.Contains(d.EmployeId) && !deja.Contains(d.Id))
                             .ToList();
                         // v143 : et les demandes décidées récentes de ce périmètre (onglets Validées / Refusées).
-                        var annee = DateTime.UtcNow.Year;
                         foreach (var a in new[] { annee, annee - 1 })
                         {
                             foreach (var d in await _demandeRepo.GetByAnneeAsync(a, ct))
