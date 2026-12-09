@@ -12,9 +12,15 @@ namespace Planning.Application.PlanningManuel;
 /// </summary>
 public static class PlanningManuelRegles
 {
-    /// <summary>Production d'une journée (heures) et pause (minutes) : 9h30 → 18h30 avec 1 h de pause.</summary>
-    public const int HeuresProduction = 8;
-    public const int PauseMinutes = 60;
+    /// <summary>
+    /// v144 (09/12/2026) : 8 h 40 de production et 1 h 20 de pause (9h30 → 19h30). L'horaire de la semaine garde
+    /// des heures entières (WorkHours = 8) ; la journée exacte est portée par les horaires saisis de chaque case
+    /// (début / fin, v120), que retards, heures, export et paie utilisent : 10 h d'amplitude − 1 h 20 = 8 h 40.
+    /// </summary>
+    public const int MinutesProduction = 8 * 60 + 40;
+    public const int PauseMinutes = 80;
+    /// <summary>Heures entières de l'horaire de la semaine (colonne entière) : 8.</summary>
+    public const int HeuresProduction = MinutesProduction / 60;
     public const int MaxCasesParEnvoi = 3000;
 
     public const string Travail = "Travail";
@@ -59,7 +65,11 @@ public static class PlanningManuelRegles
     /// <summary>Écriture du modèle Excel : 09:30 → « 9h30 », 10:00 → « 10h00 ».</summary>
     public static string Libelle(TimeOnly t) => $"{t.Hour}h{t.Minute:D2}";
 
-    public static TimeOnly Fin(TimeOnly arrivee) => arrivee.AddHours(HeuresProduction).AddMinutes(PauseMinutes);
+    public static TimeOnly Fin(TimeOnly arrivee) => arrivee.AddMinutes(MinutesProduction + PauseMinutes);
+
+    /// <summary>« 8 h 40 », « 1 h 20 », « 60 min ».</summary>
+    public static string Duree(int minutes) =>
+        minutes < 60 ? $"{minutes} min" : minutes % 60 == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {minutes % 60:D2}";
 
     /// <summary>Début de pause proposé : milieu de journée (9h30 → 13h00).</summary>
     public static TimeOnly Pause(TimeOnly arrivee) => arrivee.AddMinutes(210);

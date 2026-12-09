@@ -25,7 +25,11 @@ public class PlanningManuelV131Tests
     [Fact]
     public void Journee_9h30_18h30_pause_1h_et_libelle()
     {
-        Assert.Equal(new TimeOnly(18, 30), R.Fin(new TimeOnly(9, 30)));
+        // v144 : 8 h 40 de production + 1 h 20 de pause.
+        Assert.Equal(new TimeOnly(19, 30), R.Fin(new TimeOnly(9, 30)));
+        Assert.Equal(520, R.MinutesProduction);
+        Assert.Equal("8 h 40", R.Duree(R.MinutesProduction));
+        Assert.Equal("1 h 20", R.Duree(R.PauseMinutes));
         Assert.Equal("9h30", R.Libelle(new TimeOnly(9, 30)));
         Assert.Equal(new TimeOnly(13, 0), R.Pause(new TimeOnly(9, 30)));
     }
