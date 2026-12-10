@@ -15,3 +15,10 @@ Corrections :
   de l'unité où ses agents étaient planifiés ces 5 dernières semaines (la plus fréquente). Aperçu d'abord, puis
   accord. Les identifiants créés sont sauvegardés et peuvent être retirés (mode annuler).
 - Ensuite, plannings à générer pour ces unités (S50 à partir de demain, S51), puis à valider : les écrans suivent.
+
+## v134 — « Planning de l'équipe » complet pour les responsables de plusieurs pôles
+Diagnostic du pôle Technicien Bytel Kyntus : les liens Organisation RH ↔ Planning sont corrects, mais
+« Planning de l'équipe » ne renvoyait que les 10 derniers plannings de tout le périmètre. RAMDANI Asmae et
+ZEMMOURI Salaheddine ont 118 plannings publiés sur 30 unités : Support technicien, Prestations réseaux & CV…
+n'apparaissaient plus, ni dans la liste des cellules des renforts samedi (même source). Désormais l'écran reçoit
+les 3 derniers plannings publiés de chaque unité active du périmètre (unités archivées exclues).
