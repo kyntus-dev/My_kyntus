@@ -7,7 +7,11 @@ export interface PlanningManuelEquipe { id: number; nom: string; peutModifier: b
 export interface PlanningManuelJour {
   jour: string; valeur: string; absence: string | null; ferieNom: string | null; verrouillee: boolean; autre: string | null;
 }
-export interface PlanningManuelLigne { userId: number; nom: string; role: string | null; estMoi: boolean; jours: PlanningManuelJour[] }
+export interface PlanningManuelLigne {
+  userId: number; nom: string; role: string | null; estMoi: boolean; jours: PlanningManuelJour[];
+  /** v141 : unité de l'agent (« Facturation Bytel »…) pour regrouper les lignes comme le modèle Excel. */
+  unite?: string | null;
+}
 export interface PlanningManuelMois {
   equipeId: number; equipe: string; du: string; au: string; peutModifier: boolean; journee: string; lignes: PlanningManuelLigne[];
 }
@@ -161,4 +165,39 @@ export function casesModifiees(mois: PlanningManuelMois, saisies: ReadonlyMap<st
     }
   }
   return res;
+}
+
+/** v141 — Bloc de lignes de la grille, comme les bandes de couleur du modèle Excel. */
+export type TeinteGroupe = 'bytel' | 'orange' | 'encadrement' | 'autre';
+export interface GroupeLignes { cle: string; libelle: string; teinte: TeinteGroupe; lignes: PlanningManuelLigne[] }
+
+const ENCADREMENT = /r[ée]f[ée]rent|coach|superviseur|manager|chef de projet|^rp$/i;
+
+/**
+ * Lignes regroupées comme le modèle : d'abord les agents par unité (Bytel en bleu marine, puis l'autre
+ * unité en orange, comme Orange dans le modèle), puis l'encadrement (référents, superviseurs) en gris.
+ * Ordre alphabétique dans chaque bloc. Le libellé est le nom réel de l'unité.
+ */
+export function grouperLignes(lignes: readonly PlanningManuelLigne[]): GroupeLignes[] {
+  const tri = (a: PlanningManuelLigne, b: PlanningManuelLigne) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' });
+  const parUnite = new Map<string, PlanningManuelLigne[]>();
+  const encadrement: PlanningManuelLigne[] = [];
+  for (const l of lignes) {
+    if (ENCADREMENT.test((l.role ?? '').trim())) { encadrement.push(l); continue; }
+    const u = (l.unite ?? '').trim() || 'Agents';
+    parUnite.set(u, [...(parUnite.get(u) ?? []), l]);
+  }
+  const rang = (u: string) => (/bytel/i.test(u) ? 0 : /orange/i.test(u) ? 1 : 2);
+  const unites = [...parUnite.keys()].sort((a, b) => rang(a) - rang(b) || a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  const libres: TeinteGroupe[] = (['bytel', 'orange'] as TeinteGroupe[])
+    .filter((t) => !unites.some((u) => (t === 'bytel' ? /bytel/i : /orange/i).test(u)));
+  const groupes: GroupeLignes[] = unites.map((u) => ({
+    cle: u,
+    libelle: u,
+    teinte: /bytel/i.test(u) ? 'bytel' : /orange/i.test(u) ? 'orange' : (libres.shift() ?? 'autre'),
+    lignes: [...parUnite.get(u)!].sort(tri),
+  }));
+  if (encadrement.length > 0)
+    groupes.push({ cle: '~encadrement', libelle: 'Encadrement', teinte: 'encadrement', lignes: [...encadrement].sort(tri) });
+  return groupes;
 }

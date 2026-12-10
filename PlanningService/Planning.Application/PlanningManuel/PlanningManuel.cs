@@ -103,7 +103,8 @@ public sealed record PlanningManuelEquipeDto(int Id, string Nom, bool PeutModifi
 /// </summary>
 public sealed record PlanningManuelCaseDto(DateOnly Jour, string Valeur, string? Absence, string? FerieNom, bool Verrouillee, string? Autre);
 
-public sealed record PlanningManuelLigneDto(int UserId, string Nom, string? Role, bool EstMoi, IReadOnlyList<PlanningManuelCaseDto> Jours);
+/// <param name="Unite">v141 : unité de l'agent (ex. « Facturation Bytel ») : la grille regroupe les lignes comme le modèle Excel.</param>
+public sealed record PlanningManuelLigneDto(int UserId, string Nom, string? Role, bool EstMoi, IReadOnlyList<PlanningManuelCaseDto> Jours, string? Unite = null);
 
 public sealed record PlanningManuelMoisDto(
     int EquipeId, string Equipe, DateOnly Du, DateOnly Au, bool PeutModifier, string Journee,
