@@ -40,3 +40,16 @@ public class PlanningManuelV131Tests
         Assert.Equal("2026-W49", R.CodeSemaine(R.Lundi(new DateOnly(2026, 12, 3))));
     }
 }
+
+public class PlanningManuelV137Tests
+{
+    [Theory]
+    [InlineData("Facturation", true)]
+    [InlineData("Facturation Bytel", true)]
+    [InlineData("Facturation  Orange", true)]
+    [InlineData("facturation orange", true)]
+    [InlineData("Pré-facturation", false)]
+    [InlineData("FacturationX", false)]
+    public void Toutes_les_unites_Facturation_forment_une_equipe(string nom, bool concerne) =>
+        Assert.Equal(concerne, Planning.Infrastructure.Services.PlanningManuel.PlanningManuelEquipes.Concerne("FACTURATION", nom));
+}

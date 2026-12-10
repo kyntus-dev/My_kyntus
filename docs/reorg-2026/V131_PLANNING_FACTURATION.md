@@ -25,3 +25,12 @@
 Le mot de passe envoyé par e-mail après « Mot de passe oublié » est provisoire : à la connexion, l'application
 impose « Changer mon mot de passe » (même mécanisme que le mot de passe commun, indicateur Auth v131).
 Les réinitialisations faites par Admin / RH (bouton « Régénérer ») ne changent pas.
+
+## v137 — Facturation Orange, affichage du modèle, enregistrement
+- Une seule équipe « Facturation » regroupe toutes les unités dont la cellule ou le nom commence par « Facturation »
+  (Facturation, Facturation Bytel, Facturation Orange…), comme le planning Excel partagé.
+- Grille au format du modèle : cases lisibles (9h30, OFF, Férié) en couleurs pleines, semaines S-49… sur toute leur
+  largeur, en-têtes et noms figés, sans la barre de recherche automatique des listes.
+- « Enregistrer » refusé (« fonctionnalité retirée ») : la route tombait sous une rubrique générale du Planning
+  retirée à certains rôles. `/api/planning/planning-manuel` est désormais « core » dans la table des droits :
+  les droits sont ceux de l'équipe, vérifiés par le service.

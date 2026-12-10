@@ -13,6 +13,8 @@ namespace Planning.Infrastructure.Services.PlanningManuel;
 /// v131 — Équipes dont le planning est saisi à la main (Facturation) : cellules nommées dans
 /// <c>PlanningManuel__Cellules</c> (séparées par des virgules), « Facturation » par défaut. Leur planning n'est
 /// jamais généré ni complété automatiquement ; congés et absences y sont posés comme partout.
+/// v137 — Toutes les unités dont la cellule ou le nom commence par ce nom (Facturation, Facturation Bytel,
+/// Facturation Orange…) forment UNE seule équipe, comme le planning Excel partagé.
 /// </summary>
 public static class PlanningManuelEquipes
 {
@@ -28,18 +30,35 @@ public static class PlanningManuelEquipes
         return noms;
     }
 
-    /// <summary>Services (unités) des équipes à planning manuel, groupés par cellule (Service Planning).</summary>
+    /// <summary>
+    /// Unités des équipes à planning manuel : une équipe par nom configuré, regroupant toutes les unités actives
+    /// dont la cellule ou le nom commence par ce nom. Clé = plus petit identifiant de cellule concerné (stable).
+    /// </summary>
     public static async Task<Dictionary<int, (string Nom, HashSet<int> SousServices)>> EquipesAsync(AppDbContext db, CancellationToken ct = default)
     {
-        var noms = Noms().ToHashSet();
         var lignes = await db.SubServices.AsNoTracking()
-            .Where(s => !s.IsArchived)
+            .Where(s => !s.IsArchived && !s.Service.IsArchived)
             .Select(s => new { s.Id, s.Name, s.ServiceId, Cellule = s.Service.Name })
             .ToListAsync(ct);
-        return lignes
-            .Where(s => noms.Contains(R.Simplifier(s.Cellule)) || noms.Contains(R.Simplifier(s.Name)))
-            .GroupBy(s => s.ServiceId)
-            .ToDictionary(g => g.Key, g => (g.First().Cellule, g.Select(s => s.Id).ToHashSet()));
+        var res = new Dictionary<int, (string Nom, HashSet<int> SousServices)>();
+        foreach (var nom in Noms())
+        {
+            var unites = lignes
+                .Where(s => Concerne(nom, s.Cellule) || Concerne(nom, s.Name))
+                .ToList();
+            if (unites.Count == 0) continue;
+            var cle = unites.Min(s => s.ServiceId);
+            var libelle = unites.Select(s => s.Cellule.Trim()).OrderBy(c => c.Length).ThenBy(c => c, StringComparer.Ordinal).First();
+            res[cle] = (libelle, unites.Select(s => s.Id).ToHashSet());
+        }
+        return res;
+    }
+
+    /// <summary>« Facturation », « Facturation Bytel », « Facturation  Orange » → équipe « FACTURATION ».</summary>
+    public static bool Concerne(string nomEquipe, string? nom)
+    {
+        var n = R.Simplifier(nom);
+        return n == nomEquipe || n.StartsWith(nomEquipe + " ", StringComparison.Ordinal);
     }
 
     public static async Task<HashSet<int>> SousServicesAsync(AppDbContext db, CancellationToken ct = default) =>
