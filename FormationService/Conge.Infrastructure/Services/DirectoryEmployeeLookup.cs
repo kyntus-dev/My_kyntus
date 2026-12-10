@@ -69,7 +69,7 @@ public sealed class DirectoryEmployeeLookup(
         Guid? superviseur = Guid.TryParse(dto.SuperviseurId, out var s) && s != Guid.Empty ? s : null;
         Guid? parent = Guid.TryParse(dto.ParentId, out var p) && p != Guid.Empty ? p : null;
         Guid? business = Guid.TryParse(dto.BusinessDepartmentId, out var b) && b != Guid.Empty ? b : null;
-        // v132 — Même ordre que la fiche RH des congés : date d'entrée, puis ancienneté, puis embauche.
+        // v136 — Même ordre que la fiche RH des congés : date d'ancienneté, puis entrée, puis embauche.
         DateTime? hire = ToUtcHireDate(EmployeSnapshot.DateAncienneteFiche(
             dto.HrProfile?.DateAnciennete, dto.HrProfile?.DateEmbauche, dto.HrProfile?.DateEntree));
 
