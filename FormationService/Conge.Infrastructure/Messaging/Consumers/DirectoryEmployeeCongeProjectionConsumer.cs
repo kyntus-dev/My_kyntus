@@ -74,7 +74,9 @@ public sealed class DirectoryEmployeeCongeProjectionConsumer(
                 serviceId,
                 serviceNom,
                 msg.Role,
-                msg.HireDate,
+                // v119 : la date du compte ne remplace plus l'ancienneté (pour un compte synchronisé, c'est le
+                // jour de la synchro). L'ancienneté suit la fiche RH (DirectoryEmployeeHrProfileCongeProjectionConsumer).
+                null,
                 msg.PoleId,
                 msg.CelluleId,
                 orgServiceId,
