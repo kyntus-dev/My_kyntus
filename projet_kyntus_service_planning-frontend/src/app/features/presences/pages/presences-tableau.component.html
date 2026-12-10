@@ -156,7 +156,7 @@
                               [class.pz-manque]="j.manquePointage"
                               [class.pz-partiel]="j.absencePartielle"
                               [disabled]="verrouillee(a) || c.horsContrat"
-                              [title]="a.enFormation && !saisieFormation() ? 'En formation : saisie réservée à l’équipe formation. ' + c.titre : (verrouillee(a) && data()?.peutModifier && !a.enFormation ? 'Consultation seule (droit « Présences des superviseurs et référents › Modifier »). ' + c.titre : c.titre)"
+                              [title]="a.modifiable === false ? 'Hors de votre périmètre : consultation seule. ' + c.titre : a.enFormation && !saisieFormation() ? 'En formation : saisie réservée à l’équipe formation. ' + c.titre : (verrouillee(a) && data()?.peutModifier && !a.enFormation ? 'Consultation seule (droit « Présences des superviseurs et référents › Modifier »). ' + c.titre : c.titre)"
                               (click)="ouvrir(a, j)">
                         @if (j.commentaire) { <i class="pz-dot"></i> }@if (c.elements) { <i class="pz-evp-dot" [attr.title]="c.elements + ' élément(s) de paie'"></i> }@if (j.code) { {{ j.code }} } @else { <span class="pz-vide">{{ c.marque }}</span> }
                       </button>
