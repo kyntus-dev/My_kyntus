@@ -569,9 +569,12 @@ public sealed class PresenceService(
                 .ToHashSet();
             horsFormation = horsFormation.Where(id => !encadrants.Contains(id)).ToList();
         }
+        // v126 : agents dont la fiche le désigne comme chef de projet, superviseur ou référent ajouté.
+        var ajoutes = await AgentsResponsableAjouteAsync(me, ct);
+        horsFormation = horsFormation.Union(ajoutes.Except(enFormation)).ToList();
         if (!inclureFormation)
         {
-            if (scope.Count == 0)
+            if (scope.Count == 0 && horsFormation.Count == 0)
                 return (new List<int>(), "Aucun périmètre rattaché à votre compte");
             return (horsFormation, $"Votre périmètre ({horsFormation.Count} agent(s))");
         }
@@ -584,13 +587,28 @@ public sealed class PresenceService(
                         && (p.ChefDeProjetId == moi || p.SuperviseurId == moi))
             .Select(p => p.UserId)
             .ToListAsync(ct);
-        var formation = ids.Intersect(enFormation).Union(rattaches).Distinct().ToList();
-        if (scope.Count == 0 && formation.Count == 0)
+        var formation = ids.Intersect(enFormation).Union(rattaches).Union(ajoutes.Intersect(enFormation)).Distinct().ToList();
+        if (scope.Count == 0 && formation.Count == 0 && horsFormation.Count == 0)
             return (new List<int>(), "Aucun périmètre rattaché à votre compte");
         var visibles = horsFormation.Concat(formation).Distinct().ToList();
         return (visibles, formation.Count == 0
             ? $"Votre périmètre ({visibles.Count} agent(s))"
             : $"Votre périmètre ({visibles.Count} agent(s), dont {formation.Count} en formation)");
+    }
+
+    /// <summary>v126 — Agents actifs dont la fiche désigne <paramref name="me"/> comme responsable ajouté.</summary>
+    private async Task<List<int>> AgentsResponsableAjouteAsync(User me, CancellationToken ct)
+    {
+        if (me.Guid == Guid.Empty) return new List<int>();
+        var cle = me.Guid.ToString();
+        return (await db.UserHrProfiles.AsNoTracking()
+                .Where(p => p.ResponsablesSupplementaires != null && p.ResponsablesSupplementaires.Contains(cle)
+                            && p.User.IsActive && p.UserId != me.Id)
+                .Select(p => new { p.UserId, p.ResponsablesSupplementaires })
+                .ToListAsync(ct))
+            .Where(p => ResponsablesSupplementaires.Lire(p.ResponsablesSupplementaires).Contient(me.Guid))
+            .Select(p => p.UserId)
+            .ToList();
     }
 
     /// <summary>

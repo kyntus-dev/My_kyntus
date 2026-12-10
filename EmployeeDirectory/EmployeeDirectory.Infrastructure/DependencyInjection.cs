@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<IOrgStructuralRoleExclusivityService, OrgStructuralRoleExclusivityService>();
         services.AddScoped<IPilotRotationTenureService, PilotRotationTenureService>();
         services.AddScoped<IDirectoryWriteService, DirectoryWriteService>();
+        services.AddScoped<IReorganisationCollaborateursService, ReorganisationCollaborateursService>();
         services.AddScoped<IOrgScopeAssignmentService, OrgScopeAssignmentService>();
         services.AddScoped<IPerimetreOrganisationService, PerimetreOrganisationService>();
         services.AddScoped<IDirectoryReconciliationService, DirectoryReconciliationService>();

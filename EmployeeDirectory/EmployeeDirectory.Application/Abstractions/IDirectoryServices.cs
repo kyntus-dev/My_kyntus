@@ -46,6 +46,8 @@ public interface IDirectoryWriteService
     Task<EmployeeDto?> UpdateEmployeeAsync(Guid id, UpdateEmployeeRequest request, Guid? changedBy, CancellationToken ct = default);
     Task<EmployeeDto?> ClearOrgPlacementAsync(Guid id, ClearOrgPlacementRequest request, Guid? changedBy, CancellationToken ct = default);
     Task<bool> DeleteEmployeeAsync(Guid id, Guid? changedBy, CancellationToken ct = default);
+    /// <summary>v130 : applique une ligne de la liste des collaborateurs (seules les informations fournies changent).</summary>
+    Task<bool> AppliquerFicheReorganisationAsync(Guid id, FicheReorganisation fiche, Guid? changedBy, CancellationToken ct = default);
     Task<StructuralRoleAssignmentResult> AssignStructureRoleAsync(
         string kind,
         string nodeId,

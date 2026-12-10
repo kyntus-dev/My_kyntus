@@ -1226,3 +1226,10 @@ label {
     align-items: stretch;
   }
 }
+
+/* v126 — responsables ajoutés (choix multiple) */
+.resp-sup { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.resp-sup-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px;
+  background: var(--ky-brand-50, #eef3fa); color: var(--ky-brand-800, #0d2e5b); font-size: 12.5px; }
+.resp-sup-chip button { border: 0; background: transparent; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; color: inherit; }
+.resp-sup-ajout { flex: 1 1 220px; max-width: 100%; font-size: 13px; }

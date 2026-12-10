@@ -14,6 +14,11 @@
 
   <app-presences-nav />
 
+  @if (data()?.toutesActivites && data()?.peutModifier) {
+    <!-- v125 : historique du calendrier de présence HTEL (Admin, RH, portée « Toute l'entreprise »). -->
+    <app-presences-historique-htel (modifie)="load()" />
+  }
+
   <div class="ku-kpis">
     <div class="ku-kpi"><span class="ku-kpi-label">Agents</span><span class="ku-kpi-value">{{ synthese().agents }}</span>
       <span class="ku-kpi-sub">du {{ periode().du | date: 'dd/MM' }} au {{ periode().au | date: 'dd/MM/yyyy' }}</span></div>

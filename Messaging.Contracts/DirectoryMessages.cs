@@ -24,6 +24,13 @@ public record DirectoryEmployeeChangedMessage
     public string? HtelCode { get; init; }
     /// <summary>Libellé technicien HTEL (NOM Prénom) — utilisé pour l’export planning.</summary>
     public string? HtelTechnicienName { get; init; }
+    /// <summary>
+    /// v126 — Responsables ajoutés au principal (état complet ; null = message d'une version antérieure,
+    /// à ignorer). Le principal reste seul N+1 et rattachement des primes.
+    /// </summary>
+    public IReadOnlyList<Guid>? ChefsDeProjetSupplementaires { get; init; }
+    public IReadOnlyList<Guid>? SuperviseursSupplementaires { get; init; }
+    public IReadOnlyList<Guid>? ReferentsTechniquesSupplementaires { get; init; }
 }
 
 /// <summary>Profil RH canonique publié après mutation.</summary>

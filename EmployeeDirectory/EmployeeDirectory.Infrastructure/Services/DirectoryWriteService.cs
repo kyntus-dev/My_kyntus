@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EmployeeDirectory.Infrastructure.Services;
 
-public sealed class DirectoryWriteService(
+public sealed partial class DirectoryWriteService(
     DirectoryDbContext db,
     IOutboxWriter outbox,
     DirectoryHierarchyService hierarchy,
@@ -72,6 +72,7 @@ public sealed class DirectoryWriteService(
 
         DirectoryHrProfileHelper.ApplyManagers(
             employee, request.ChefDeProjetId, request.SuperviseurId, request.ReferentTechniqueId);
+        DirectoryHrProfileHelper.ApplyResponsablesSupplementaires(employee, request.ResponsablesSupplementaires);
 
         if (employee.ParentId is null)
             employee.ParentId = await hierarchy.ResolveDefaultParentIdAsync(employee, ct);
@@ -110,6 +111,7 @@ public sealed class DirectoryWriteService(
 
         DirectoryHrProfileHelper.ApplyManagers(
             employee, request.ChefDeProjetId, request.SuperviseurId, request.ReferentTechniqueId);
+        DirectoryHrProfileHelper.ApplyResponsablesSupplementaires(employee, request.ResponsablesSupplementaires);
 
         if (employee.ParentId is null)
             employee.ParentId = await hierarchy.ResolveDefaultParentIdAsync(employee, ct);
@@ -165,6 +167,7 @@ public sealed class DirectoryWriteService(
 
         DirectoryHrProfileHelper.ApplyManagers(
             employee, request.ChefDeProjetId, request.SuperviseurId, request.ReferentTechniqueId);
+        DirectoryHrProfileHelper.ApplyResponsablesSupplementaires(employee, request.ResponsablesSupplementaires);
 
         if (employee.ParentId is null)
             employee.ParentId = await hierarchy.ResolveDefaultParentIdAsync(employee, ct);
@@ -1859,6 +1862,7 @@ public sealed class DirectoryWriteService(
                 .FirstOrDefaultAsync(ct)).ToString()
             : null;
 
+        var supplementaires = ResponsablesSupplementaires.Lire(employee.ResponsablesSupplementaires);
         await outbox.EnqueueAsync(new DirectoryEmployeeChangedMessage
         {
             EmployeeId = employee.Id,
@@ -1881,6 +1885,9 @@ public sealed class DirectoryWriteService(
             IdTechnicien = employee.IdTechnicien,
             HtelCode = employee.HtelCode,
             HtelTechnicienName = employee.HtelTechnicienName,
+            ChefsDeProjetSupplementaires = supplementaires.ChefsDeProjet,
+            SuperviseursSupplementaires = supplementaires.Superviseurs,
+            ReferentsTechniquesSupplementaires = supplementaires.ReferentsTechniques,
         }, aggregateId: employee.Id.ToString(), ct: ct);
 
         if (!emitLegacyCreate || isDeleted)

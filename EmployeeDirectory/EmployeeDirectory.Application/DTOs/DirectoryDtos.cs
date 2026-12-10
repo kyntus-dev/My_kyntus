@@ -18,7 +18,17 @@ public record EmployeeDto(
     string? ReferentTechniqueId = null,
     EmployeeHrProfileDto? HrProfile = null,
     int? IdTechnicien = null,
-    string? HtelCode = null);
+    string? HtelCode = null,
+    ResponsablesSupplementairesDto? ResponsablesSupplementaires = null);
+
+/// <summary>
+/// v126 — Chefs de projet, superviseurs et référents techniques ajoutés au responsable principal.
+/// Dans une requête : null = inchangé ; listes vides = personne.
+/// </summary>
+public record ResponsablesSupplementairesDto(
+    IReadOnlyList<Guid>? ChefsDeProjet,
+    IReadOnlyList<Guid>? Superviseurs,
+    IReadOnlyList<Guid>? ReferentsTechniques);
 
 public record EmployeeHrProfileDto(
     DateOnly? DateNaissance,
@@ -162,7 +172,8 @@ public record CreateEmployeeRequest(
     Guid? SuperviseurId = null,
     Guid? ReferentTechniqueId = null,
     EmployeeHrProfileDto? HrProfile = null,
-    int? IdTechnicien = null);
+    int? IdTechnicien = null,
+    ResponsablesSupplementairesDto? ResponsablesSupplementaires = null);
 
 public record BulkCreateEmployeesRequest(IReadOnlyList<CreateEmployeeRequest> Items);
 
@@ -182,7 +193,8 @@ public record UpdateEmployeeRequest(
     Guid? SuperviseurId = null,
     Guid? ReferentTechniqueId = null,
     EmployeeHrProfileDto? HrProfile = null,
-    int? IdTechnicien = null);
+    int? IdTechnicien = null,
+    ResponsablesSupplementairesDto? ResponsablesSupplementaires = null);
 
 /// <summary>
 /// Détache un employé d'un périmètre organisationnel (pole / cellule / service).
@@ -430,3 +442,18 @@ public record HtelSyncReportDto(
 
 public record HtelLinkRequest(Guid EmployeeId, int IdTechnicien);
 public record HtelUnlinkRequest(Guid EmployeeId);
+
+/// <summary>
+/// v130 — Ligne de réorganisation à appliquer à une fiche. Null = inchangé. Les listes d'ajoutés remplacent celles
+/// du même rôle (null = inchangées).
+/// </summary>
+public record FicheReorganisation(
+    string? ServiceId,
+    Guid? ContratId,
+    string? Role,
+    Guid? ChefDeProjetId,
+    Guid? SuperviseurId,
+    Guid? ReferentTechniqueId,
+    IReadOnlyList<Guid>? ChefsDeProjetAjoutes,
+    IReadOnlyList<Guid>? SuperviseursAjoutes,
+    IReadOnlyList<Guid>? ReferentsAjoutes);

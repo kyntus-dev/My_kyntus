@@ -9,6 +9,8 @@ public class UserHrProfile
     public Guid? ChefDeProjetId { get; set; }
     public Guid? SuperviseurId { get; set; }
     public Guid? ReferentTechniqueId { get; set; }
+    /// <summary>v126 — Responsables ajoutés au principal (JSON : chefsDeProjet, superviseurs, referentsTechniques).</summary>
+    public string? ResponsablesSupplementaires { get; set; }
 
     public DateOnly? DateNaissance { get; set; }
     public string? VilleNaissance { get; set; }

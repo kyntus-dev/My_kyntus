@@ -11,6 +11,8 @@ public class Employee
     public Guid? ChefDeProjetId { get; set; }
     public Guid? SuperviseurId { get; set; }
     public Guid? ReferentTechniqueId { get; set; }
+    /// <summary>v126 — Responsables ajoutés (JSON : chefsDeProjet, superviseurs, referentsTechniques).</summary>
+    public string? ResponsablesSupplementaires { get; set; }
     public string? PoleId { get; set; }
     public string? CelluleId { get; set; }
     public string? ServiceId { get; set; }
