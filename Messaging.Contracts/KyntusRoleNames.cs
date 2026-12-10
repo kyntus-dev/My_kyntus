@@ -48,6 +48,28 @@ public static class KyntusRoleNames
         string.Equals(role, Rp, StringComparison.OrdinalIgnoreCase)
         || string.Equals(role, ChefDeProjet, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// v139 — Rang hiérarchique, pour le périmètre tiré des fiches : 0 agent (pilote, qualiticien, autres),
+    /// 1 référent technique, 2 superviseur / manager, 3 chef de projet, 4 direction / RH / admin.
+    /// Une fiche n'élargit le périmètre d'un responsable que vers un rang inférieur au sien.
+    /// </summary>
+    public static int RangHierarchique(string? role)
+    {
+        var r = role?.Trim();
+        if (string.IsNullOrEmpty(r)) return 0;
+        if (string.Equals(r, "Admin", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(r, "SuperAdmin", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(r, "RH", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(r, "DRH", StringComparison.OrdinalIgnoreCase)
+            || r.StartsWith("Administrateur", StringComparison.OrdinalIgnoreCase)
+            || r.StartsWith("Direct", StringComparison.OrdinalIgnoreCase))
+            return 4;
+        if (IsChefDeProjet(r)) return 3;
+        if (IsSuperviseur(r) || IsSupportManager(r)) return 2;
+        if (IsReferentTechnique(r)) return 1;
+        return 0;
+    }
+
     public static string NormalizePlanningRole(string? role)
     {
         if (string.IsNullOrWhiteSpace(role)) return Employee;

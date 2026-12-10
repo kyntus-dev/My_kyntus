@@ -96,10 +96,19 @@ public sealed class OrgResponsibilityResolver(DirectoryDbContext db) : IOrgRespo
             .ToHashSet();
         // v138 : et ceux dont la fiche le désigne comme responsable principal (liste des collaborateurs) : chacun
         // voit tous les agents que le fichier lui confie, même hors de ses pôles / cellules / unités inscrits.
-        set.UnionWith(await db.Employees.AsNoTracking()
-            .Where(e => e.IsActive && (e.ChefDeProjetId == actorId || e.SuperviseurId == actorId || e.ReferentTechniqueId == actorId))
-            .Select(e => e.Id)
-            .ToListAsync(ct));
+        // v139 : jamais vers le haut ni entre égaux (une fiche de chef de projet qui nomme son superviseur ne donne
+        // pas à ce superviseur la main sur son chef de projet). Le v126 (responsables ajoutés) reste inchangé.
+        var rangActeur = global::Kyntus.Messaging.Contracts.KyntusRoleNames.RangHierarchique(await db.Employees.AsNoTracking()
+            .Where(e => e.Id == actorId)
+            .Select(e => e.Role)
+            .FirstOrDefaultAsync(ct));
+        if (rangActeur > 0)
+            set.UnionWith((await db.Employees.AsNoTracking()
+                    .Where(e => e.IsActive && (e.ChefDeProjetId == actorId || e.SuperviseurId == actorId || e.ReferentTechniqueId == actorId))
+                    .Select(e => new { e.Id, e.Role })
+                    .ToListAsync(ct))
+                .Where(e => global::Kyntus.Messaging.Contracts.KyntusRoleNames.RangHierarchique(e.Role) < rangActeur)
+                .Select(e => e.Id));
 
         if (assignments.Count == 0)
         {
