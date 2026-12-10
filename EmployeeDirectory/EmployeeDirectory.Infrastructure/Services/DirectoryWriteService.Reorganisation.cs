@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EmployeeDirectory.Infrastructure.Services;
 
 /// <summary>
-/// v128 — Mise à jour d'une fiche depuis la liste des collaborateurs. Même chemin que l'enregistrement de la fiche
+/// v130 — Mise à jour d'une fiche depuis la liste des collaborateurs. Même chemin que l'enregistrement de la fiche
 /// (rattachement, rôle, responsables, événement vers Planning / Congés / Primes / Auth) mais seules les informations
 /// fournies changent : pas d'appel HTEL, profil RH, e-mail, nom ni statut touchés.
 /// </summary>

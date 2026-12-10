@@ -4,7 +4,7 @@ using System.Text;
 namespace EmployeeDirectory.Application.Org;
 
 /// <summary>
-/// v128 — Réorganisation depuis la liste des collaborateurs (Nom, Fonction, Contrat, Pôle, Cellule, Référent
+/// v130 — Réorganisation depuis la liste des collaborateurs (Nom, Fonction, Contrat, Pôle, Cellule, Référent
 /// technique, Superviseur, Chef de projet). Règles validées le 08/12/2026 :
 /// <list type="bullet">
 /// <item>L'arbre du fichier fait foi, par contrat (mêmes noms de pôles / cellules permis sous des contrats différents).</item>
@@ -16,7 +16,7 @@ namespace EmployeeDirectory.Application.Org;
 /// <item>Fonction → rôle (liste à valider) ; responsables : 1er nom = principal, suivants = ajoutés.</item>
 /// <item>Case vide ou « - » : rien ne change pour cette information. Rien n'est jamais supprimé.</item>
 /// </list>
-/// Règles pures (sans base) : testées dans ImportCollaborateursV128Tests.
+/// Règles pures (sans base) : testées dans ImportCollaborateursV130Tests.
 /// </summary>
 public static class ImportCollaborateurs
 {

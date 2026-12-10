@@ -245,7 +245,7 @@ export const MICROSERVICES: Microservice[] = [
       { label: 'Contrats, pôles et cellules', route: '/organisation/administrative', roles: ADMIN_RH, hat: 'team', ouvertureIam: 'admin.organisation' },
       { label: 'Structure de production', route: '/organisation', roles: ADMIN_RH, hat: 'team', ouvertureIam: 'admin.organisation' },
       { label: 'Structure support', route: '/departements-metier', roles: ADMIN_RH, hat: 'team', ouvertureIam: 'admin.organisation' },
-      // v128 : liste des collaborateurs (aperçu puis application).
+      // v130 : liste des collaborateurs (aperçu puis application).
       { label: 'Mise à jour depuis la liste des collaborateurs', route: '/organisation/liste-collaborateurs', roles: ADMIN_RH, hat: 'team', ouvertureIam: 'admin.organisation' },
       // v32 : harmonisation sur le fichier de référence (Admin).
       { label: 'Harmonisation (fichier de référence)', route: '/organisation/harmonisation', roles: [KyntusRoleNames.Admin], hat: 'team', capability: 'admin.access' },

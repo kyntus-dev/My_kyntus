@@ -109,8 +109,10 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
 
         var allowedSubServiceIds =
             await _perimeter.GetManagedSubServiceIdsAsync(supervisorId, ct);
+        // v130 : plus les agents dont la fiche le désigne comme responsable ajouté (v126).
+        var ajoutes = await AgentsResponsableAjouteAsync(supervisorId, ct);
 
-        if (allowedSubServiceIds.Count == 0)
+        if (allowedSubServiceIds.Count == 0 && ajoutes.Count == 0)
             return [];
 
         var users = await _context.Users
@@ -127,8 +129,8 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
                 .ThenInclude(us => us.Service)
                     .ThenInclude(s => s!.Floor)
             .Where(u => u.IsActive
-                        && u.SubServiceId.HasValue
-                        && allowedSubServiceIds.Contains(u.SubServiceId.Value))
+                        && ((u.SubServiceId.HasValue && allowedSubServiceIds.Contains(u.SubServiceId.Value))
+                            || ajoutes.Contains(u.Id)))
             .ToListAsync(ct);
 
         var customByUser = await _fieldService

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { filtrerAgents, libelleResponsables, lireLignes, nomsAConfirmer, synthese, type AgentPlan, type PlanReorganisation } from './liste-collaborateurs.util';
 
-describe('v128 liste des collaborateurs', () => {
+describe('v130 liste des collaborateurs', () => {
   const entete = ['Nom', 'Fonction', 'Contrat', 'Pole', 'Cellule', 'Référent technique', 'Superviseur', 'Chef de projet'];
 
   it('lit les colonnes par leur nom, ignore les lignes sans nom', () => {

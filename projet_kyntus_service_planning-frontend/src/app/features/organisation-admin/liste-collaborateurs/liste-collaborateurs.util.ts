@@ -1,5 +1,5 @@
 /**
- * v128 — Mise à jour de l'organisation depuis la liste des collaborateurs (Nom, Fonction, Contrat, Pôle, Cellule,
+ * v130 — Mise à jour de l'organisation depuis la liste des collaborateurs (Nom, Fonction, Contrat, Pôle, Cellule,
  * Référent technique, Superviseur, Chef de projet). Le calcul est fait par l'annuaire ; ce fichier lit l'Excel et
  * prépare l'affichage de l'aperçu. Fonctions pures (testées sans Angular).
  */
