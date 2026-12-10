@@ -94,6 +94,12 @@ public sealed class OrgResponsibilityResolver(DirectoryDbContext db) : IOrgRespo
             .Where(e => ResponsablesSupplementaires.Lire(e.ResponsablesSupplementaires).Contient(actorId))
             .Select(e => e.Id)
             .ToHashSet();
+        // v138 : et ceux dont la fiche le désigne comme responsable principal (liste des collaborateurs) : chacun
+        // voit tous les agents que le fichier lui confie, même hors de ses pôles / cellules / unités inscrits.
+        set.UnionWith(await db.Employees.AsNoTracking()
+            .Where(e => e.IsActive && (e.ChefDeProjetId == actorId || e.SuperviseurId == actorId || e.ReferentTechniqueId == actorId))
+            .Select(e => e.Id)
+            .ToListAsync(ct));
 
         if (assignments.Count == 0)
         {
