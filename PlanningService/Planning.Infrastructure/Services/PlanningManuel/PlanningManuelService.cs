@@ -136,7 +136,7 @@ public sealed class PlanningManuelService(AppDbContext db, IPlanningPerimeterRes
 
         var exemple = new TimeOnly(9, 30);
         return new PlanningManuelMoisDto(e.Id, e.Nom, du, au, modifier,
-            $"Journée : arrivée → +{R.HeuresProduction} h de production + {R.PauseMinutes} min de pause (ex. {R.Libelle(exemple)} → {R.Libelle(R.Fin(exemple))}).",
+            $"Journée : arrivée → +{R.Duree(R.MinutesProduction)} de production + {R.Duree(R.PauseMinutes)} de pause (ex. {R.Libelle(exemple)} → {R.Libelle(R.Fin(exemple))}).",
             lignes);
     }
 
@@ -233,8 +233,11 @@ public sealed class PlanningManuelService(AppDbContext db, IPlanningPerimeterRes
 
             var debut = valeur.Arrivee!.Value;
             var absent = absences.ContainsKey((c.UserId, c.Jour));
-            if (actuelle is { IsHoliday: false } && actuelle.HeureDebutManuelle is null
-                && actuelle.SubServiceShiftConfig?.StartTime == debut && actuelle.IsOnLeave == absent)
+            // v144 : journée exacte (8 h 40 + 1 h 20) portée par les horaires saisis de la case.
+            var fin = R.Fin(debut);
+            if (actuelle is { IsHoliday: false } && actuelle.HeureDebutManuelle == debut && actuelle.HeureFinManuelle == fin
+                && actuelle.SubServiceShiftConfig?.StartTime == debut
+                && actuelle.SubServiceShiftConfig.BreakDurationMinutes == R.PauseMinutes && actuelle.IsOnLeave == absent)
             {
                 inchangees++;
                 continue;
@@ -245,8 +248,8 @@ public sealed class PlanningManuelService(AppDbContext db, IPlanningPerimeterRes
             b.SubServiceShiftConfig = horaire;
             if (horaire.Id > 0) b.SubServiceShiftConfigId = horaire.Id;
             b.ShiftId = null;
-            b.HeureDebutManuelle = null;
-            b.HeureFinManuelle = null;
+            b.HeureDebutManuelle = debut;
+            b.HeureFinManuelle = fin;
             b.BreakTime = R.Pause(debut);
             // Congé validé ou motif d'absence ce jour-là : la journée prévue est gardée, l'agent n'est pas attendu.
             b.IsOnLeave = absent;
@@ -373,7 +376,7 @@ public sealed class PlanningManuelService(AppDbContext db, IPlanningPerimeterRes
         return p;
     }
 
-    /// <summary>Horaire de la semaine pour une heure d'arrivée (créé au besoin : 8 h de production, 1 h de pause).</summary>
+    /// <summary>Horaire de la semaine pour une heure d'arrivée (créé au besoin ; v144 : pause 1 h 20, journée exacte sur la case).</summary>
     private async Task<SubServiceShiftConfig> HoraireAsync(WeeklyPlanning planning, TimeOnly debut,
         Dictionary<(int, string, TimeOnly), SubServiceShiftConfig> cache, CancellationToken ct)
     {
