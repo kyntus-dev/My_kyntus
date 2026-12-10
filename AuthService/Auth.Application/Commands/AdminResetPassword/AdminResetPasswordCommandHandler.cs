@@ -58,6 +58,8 @@ public class AdminResetPasswordCommandHandler : IRequestHandler<AdminResetPasswo
         user.AccessFailedCount = 0;
         user.LockoutEnd = null;
         user.UpdatedAt = DateTime.UtcNow;
+        if (dto.DoitChanger is bool doitChanger)
+            user.DoitChangerMotDePasse = doitChanger;
 
         await _userRepository.UpdateAsync(user, ct);
 

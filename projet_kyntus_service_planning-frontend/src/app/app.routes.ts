@@ -3,6 +3,7 @@ import { AuthCallbackComponent } from './component/pages/auth-callback.component
 import { AuthGuard } from './guard/guards/auth';
 import { NewsletterAdminComponent } from './features/Newsletter-admin/newsletter-admin.component';
 import { ShellLayoutComponent } from './features/shell/shell-layout.component';
+import { premiereConnexionGuard } from './guard/guards/premiere-connexion.guard';
 import { KyntusRoleNames, ROLE_SETS } from './core/org/kyntus-role-names';
 import { heureSortieGuard, superAdminGuard } from './core/services/heure-sortie-access.service';
 
@@ -29,6 +30,8 @@ export const routes: Routes = [
     path: '',
     component: ShellLayoutComponent,
     canActivate: [AuthGuard],
+    // v131 — Mot de passe commun de première connexion : seule « Changer mon mot de passe » est ouverte.
+    canActivateChild: [premiereConnexionGuard],
     children: [
 
       // Accueil — lanceur de microservices
@@ -40,6 +43,14 @@ export const routes: Routes = [
       },
 
       // Planning IT partagé (cellule IT : Ingénieur, Support IT) — droits dans « Accès par rôle ».
+      {
+        // v131 — Planning saisi à la main (Facturation) : le serveur décide qui voit et qui modifie.
+        path: 'planning-facturation',
+        canActivate: [AuthGuard],
+        loadComponent: () =>
+          import('./features/planning-manuel/planning-manuel.component')
+            .then((m) => m.PlanningManuelComponent),
+      },
       {
         path: 'planning-it',
         canActivate: [AuthGuard],

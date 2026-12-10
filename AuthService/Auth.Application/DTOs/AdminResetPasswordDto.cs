@@ -20,6 +20,12 @@ public class AdminResetPasswordDto
     /// sinon la personne ne pourrait pas se connecter avec le nouveau mot de passe.
     /// </summary>
     public bool? Activer { get; set; }
+
+    /// <summary>
+    /// v131 — Vrai : mot de passe commun de première connexion, la personne devra choisir le sien.
+    /// Null : l'indicateur ne change pas.
+    /// </summary>
+    public bool? DoitChanger { get; set; }
 }
 
 /// <summary>v38 : compte réinitialisé et ce qui a été corrigé pour que la connexion fonctionne.</summary>

@@ -127,6 +127,9 @@ export class UserListComponent implements OnInit, OnDestroy {
   groupResetFilterCelluleId = '';
   groupResetNodeId = '';
   groupResetting = false;
+  /** v131 — Mot de passe commun de première connexion (changement imposé à la connexion). */
+  groupResetCommun = false;
+  groupResetMotDePasse = '';
 
   constructor(
     private userService: UserService,
@@ -615,11 +618,14 @@ export class UserListComponent implements OnInit, OnDestroy {
     this.groupResetFilterPoleId = '';
     this.groupResetFilterCelluleId = '';
     this.groupResetNodeId = '';
+    this.groupResetCommun = false;
+    this.groupResetMotDePasse = '';
   }
 
   closeGroupReset(): void {
     if (this.groupResetting) return;
     this.groupResetOpen = false;
+    this.groupResetMotDePasse = '';
   }
 
   onGroupResetScopeChange(scope: OrgGroupScope): void {
@@ -734,9 +740,12 @@ export class UserListComponent implements OnInit, OnDestroy {
     if (!this.groupResetNodeId || this.groupResetting) return;
     const count = this.groupResetPreviewCount();
     const node = this.groupResetNodeLabel();
+    const commun = this.groupResetCommun && this.groupResetMotDePasse.trim().length >= 12;
     const ok = await this.confirmService.confirm({
-      title: 'Régénérer les mots de passe du groupe',
-      message: count
+      title: commun ? 'Mot de passe commun de première connexion' : 'Régénérer les mots de passe du groupe',
+      message: commun
+        ? `Donner le mot de passe commun à ${count} employé(s) du ${this.groupResetScopeLabel()} « ${node} » ? Leurs mots de passe actuels cesseront de fonctionner ; à leur connexion (e-mail + mot de passe commun), chacun devra choisir son propre mot de passe. Les comptes Administrateur sont exclus.`
+        : count
         ? `Régénérer les mots de passe de ${count} employé(s) du ${this.groupResetScopeLabel()} « ${node} » ? Les mots de passe actuels cesseront de fonctionner immédiatement. Les comptes Administrateur sont exclus.`
         : `Aucun compte Planning visible pour le ${this.groupResetScopeLabel()} « ${node} ». Lancer quand même la régénération côté serveur ?`,
       confirmLabel: 'Régénérer',
@@ -749,10 +758,22 @@ export class UserListComponent implements OnInit, OnDestroy {
       scope: this.groupResetScope,
       nodeId: this.groupResetNodeId,
       employeeGuids: this.groupEmployeeGuids(),
+      ...(commun ? { motDePasseCommun: this.groupResetMotDePasse.trim() } : {}),
     }).subscribe({
       next: (result) => {
         this.groupResetting = false;
         this.groupResetOpen = false;
+        this.groupResetMotDePasse = '';
+        if (commun) {
+          // v131 — Rien à afficher ni à télécharger : le mot de passe commun est connu de l'Admin / RH.
+          this.resetCredentialErrors = result.errors ?? [];
+          if (result.resetCount > 0)
+            this.toastService.success(`${result.resetCount} compte(s) : mot de passe commun appliqué, changement imposé à la connexion${result.failedCount ? `, ${result.failedCount} échec(s)` : ''}.`);
+          else
+            this.toastService.error(result.failedCount ? `Aucun compte mis à jour (${result.failedCount} échec(s)) : ${(result.errors ?? []).slice(0, 2).join(' ; ')}` : 'Aucun employé actif trouvé dans ce groupe.');
+          this.cdr.detectChanges();
+          return;
+        }
         this.resetCredentialRows = (result.items ?? []).map((item) => ({
           email: item.email,
           password: item.temporaryPassword,

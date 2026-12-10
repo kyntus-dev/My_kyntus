@@ -59,6 +59,8 @@ public sealed class ChangeMyPasswordCommandHandler(
         user.AccessFailedCount = 0;
         user.LockoutEnd = null;
         user.UpdatedAt = DateTime.UtcNow;
+        // v131 — Mot de passe personnel choisi : le mot de passe commun de première connexion ne vaut plus.
+        user.DoitChangerMotDePasse = false;
         await userRepository.UpdateAsync(user, ct);
 
         logger.LogInformation("Mot de passe changé par le titulaire du compte {UserId}.", user.Id);

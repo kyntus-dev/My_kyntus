@@ -192,6 +192,10 @@ public static class AuthDatabaseInitializer
         db.Database.ExecuteSqlRaw(
             "ALTER TABLE \"Users\" ADD COLUMN IF NOT EXISTS \"IsSuperAdmin\" boolean NOT NULL DEFAULT false;");
         Console.WriteLine("Auth IsSuperAdmin column ensured.");
+        // v131 — Changement de mot de passe imposé (faux pour tous les comptes existants).
+        db.Database.ExecuteSqlRaw(
+            "ALTER TABLE \"Users\" ADD COLUMN IF NOT EXISTS \"DoitChangerMotDePasse\" boolean NOT NULL DEFAULT false;");
+        Console.WriteLine("Auth DoitChangerMotDePasse column ensured.");
     }
 
     /// <summary>

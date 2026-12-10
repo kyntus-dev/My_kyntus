@@ -348,6 +348,18 @@
               }.
               Les comptes Administrateur sont exclus. L’opération peut prendre quelques minutes.
             </p>
+            <!-- v131 — Première connexion : un même mot de passe, à changer par chacun à sa connexion. -->
+            <label class="group-reset-commun">
+              <input type="checkbox" [(ngModel)]="groupResetCommun" [disabled]="groupResetting" />
+              Mot de passe commun de première connexion (chacun devra choisir le sien en se connectant)
+            </label>
+            @if (groupResetCommun) {
+              <input type="password" class="ky-input" autocomplete="new-password" placeholder="Mot de passe commun (12 caractères minimum)"
+                     [(ngModel)]="groupResetMotDePasse" [disabled]="groupResetting" aria-label="Mot de passe commun" />
+              @if (groupResetMotDePasse && groupResetMotDePasse.trim().length < 12) {
+                <p class="level-modal-error">12 caractères minimum (ex. ajoutez un caractère à la fin).</p>
+              }
+            }
           } @else if (!orgOverviewHasNodes()) {
             <p class="level-modal-error">Organisation indisponible. Rechargez la page.</p>
           }
@@ -358,10 +370,10 @@
           <button
             type="button"
             class="ky-btn-primary"
-            [disabled]="!groupResetNodeId || groupResetting"
+            [disabled]="!groupResetNodeId || groupResetting || (groupResetCommun && groupResetMotDePasse.trim().length < 12)"
             (click)="confirmGroupReset()"
           >
-            {{ groupResetting ? 'Régénération…' : 'Régénérer' }}
+            {{ groupResetting ? 'Régénération…' : groupResetCommun ? 'Appliquer le mot de passe commun' : 'Régénérer' }}
           </button>
         </div>
       </div>
