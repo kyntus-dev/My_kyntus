@@ -28,6 +28,13 @@ public interface IUserService
     Task<UserDto> CreateUserAsync(CreateUserDto dto);
     Task<UserDto> CreateUserFromImportAsync(CreateUserFromImportDto dto);
     Task<ResetPasswordResultDto?> ResetPasswordAsync(int userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// v135 — « Mot de passe oublié » : nouveau mot de passe (renvoyé pour l'e-mail) à changer dès la connexion.
+    /// L'implémentation par défaut garde le comportement d'avant (changement conseillé, pas imposé).
+    /// </summary>
+    Task<ResetPasswordResultDto?> ReinitialiserAvecChangementImposeAsync(int userId, CancellationToken ct = default) =>
+        ResetPasswordAsync(userId, ct);
     Task<ResetPasswordsByGroupResultDto> ResetPasswordsByGroupAsync(
         ResetPasswordsByGroupRequest request,
         CancellationToken ct = default);

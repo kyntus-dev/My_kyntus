@@ -68,7 +68,8 @@ public sealed class MotDePasseOublieService(
             return false;
         }
 
-        var resultat = await users.ResetPasswordAsync(user.Id, ct)
+        // v135 : le mot de passe envoyé par e-mail est provisoire — il faut choisir le sien dès la connexion.
+        var resultat = await users.ReinitialiserAvecChangementImposeAsync(user.Id, ct)
             ?? throw new InvalidOperationException("Compte introuvable.");
 
         try
@@ -119,8 +120,8 @@ public sealed class MotDePasseOublieService(
         <p>Bonjour {WebUtility.HtmlEncode(prenom)},</p>
         <p>Voici votre nouveau mot de passe de connexion à My Kyntus :</p>
         <p style="font-size:18px;font-weight:bold;letter-spacing:1px">{WebUtility.HtmlEncode(motDePasse)}</p>
-        <p>Connectez-vous avec ce mot de passe, puis changez-le depuis
-        <strong>Mon espace › Changer mon mot de passe</strong>.</p>
+        <p>Connectez-vous avec ce mot de passe provisoire : l'application vous demandera aussitôt de choisir
+        votre propre mot de passe (12 caractères au minimum).</p>
         <p>Si vous n'êtes pas à l'origine de cette demande, prévenez les RH : votre ancien mot de
         passe ne fonctionne plus.</p>
         <p>— My Kyntus</p>
