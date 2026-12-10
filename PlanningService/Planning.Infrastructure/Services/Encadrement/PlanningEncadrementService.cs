@@ -162,7 +162,7 @@ public sealed class PlanningEncadrementService(
         var ids = s.Lignes.Select(x => x.UserId).ToList();
         var perimetres = await PerimetresAsync(ids, ct);
         var lignes = s.Lignes
-            .Where(x => DroitsManagerial.VoitLigne(l, s.PoleId, x.UserId, perimetres[x.UserId]))
+            .Where(x => DroitsManagerial.VoitLigne(l, s.PoleId, x.UserId, perimetres[x.UserId], DroitsManagerial.CategorieDe(x.Role)))
             .Select(x => x with
             {
                 Modifiable = DroitsManagerial.ModifieLigne(l, s.PoleId, DroitsManagerial.CategorieDe(x.Role), perimetres[x.UserId]),

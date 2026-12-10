@@ -73,8 +73,18 @@ public sealed class PresenceService(
         {
             modifiables = ids.ToHashSet();
             var (tous, _) = await AgentsVisiblesAsync(me, viewer with { Global = true }, ct, inclureFormation: true);
-            ids = tous.Union(ids).ToList();
-            libelle = $"Toute l'entreprise en consultation — votre périmètre : {modifiables.Count} agent(s), seuls modifiables";
+            // v146 : la vue commune ne montre que les pilotes de toute l'entreprise ; l'encadrement reste limité au
+            // périmètre et au rang (superviseur : ses référents ; RP : ses superviseurs et référents).
+            var candidats = tous.Union(ids).ToList();
+            var roles = await db.Users.AsNoTracking()
+                .Where(u => candidats.Contains(u.Id))
+                .Select(u => new { u.Id, Role = u.Role != null ? u.Role.Name : null })
+                .ToDictionaryAsync(u => u.Id, u => u.Role, ct);
+            ids = candidats
+                .Where(id => VueCommunePresences.Garder(viewer.Role, roles.GetValueOrDefault(id), modifiables.Contains(id)))
+                .ToList();
+            modifiables.IntersectWith(ids);
+            libelle = $"Tous les pilotes de l'entreprise en consultation — votre périmètre : {modifiables.Count} personne(s), seules modifiables";
         }
         var agents = await ConstruireAsync(ids, du, au, ct);
         if (modifiables is not null)

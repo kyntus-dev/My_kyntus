@@ -83,6 +83,23 @@ public static class DroitsManagerial
     public static bool VoitLigne(Lecteur l, int planning, int userId, IReadOnlySet<int> perimetreMembre) =>
         l.Global || EstAdmin(l) || planning != Encadrement || userId == l.Id || perimetreMembre.Overlaps(l.Perimetre);
 
+    /// <summary>
+    /// v146 — Planning Encadrement, selon le rang : un superviseur voit sa ligne et les référents de son
+    /// périmètre ; un chef de projet (RP) sa ligne, les superviseurs et les référents de son périmètre ;
+    /// l'Admin et la vue globale voient tout. Les autres rôles : règle v116 inchangée.
+    /// </summary>
+    public static bool VoitLigne(Lecteur l, int planning, int userId, IReadOnlySet<int> perimetreMembre, Categorie membre)
+    {
+        if (l.Global || EstAdmin(l) || planning != Encadrement || userId == l.Id) return true;
+        if (!perimetreMembre.Overlaps(l.Perimetre)) return false;
+        return CategorieDe(l.Role) switch
+        {
+            Categorie.Superviseur => membre == Categorie.Referent,
+            Categorie.ChefDeProjet => membre is Categorie.Superviseur or Categorie.Referent,
+            _ => true,
+        };
+    }
+
     public static bool ModifieLigne(Lecteur l, int planning, Categorie membre, IReadOnlySet<int> perimetreMembre)
     {
         if (EstAdmin(l)) return true;
