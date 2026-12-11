@@ -36,6 +36,7 @@ import {
   telechargerPlanningManagerial,
   texteCase,
   valeurCase,
+  messagePublication,
 } from './planning-encadrement.util';
 
 /** v101 — Valeur de la liste d'une case qui ouvre la saisie des heures. */
@@ -386,8 +387,9 @@ export class PlanningEncadrementComponent implements OnInit {
     if (pole == null || this.occupe()) return;
     this.occupe.set(true);
     try {
-      this.semaine.set(await firstValueFrom(this.svc.publier(pole, this.lundi(), publier)));
-      this.toast.success(publier ? 'Semaine publiée : l’encadrement du pôle la voit.' : 'Semaine repassée en brouillon.');
+      const s = await firstValueFrom(this.svc.publier(pole, this.lundi(), publier));
+      this.semaine.set(s);
+      this.toast.success(publier ? messagePublication(s.emailsEnvoyes, s.lignes.length) : 'Semaine repassée en brouillon.');
     } catch (err) {
       this.toast.error(messageErreur(err, 'Action impossible.'));
     } finally {
@@ -617,3 +619,4 @@ export class PlanningEncadrementComponent implements OnInit {
     await this.chargerConfig();
   }
 }
+

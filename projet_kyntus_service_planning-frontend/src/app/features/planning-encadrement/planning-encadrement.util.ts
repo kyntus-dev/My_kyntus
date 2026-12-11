@@ -311,3 +311,15 @@ export async function telechargerPlanningManagerial(t: TableauManagerial, fichie
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+/**
+ * v151 — Message après « Publier » : la semaine part par e-mail à chaque membre (adresse professionnelle).
+ */
+export function messagePublication(emails: number | null | undefined, membres: number): string {
+  if (emails == null) return 'Semaine publiée.';
+  if (emails === 0)
+    return 'Semaine publiée. Aucun e-mail envoyé : adresses professionnelles manquantes ou envoi des e-mails non configuré.';
+  const reste = membres - emails;
+  return `Semaine publiée et envoyée par e-mail à ${emails} personne${emails > 1 ? 's' : ''}`
+    + (reste > 0 ? ` (${reste} sans adresse professionnelle valide).` : '.');
+}

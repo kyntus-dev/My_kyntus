@@ -135,6 +135,8 @@ export interface SemaineEncadrementDto {
   peutConfigurer?: boolean;
   /** v116 — Toutes les lignes sont affichées (sinon les effectifs par horaire ne sont pas montrés). */
   complet?: boolean;
+  /** v151 : e-mails mis en file à la publication. */
+  emailsEnvoyes?: number | null;
 }
 
 export interface CaseEncadrementRequest {

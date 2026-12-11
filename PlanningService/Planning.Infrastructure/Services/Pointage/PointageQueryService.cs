@@ -330,6 +330,31 @@ public sealed class PointageQueryService(
             .Select(h => new { h.UserId, h.Jour, h.Statut, h.Arrivee })
             .ToListAsync(ct);
         var itParJour = horairesIt.ToDictionary(h => (h.UserId, h.Jour), h => (h.Statut, h.Arrivee));
+        // v151 : planning managérial publié (encadrement, formation, qualité) : référence après le planning IT,
+        // avant le planning des pilotes et le régime. Une équipe l'emporte sur un ancien planning automatique.
+        var managerial = await (
+                from a in db.EncadrementAffectations.AsNoTracking()
+                join p in db.EncadrementPlannings.AsNoTracking() on a.PlanningId equals p.Id
+                where userIds.Contains(a.UserId) && a.Jour >= du && a.Jour <= au && p.Statut == EncadrementPlanningStatuts.Publie
+                select new { a.UserId, a.Jour, a.Statut, a.HoraireId, a.Debut, p.FloorId })
+            .ToListAsync(ct);
+        var horairesManagerial = managerial.Where(m => m.HoraireId is not null).Select(m => m.HoraireId!.Value).Distinct().ToList();
+        var debutsManagerial = horairesManagerial.Count == 0
+            ? new Dictionary<int, TimeOnly>()
+            : await db.EncadrementHoraires.AsNoTracking()
+                .Where(h => horairesManagerial.Contains(h.Id))
+                .ToDictionaryAsync(h => h.Id, h => h.Debut, ct);
+        var managerialParJour = managerial
+            .Where(m => StatutManagerial(m.Statut) is not null)
+            .GroupBy(m => (m.UserId, m.Jour))
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                {
+                    var m = g.OrderBy(x => x.FloorId).First();
+                    TimeOnly? arrivee = m.Debut ?? (m.HoraireId is int h && debutsManagerial.TryGetValue(h, out var d) ? d : null);
+                    return (Statut: StatutManagerial(m.Statut)!, Arrivee: arrivee);
+                });
         // v31 : membres IT (planning IT) — un jour férié français sans saisie est un jour férié.
         var rolesParUser = await db.Users.AsNoTracking()
             .Where(u => userIds.Contains(u.Id) && u.Role != null)
@@ -375,6 +400,9 @@ public sealed class PointageQueryService(
                 if (itParJour.TryGetValue((user.Id, jour), out var it))
                     planning = RegimeResolver.PlanningDuJourIt(it.Statut, it.Arrivee, regime, jour,
                         O.PauseSelonShift ? O.PauseParDefautMinutes : O.PauseAutoriseeMinutes);
+                else if (managerialParJour.TryGetValue((user.Id, jour), out var man))
+                    planning = RegimeResolver.PlanningDuJourManagerial(man.Statut, man.Arrivee, regime, jour,
+                        O.PauseSelonShift ? O.PauseParDefautMinutes : O.PauseAutoriseeMinutes);
                 else if (!planningParJour.ContainsKey((user.Id, jour)) && JoursFeries.Nom(jour) is { } nomFerie)
                     // v45 : jour férié (même calendrier que la génération des plannings) sans planning publié :
                     // férié pour tous, jamais compté comme absence ni comme heures manquantes.
@@ -387,7 +415,8 @@ public sealed class PointageQueryService(
                 // propre planning, quel que soit son service ou son département : planning publié,
                 // planning IT « Travail », ou jour travaillé de son régime horaire. Le planning IT
                 // n'est plus une référence commune : il ne vaut que pour les agents qui en ont un.
-                string? statutIt = itParJour.TryGetValue((user.Id, jour), out var itDuJour) ? itDuJour.Statut : null;
+                string? statutIt = itParJour.TryGetValue((user.Id, jour), out var itDuJour) ? itDuJour.Statut
+                    : managerialParJour.TryGetValue((user.Id, jour), out var manDuJour) ? manDuJour.Statut : null;
                 var planifieJour = planningParJour.ContainsKey((user.Id, jour))
                                    || (statutIt is not null && statutIt != PlanningItStatuts.Repos)
                                    || RegimeResolver.JourTravailleDuRegime(regime, jour);
@@ -474,6 +503,15 @@ public sealed class PointageQueryService(
     /// (ou la pause du shift si <c>Pointage__PauseSelonShift=true</c>, comportement v10).
     /// Production prévue : heures de travail du shift (WorkHours).
     /// </summary>
+    /// <summary>v151 — Statut d'une case du planning managérial → statut « planning IT » (le férié suit le calendrier).</summary>
+    public static string? StatutManagerial(string? statut) => statut switch
+    {
+        EncadrementStatuts.Travail => PlanningItStatuts.Travail,
+        EncadrementStatuts.Repos => PlanningItStatuts.Repos,
+        EncadrementStatuts.Conge => PlanningItStatuts.Conge,
+        _ => null,
+    };
+
     private PlanningJour ToPlanningJour(ShiftAssignment a, RegimeEffectif? regime) =>
         new(
             // v120 — horaires saisis à la main (samedi) : début réel et production = amplitude − pause de l'horaire.

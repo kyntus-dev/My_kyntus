@@ -151,6 +151,15 @@ public static class RegimeResolver
     /// « Repos » = jour non travaillé (null) ; v67 « Recup » = récupération déduite des heures sup.
     /// Le planning IT prime sur le planning publié et le régime.
     /// </summary>
+    /// <summary>
+    /// v151 — Planning d'un jour d'après le planning managérial publié : mêmes règles que le planning IT
+    /// (« Travail » = heure d'arrivée, « Conge », « Repos » = jour non travaillé), libellé et source propres.
+    /// </summary>
+    public static PlanningJour? PlanningDuJourManagerial(string statut, TimeOnly? arrivee, RegimeEffectif? regime, DateOnly jour, int pauseParDefaut) =>
+        PlanningDuJourIt(statut, arrivee, regime, jour, pauseParDefaut) is { } p
+            ? p with { Libelle = p.Conge ? "Planning managérial (congé)" : "Planning managérial", Source = PlanningSources.PlanningManagerial }
+            : null;
+
     public static PlanningJour? PlanningDuJourIt(string statut, TimeOnly? arrivee, RegimeEffectif? regime, DateOnly jour, int pauseParDefaut)
     {
         if (statut == Domain.Entities.PlanningItStatuts.Repos)

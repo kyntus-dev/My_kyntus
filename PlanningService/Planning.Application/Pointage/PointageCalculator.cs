@@ -66,6 +66,8 @@ public static class PlanningSources
     public const string Regime = "Regime";
     /// <summary>Horaire saisi dans le planning IT (référence prioritaire pour les membres IT).</summary>
     public const string PlanningIt = "PlanningIT";
+    /// <summary>v151 — Planning managérial publié (superviseurs, référents, RP, formation, qualité).</summary>
+    public const string PlanningManagerial = "PlanningManagerial";
 }
 
 public sealed record PointageJourResult(

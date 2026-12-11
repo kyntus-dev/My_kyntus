@@ -99,6 +99,7 @@ export class PointageHeureSortieComponent implements OnInit {
     if (j.planifie === false) return 'Journée hors planning — heures supplémentaires';
     if (j.source === 'Planning') return 'Planning publié du jour';
     if (j.source === 'PlanningIT') return 'Planning IT du jour';
+    if (j.source === 'PlanningManagerial') return 'Planning managérial du jour';
     if (j.source === 'Regime' || j.regime) return `Régime « ${j.regime} »`;
     return 'Valeurs de l’Excel (aucun régime horaire)';
   });

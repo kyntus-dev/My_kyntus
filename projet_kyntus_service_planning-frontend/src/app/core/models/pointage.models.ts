@@ -37,7 +37,7 @@ export interface PointageJourDto {
   productionPrevueMinutes?: number | null;
   ecartProductionMinutes?: number | null;
   /** Origine du planning : planning publié ou régime horaire. */
-  source?: 'Planning' | 'Regime' | 'PlanningIT' | null;
+  source?: 'Planning' | 'Regime' | 'PlanningIT' | 'PlanningManagerial' | null;
   /**
    * v65 — Journée prévue au planning de l'agent (planning publié, planning IT « Travail » ou jour
    * travaillé de son régime horaire). Faux : samedi ou jour de repos travaillé hors planning.
@@ -133,7 +133,7 @@ export interface PointageAujourdhuiDto {
   regime: string | null;
   regimeCible: string | null;
   /** Planning / Regime / null (valeurs de l'Excel). */
-  source: 'Planning' | 'Regime' | 'PlanningIT' | null;
+  source: 'Planning' | 'Regime' | 'PlanningIT' | 'PlanningManagerial' | null;
   arriveePrevue: string | null;
   productionPrevueMinutes: number;
   pauseAutoriseeMinutes: number;

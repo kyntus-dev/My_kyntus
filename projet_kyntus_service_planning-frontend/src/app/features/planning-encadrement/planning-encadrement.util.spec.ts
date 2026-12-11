@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HoraireEncadrementDto, SemaineEncadrementDto } from '../../core/models/planning-encadrement.models';
 import {
+  messagePublication,
   PALETTE_ACTIVITES,
   alerteDe,
   couleursActivites,
@@ -161,5 +162,16 @@ describe('v147 — pause, samedi', () => {
     expect(libelleSamedi('Tous', 1)).toBe('tous les samedis');
     expect(libelleSamedi('TourDeRole', 1)).toBe('samedi à tour de rôle');
     expect(libelleSamedi('Jamais', 1)).toBe('pas de samedi');
+  });
+});
+
+describe('v151 — message après publication (e-mails)', () => {
+  it('nombre de personnes prévenues par e-mail', () => {
+    expect(messagePublication(3, 3)).toBe('Semaine publiée et envoyée par e-mail à 3 personnes.');
+    expect(messagePublication(1, 2)).toBe('Semaine publiée et envoyée par e-mail à 1 personne (1 sans adresse professionnelle valide).');
+  });
+  it('aucun e-mail : la raison est dite', () => {
+    expect(messagePublication(0, 4)).toContain('Aucun e-mail envoyé');
+    expect(messagePublication(null, 4)).toBe('Semaine publiée.');
   });
 });

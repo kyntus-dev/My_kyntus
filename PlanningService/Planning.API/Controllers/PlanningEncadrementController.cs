@@ -171,8 +171,9 @@ public sealed class PlanningEncadrementController(
         return await Essayer(async () =>
         {
             var l = await LecteurAsync(ct);
-            await service.PublierAsync(body.PoleId, Lundi(body.Lundi), publier, l, await MeAsync(ct), ct);
-            return Ok(await service.SemaineAsync(body.PoleId, Lundi(body.Lundi), l, ct));
+            var envoyes = await service.PublierAsync(body.PoleId, Lundi(body.Lundi), publier, l, await MeAsync(ct), ct);
+            var semaine = await service.SemaineAsync(body.PoleId, Lundi(body.Lundi), l, ct);
+            return Ok(publier ? semaine with { EmailsEnvoyes = envoyes } : semaine);
         });
     }
 

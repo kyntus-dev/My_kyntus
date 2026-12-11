@@ -1,5 +1,8 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Planning.Application.Abstractions;
+using Planning.Application.PilotPlanning;
 using Planning.Application.Pointage;
 using Planning.Domain.Entities;
 using Planning.Domain.Enums;
@@ -74,7 +77,9 @@ public sealed record SemaineEncadrementDto(
     // (sinon les effectifs par horaire ne se lisent pas sur les seules lignes visibles).
     bool PeutGenerer = false,
     bool PeutConfigurer = false,
-    bool Complet = true);
+    bool Complet = true,
+    // v151 : e-mails mis en file à la publication (null : aucune publication dans cette réponse).
+    int? EmailsEnvoyes = null);
 
 /// <summary>v116 — Action refusée au lecteur (403).</summary>
 public sealed class EncadrementInterditException(string message) : Exception(message);
@@ -91,7 +96,8 @@ public sealed class EncadrementException(string message) : Exception(message);
 /// il ne lit ni n'écrit aucune de ses tables (seulement les congés validés, en lecture).
 /// </summary>
 public sealed class PlanningEncadrementService(
-    AppDbContext db, IPlanningPerimeterResolver perimetre, IDirectoryOrgWriteClient? annuaire = null)
+    AppDbContext db, IPlanningPerimeterResolver perimetre, IDirectoryOrgWriteClient? annuaire = null,
+    INotificationEmailQueue? emails = null, ILogger<PlanningEncadrementService>? logger = null)
 {
     /// <summary>Statut spécial d'une case : rendre la case à la génération (« Auto »).</summary>
     public const string StatutAuto = "Auto";
@@ -611,6 +617,13 @@ public sealed class PlanningEncadrementService(
                 .ToListAsync(ct);
             cases = lignes.Select(a => new G.Case(a.UserId, a.Jour, a.HoraireId, a.Statut, a.Manuel)).ToList();
             foreach (var a in lignes.Where(a => a.Debut is not null || a.Fin is not null)) heures[(a.UserId, a.Jour)] = (a.Debut, a.Fin);
+            // v151 : un congé validé ou un motif d'absence saisi dans Présence (arrêt maladie…) après la
+            // génération s'affiche en congé ce jour-là, sans toucher au planning enregistré.
+            var absents = await AbsencesAsync(ids, lundi, ct);
+            cases = cases.Select(c => absents.Contains((c.UserId, c.Jour)) && c.Statut != EncadrementStatuts.Conge
+                ? c with { HoraireId = null, Statut = EncadrementStatuts.Conge }
+                : c).ToList();
+            foreach (var a in absents) heures.Remove(a);
             precedents = (await HistoriqueAsync(pole, lundi, horaires, ids, ct)).ToDictionary(h => h.UserId, h => h.HorairePrecedent);
         }
         return Composer(pole, lundi, planning?.Statut, horaires, await HorairesDtoAsync(pole, ct), membres, cases, heures, precedents,
@@ -651,12 +664,8 @@ public sealed class PlanningEncadrementService(
         var figees = lignes.Where(a => a.Manuel && ids.Contains(a.UserId))
             .Select(a => new G.CaseFigee(a.UserId, a.Jour, a.HoraireId, a.Statut)).ToList();
 
-        var conges = (await db.Conges.AsNoTracking()
-                .Where(c => ids.Contains(c.UserId) && c.Status == CongeStatus.Approved && c.StartDate <= samedi && c.EndDate >= lundi)
-                .Select(c => new { c.UserId, c.StartDate, c.EndDate })
-                .ToListAsync(ct))
-            .SelectMany(c => G.Jours(lundi).Where(j => j >= c.StartDate && j <= c.EndDate).Select(j => (c.UserId, j)))
-            .ToHashSet();
+        // v151 : congés validés et motifs d'absence saisis dans Présence (arrêt maladie, absence…).
+        var conges = await AbsencesAsync(ids, lundi, ct);
 
         var historique = await HistoriqueAsync(pole, lundi, horaires, ids, ct);
         // v147 : alternance des horaires fixes (une semaine sur deux) et personne de garde du samedi à tour de rôle.
@@ -778,13 +787,15 @@ public sealed class PlanningEncadrementService(
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task PublierAsync(int pole, DateOnly lundi, bool publier, DroitsManagerial.Lecteur l, int? acteurId, CancellationToken ct)
+    /// <summary>v151 — Renvoie le nombre d'e-mails mis en file (0 à la dépublication).</summary>
+    public async Task<int> PublierAsync(int pole, DateOnly lundi, bool publier, DroitsManagerial.Lecteur l, int? acteurId, CancellationToken ct)
     {
         await PoleExisteAsync(pole, ct);
         Exiger(DroitsManagerial.Genere(l, pole), "Seul l'Admin (et, pour la Formation ou la Qualité, leurs responsables) publie ce planning.");
         lundi = EncadrementRegles.LundiDe(lundi);
         var planning = await db.EncadrementPlannings.FirstOrDefaultAsync(p => p.FloorId == pole && p.Lundi == lundi, ct)
             ?? throw new EncadrementException("Générez d'abord la semaine.");
+        var dejaPublie = planning.PublieLe is not null;
         if (publier)
         {
             planning.Statut = EncadrementPlanningStatuts.Publie;
@@ -796,6 +807,8 @@ public sealed class PlanningEncadrementService(
             planning.Statut = EncadrementPlanningStatuts.Brouillon;
         }
         await db.SaveChangesAsync(ct);
+        // v151 : la semaine publiée part directement dans la boîte mail de chaque membre.
+        return publier ? await EnvoyerParEmailAsync(pole, lundi, dejaPublie, ct) : 0;
     }
 
     // ───────────── v116 : responsables des plannings Formation / Qualité ─────────────
@@ -860,14 +873,101 @@ public sealed class PlanningEncadrementService(
             .Distinct()
             .ToListAsync(ct);
         if (candidats.Count == 0) return null;
-        var enConge = await db.Conges.AsNoTracking()
-            .Where(c => candidats.Contains(c.UserId) && c.Status == CongeStatus.Approved && c.StartDate <= samedi && c.EndDate >= samedi)
-            .Select(c => c.UserId)
-            .ToListAsync(ct);
-        return G.TourDuSamedi(candidats.Except(enConge), lundi);
+        // v151 : congé validé ou motif d'absence saisi dans Présence ce samedi-là : il passe son tour.
+        var enConge = (await AbsencesAsync(candidats, lundi, ct)).Where(a => a.Jour == samedi).Select(a => a.UserId).ToHashSet();
+        return G.TourDuSamedi(candidats.Where(c => !enConge.Contains(c)), lundi);
     }
 
     // ───────────── Interne ─────────────
+
+    /// <summary>
+    /// v151 — Jours d'absence de la semaine (lundi → samedi) : congés validés et motifs d'absence saisis dans
+    /// le tableau de présence (arrêt maladie, absence…, comme pour le planning des pilotes).
+    /// </summary>
+    private async Task<HashSet<(int UserId, DateOnly Jour)>> AbsencesAsync(IReadOnlyCollection<int> ids, DateOnly lundi, CancellationToken ct)
+    {
+        var res = new HashSet<(int UserId, DateOnly Jour)>();
+        if (ids.Count == 0) return res;
+        var samedi = lundi.AddDays(5);
+        var conges = await db.Conges.AsNoTracking()
+            .Where(c => ids.Contains(c.UserId) && c.Status == CongeStatus.Approved && c.StartDate <= samedi && c.EndDate >= lundi)
+            .Select(c => new { c.UserId, c.StartDate, c.EndDate })
+            .ToListAsync(ct);
+        conges.AddRange((await PresenceAbsencesPlanning.CongesVirtuelsAsync(db, ids, lundi, samedi, ct))
+            .Select(c => new { c.UserId, c.StartDate, c.EndDate }));
+        foreach (var c in conges)
+            foreach (var j in G.Jours(lundi).Where(j => j >= c.StartDate && j <= c.EndDate))
+                res.Add((c.UserId, j));
+        return res;
+    }
+
+    /// <summary>
+    /// v151 — À la publication, chaque membre reçoit sa semaine sur son adresse professionnelle (même e-mail que
+    /// le planning des pilotes : arrivée et début de pause par jour ; congé, repos). Passe par la file d'envoi.
+    /// </summary>
+    private async Task<int> EnvoyerParEmailAsync(int pole, DateOnly lundi, bool miseAJour, CancellationToken ct)
+    {
+        if (emails is null) return 0;
+        try
+        {
+            if (!await emails.IsEnabledAsync(ct))
+            {
+                logger?.LogWarning("Envoi e-mail non configuré : planning managérial {Pole} du {Lundi} non envoyé.", pole, lundi);
+                return 0;
+            }
+            var semaine = await SemaineAsync(pole, lundi, voirBrouillon: true, ct);
+            var nomPlanning = await db.EncadrementEquipes.AsNoTracking().Where(e => e.Numero == pole).Select(e => e.Nom).FirstOrDefaultAsync(ct)
+                              ?? "Planning managérial";
+            var horaires = semaine.Horaires.Where(h => h.Id is not null).ToDictionary(h => h.Id!.Value);
+            var ids = semaine.Lignes.Select(x => x.UserId).ToList();
+            var gens = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id) && u.IsActive)
+                .Select(u => new { u.Id, u.FirstName, u.LastName, u.Email }).ToDictionaryAsync(u => u.Id, ct);
+            var code = $"{ISOWeek.GetYear(lundi.ToDateTime(TimeOnly.MinValue))}-W{ISOWeek.GetWeekOfYear(lundi.ToDateTime(TimeOnly.MinValue)):D2}";
+            var sujet = PilotPlanningEmailComposer.Subject(code, miseAJour);
+            var stamp = DateTime.UtcNow.ToString("yyyyMMddHHmm");
+            var envoyes = 0;
+            foreach (var ligne in semaine.Lignes)
+            {
+                if (!gens.TryGetValue(ligne.UserId, out var u)) continue;
+                if (!PilotPlanningEmailComposer.IsValidPersonalEmail(u.Email))
+                {
+                    logger?.LogWarning("Membre {UserId} sans adresse professionnelle valide : planning managérial non envoyé.", u.Id);
+                    continue;
+                }
+                var jours = ligne.Cases.Select(c => LigneEmail(c, horaires)).ToList();
+                var html = PilotPlanningEmailComposer.BuildHtml(u.FirstName ?? "", u.LastName ?? "", code, nomPlanning, lundi, jours);
+                var cle = $"managerial:{pole}:{lundi:yyyyMMdd}:{(miseAJour ? "maj" : "pub")}:{stamp}:u{u.Id}";
+                if (await emails.EnqueueDirectAsync(u.Id, u.Email!, PilotPlanningPersonalEmailService.Category, sujet, html, cle, ct))
+                    envoyes++;
+            }
+            logger?.LogInformation("Planning managérial {Pole} du {Lundi} : {N} e-mail(s) mis en file.", pole, lundi, envoyes);
+            return envoyes;
+        }
+        catch (Exception ex)
+        {
+            // La publication reste faite : l'e-mail ne doit jamais la faire échouer.
+            logger?.LogWarning(ex, "Mise en file des e-mails du planning managérial {Pole} échouée.", pole);
+            return 0;
+        }
+    }
+
+    /// <summary>v151 — Case du planning managérial → ligne de l'e-mail (arrivée, début de pause).</summary>
+    public static PilotPlanningDayRow LigneEmail(CaseEncadrementDto c, IReadOnlyDictionary<int, HoraireEncadrementDto> horaires)
+    {
+        var jour = DateOnly.ParseExact(c.Jour, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var h = c.HoraireId is int id && horaires.TryGetValue(id, out var x) ? x : null;
+        var conge = c.Statut == EncadrementStatuts.Conge;
+        var ferie = c.Statut == EncadrementStatuts.Ferie;
+        var travail = c.Statut == EncadrementStatuts.Travail;
+        return new PilotPlanningDayRow(
+            jour,
+            travail ? h?.Libelle ?? "Travail" : c.Statut,
+            travail ? c.Debut ?? h?.Debut ?? "" : "",
+            travail ? c.Fin ?? h?.Fin ?? "" : "",
+            travail ? h?.Pause : null,
+            conge,
+            ferie);
+    }
 
     /// <summary>v149 — Appartenances à une autre équipe active.</summary>
     private Task<List<EncadrementMembre>> MembresAilleursAsync(IReadOnlyCollection<int> ids, int pole, CancellationToken ct) =>
