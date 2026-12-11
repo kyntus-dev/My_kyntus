@@ -196,6 +196,14 @@ export const estEncadrementNonPlace = (a: Pick<PresenceAgentDto, 'role' | 'cellu
   estEncadrement(a.role) && !a.cellule && !a.celluleId;
 
 /**
+ * v148 — Superviseurs et référents sans cellule masqués du tableau principal : seulement pour la vue
+ * « toute l'entreprise » (RH, Admin). Dans la vue commune d'un RP ou d'un superviseur, le serveur n'envoie
+ * que l'encadrement de son périmètre : il est affiché (la plupart des superviseurs n'ont pas de cellule).
+ */
+export const masquerEncadrementNonPlace = (g?: { toutesActivites?: boolean; consultationEtendue?: boolean } | null) =>
+  g?.toutesActivites === true && g?.consultationEtendue !== true;
+
+/**
  * v48 — Le filtre « Formation » : tous, en formation (tous types), hors formation, ou l'un des
  * deux types (contractuel / non contractuel).
  */

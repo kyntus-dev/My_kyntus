@@ -49,6 +49,7 @@ import {
   enteteJour,
   familleCode,
   filtrerAgents,
+  masquerEncadrementNonPlace,
   trierAgents,
   TRIS_PRESENCE,
   formatMinutes,
@@ -273,8 +274,9 @@ export class PresencesTableauComponent implements OnInit {
       // v98 : le tableau principal ne contient que des agents. Superviseurs et référents techniques
       // ne sont plus mêlés à eux pour personne (auparavant seul le chef de projet en était préservé) :
       // ils restent consultables par les listes « Superviseurs » et « Référents techniques ».
+      // v148 : vue commune (RP / superviseur) : l'encadrement de son périmètre est affiché, même sans cellule.
       filtrerAgents(this.data()?.agents ?? [], this.filtres(), this.activiteDuPole, true,
-        this.data()?.toutesActivites === true || this.data()?.consultationEtendue === true),
+        masquerEncadrementNonPlace(this.data())),
       this.filtres().tri));
   readonly tris = TRIS_PRESENCE;
   /**
