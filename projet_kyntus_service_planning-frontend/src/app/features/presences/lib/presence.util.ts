@@ -196,12 +196,12 @@ export const estEncadrementNonPlace = (a: Pick<PresenceAgentDto, 'role' | 'cellu
   estEncadrement(a.role) && !a.cellule && !a.celluleId;
 
 /**
- * v148 — Superviseurs et référents sans cellule masqués du tableau principal : seulement pour la vue
- * « toute l'entreprise » (RH, Admin). Dans la vue commune d'un RP ou d'un superviseur, le serveur n'envoie
- * que l'encadrement de son périmètre : il est affiché (la plupart des superviseurs n'ont pas de cellule).
+ * v148 — Tableau des présences : le filtre « Rôle » décide seul. Les superviseurs et référents sans cellule
+ * (la plupart des superviseurs) s'affichent dès qu'on choisit leur rôle ou « Tous les rôles » : l'Admin et les
+ * RH voient tout ; un RP ou un superviseur, ce que le serveur lui envoie (son périmètre). Par défaut, le
+ * tableau montre les pilotes, comme avant. L'export de paie garde sa propre règle.
  */
-export const masquerEncadrementNonPlace = (g?: { toutesActivites?: boolean; consultationEtendue?: boolean } | null) =>
-  g?.toutesActivites === true && g?.consultationEtendue !== true;
+export const TABLEAU_MASQUE_ENCADREMENT_NON_PLACE = false;
 
 /**
  * v48 — Le filtre « Formation » : tous, en formation (tous types), hors formation, ou l'un des
