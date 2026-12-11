@@ -101,7 +101,8 @@ public class PlanningManagerialV147Tests
 
         Assert.True(D.AccepteMembre(equipe, "Référent technique"));
         Assert.True(D.AccepteMembre(equipe, "Superviseur"));
-        Assert.False(D.AccepteMembre(equipe, "Qualiticien"));
+        Assert.True(D.AccepteMembre(equipe, "Qualiticien"));            // v149 : équipe de son superviseur
+        Assert.False(D.AccepteMembre(equipe, "Pilote"));
     }
 
     [Fact]

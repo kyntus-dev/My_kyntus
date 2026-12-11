@@ -36,6 +36,28 @@ public static class DroitsManagerial
     /// <summary>v147 — Planning d'une équipe managériale (RP et superviseur responsables).</summary>
     public static bool EstEquipe(int numero) => numero <= PremiereEquipe;
 
+    /// <summary>
+    /// v149 — Plannings automatiques (Encadrement, Formation, Qualité) retirés : chaque responsable crée son
+    /// équipe. Leurs données restent en base ; ils ne sont plus proposés ni ouverts.
+    /// </summary>
+    public static bool EstRetire(int numero) => numero is Encadrement or Formation or Qualite;
+
+    /// <summary>v149 — Créer une équipe : l'Admin, un chef de projet (RP) ou un superviseur.</summary>
+    public static bool CreeEquipe(Lecteur l) =>
+        EstAdmin(l) || CategorieDe(l.Role) is Categorie.ChefDeProjet or Categorie.Superviseur;
+
+    /// <summary>v149 — Renommer, supprimer une équipe, désigner ses responsables : l'Admin ou ses responsables.</summary>
+    public static bool GereEquipe(Lecteur l, int equipe) =>
+        EstEquipe(equipe) && (EstAdmin(l) || l.Responsable.Contains(equipe));
+
+    /// <summary>
+    /// v149 — Personne qu'un responsable peut mettre dans son équipe : rang inférieur au sien (RP : superviseurs,
+    /// référents, formateurs, qualiticiens ; superviseur : référents, formateurs, qualiticiens). L'Admin : tous.
+    /// Le périmètre est vérifié à part (données).
+    /// </summary>
+    public static bool PeutAjouter(Lecteur l, Categorie membre) =>
+        membre != Categorie.Autre && (EstAdmin(l) || Rang(membre) < Rang(CategorieDe(l.Role)));
+
     /// <summary>v147 — Rang d'une catégorie : chef de projet 3, superviseur 2, référent 1, autres 0.</summary>
     public static int Rang(Categorie c) => c switch
     {
@@ -136,7 +158,8 @@ public static class DroitsManagerial
     public static bool Configure(Lecteur l, int planning) => Genere(l, planning);
 
     /// <summary>Responsables des plannings Formation et Qualité : désignés par l'Admin.</summary>
-    public static bool DesigneResponsables(Lecteur l, int planning) => EstAdmin(l) && planning != Encadrement;
+    public static bool DesigneResponsables(Lecteur l, int planning) =>
+        EstEquipe(planning) ? GereEquipe(l, planning) : EstAdmin(l) && planning != Encadrement;
 
     /// <summary>
     /// Brouillon visible : vue globale, gestion du planning, et chefs de projet / superviseurs (ils
@@ -148,10 +171,10 @@ public static class DroitsManagerial
 
     /// <summary>
     /// Membre accepté dans ce planning (selon son rôle). v147 : une équipe reçoit l'encadrement (chefs de projet,
-    /// superviseurs, référents techniques).
+    /// superviseurs, référents techniques). v149 : et les formateurs et qualiticiens (équipe de leur superviseur).
     /// </summary>
     public static bool AccepteMembre(int planning, string? role) =>
-        EstEquipe(planning) ? PlanningDe(role) == Encadrement : PlanningDe(role) == planning;
+        EstEquipe(planning) ? PlanningDe(role) is not null : PlanningDe(role) == planning;
 
     /// <summary>Responsable possible d'un planning Formation / Qualité : un superviseur.</summary>
     public static bool PeutEtreResponsable(string? role) => CategorieDe(role) == Categorie.Superviseur;

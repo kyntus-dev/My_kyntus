@@ -28,7 +28,8 @@ public sealed class PlanningEncadrementController(
     /// <summary>
     /// v116 — Plannings visibles (Encadrement, Formation, Qualité). <see cref="PeutModifier"/> /
     /// <see cref="PeutConfigurer"/> : vrais si le lecteur gère au moins un de ces plannings (le détail par
-    /// planning et par ligne vient avec la semaine). <see cref="PeutDesignerResponsables"/> : Admin.
+    /// planning et par ligne vient avec la semaine). <see cref="PeutDesignerResponsables"/> : peut créer une équipe
+    /// (v149 : Admin, RP, superviseur ; renommer / supprimer / responsables : selon l'équipe, PeutConfigurer de la semaine).
     /// </summary>
     public sealed record PolesReponse(IReadOnlyList<PoleEncadrementDto> Poles, bool PeutModifier, bool PeutConfigurer, bool PeutDesignerResponsables = false);
 
@@ -47,7 +48,8 @@ public sealed class PlanningEncadrementController(
             plannings,
             plannings.Any(p => DroitsManagerial.Genere(l, p.Id)),
             plannings.Any(p => DroitsManagerial.Configure(l, p.Id)),
-            DroitsManagerial.EstAdmin(l)));
+            // v149 : « + Nouvelle équipe » : Admin, RP et superviseurs.
+            DroitsManagerial.CreeEquipe(l)));
     }
 
     // ───────────── v147 : équipes managériales (Admin) ─────────────

@@ -13,6 +13,7 @@ import type {
   SemaineEncadrementDto,
 } from '../../core/models/planning-encadrement.models';
 import { KyntusToastService } from '../../shared/components/ui/kyntus-toast.service';
+import { AuthService } from '../../core/services/auth.service';
 import { libelleSemaine, semaineIso } from '../../shared/utils/semaine-iso';
 import { enteteJour, lundiDe } from '../planning-it/planning-it.util';
 import {
@@ -74,6 +75,11 @@ const messageErreur = (err: unknown, defaut: string): string =>
 export class PlanningEncadrementComponent implements OnInit {
   private readonly svc = inject(PlanningEncadrementService);
   private readonly toast = inject(KyntusToastService);
+  private readonly auth = inject(AuthService);
+  /** v149 — L'Admin voit toutes les équipes et déplace une personne d'une équipe à l'autre. */
+  readonly estAdmin = computed(() => (this.auth.getRole() || '').trim().toLowerCase() === 'admin');
+  /** v149 — Aucune équipe visible : le RP ou le superviseur crée la sienne. */
+  readonly aucuneEquipe = signal(false);
 
   readonly enteteJour = enteteJour;
   readonly libelleHoraire = libelleHoraire;
@@ -91,11 +97,12 @@ export class PlanningEncadrementComponent implements OnInit {
   /** v116 — Droits du planning affiché : générer / publier, configurer (renvoyés avec la semaine). */
   readonly peutGenerer = computed(() => !!this.semaine()?.peutGenerer);
   readonly peutConfigurer = computed(() => !!this.semaine()?.peutConfigurer);
+  /** v149 — « + Nouvelle équipe » : Admin, RP et superviseurs (renommer, supprimer, responsables : peutConfigurer). */
   readonly peutDesignerResponsables = signal(false);
   /** v116 — Toutes les lignes affichées : les effectifs par horaire et les minimums se lisent. */
   readonly complet = computed(() => this.semaine()?.complet !== false);
   readonly estServiceDedie = computed(() => (this.poleId() ?? 0) < 0);
-  /** v147 — Équipe managériale (créée par l'Admin, gérée par un RP et un superviseur) : n° -10, -11… */
+  /** v147 — Équipe managériale : n° -10, -11… v149 : créée par un RP, un superviseur ou l'Admin, gérée par ses responsables. */
   readonly estEquipe = computed(() => (this.poleId() ?? 0) <= -10);
   readonly planningCourant = computed(() => this.poles().find((p) => p.id === this.poleId()) ?? null);
   readonly responsables = signal<ResponsableEncadrementDto[]>([]);
@@ -170,8 +177,12 @@ export class PlanningEncadrementComponent implements OnInit {
       this.poles.set(r.poles);
       this.peutModifier.set(r.peutModifier);
       this.peutDesignerResponsables.set(!!r.peutDesignerResponsables);
+      this.aucuneEquipe.set(!r.poles.length);
       if (!r.poles.length) {
-        this.erreur.set('Aucun planning managérial ne relève de votre périmètre.');
+        // v149 : un RP ou un superviseur sans équipe la crée ; les autres n'ont rien à voir.
+        this.poleId.set(null);
+        this.semaine.set(null);
+        if (!r.peutDesignerResponsables) this.erreur.set('Aucun planning managérial ne relève de votre périmètre.');
         return;
       }
       this.poleId.set(r.poles.some((p) => p.id === PLANNING_COMMUN) ? PLANNING_COMMUN : r.poles[0].id);
@@ -258,7 +269,7 @@ export class PlanningEncadrementComponent implements OnInit {
     return p.nom;
   }
 
-  // ───────────── v147 : équipes managériales (Admin) ─────────────
+  // ───────────── v147 : équipes managériales — v149 : créées par les RP et superviseurs aussi ─────────────
 
   async creerEquipe(): Promise<void> {
     const nom = prompt('Nom de la nouvelle équipe (ex. « Équipe Orange ») :')?.trim();
@@ -266,7 +277,8 @@ export class PlanningEncadrementComponent implements OnInit {
     this.occupe.set(true);
     try {
       const p = await firstValueFrom(this.svc.creerEquipe(nom));
-      this.toast.success(`Équipe « ${p.nom} » créée : désignez ses responsables et ses membres (onglet Membres).`);
+      this.toast.success(`Équipe « ${p.nom} » créée : ajoutez ses membres (onglet Membres), puis ses horaires.`);
+      this.aucuneEquipe.set(false);
       const r = await firstValueFrom(this.svc.poles());
       this.poles.set(r.poles);
       this.poleId.set(p.id);

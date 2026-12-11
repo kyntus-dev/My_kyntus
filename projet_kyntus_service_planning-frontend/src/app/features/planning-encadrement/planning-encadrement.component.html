@@ -4,8 +4,8 @@
       <p class="ku-hero-eyebrow">Planification · Encadrement</p>
       <h1 class="ku-hero-title">Planning managérial</h1>
       <p class="ku-hero-sub">
-        Un planning par responsable : l’Admin planifie les chefs de projet (Encadrement), chaque équipe est planifiée par son
-        RP et son superviseur, Formation et Qualité par leur responsable. Chacun voit son périmètre.
+        Chaque RP ou superviseur crée son équipe (« + Nouvelle équipe »), y met les personnes de son périmètre et en fait
+        le planning. L’Admin voit toutes les équipes et planifie les RP.
       </p>
     </div>
     <div class="ku-hero-actions">
@@ -25,11 +25,14 @@
           <button type="button" role="tab" [class.is-on]="poleId() === p.id" (click)="choisirPlanning(p.id)">Planning {{ libellePlanning(p) }}</button>
         }
         @if (peutDesignerResponsables()) {
-          <button type="button" class="pen-equipe-plus" (click)="creerEquipe()" [disabled]="occupe()" title="Créer le planning d’une équipe (RP et superviseur responsables)">+ Nouvelle équipe</button>
+          <button type="button" class="pen-equipe-plus" (click)="creerEquipe()" [disabled]="occupe()" title="Créer votre équipe et en faire le planning">+ Nouvelle équipe</button>
         }
       </nav>
     }
-    @if (estEquipe() && peutDesignerResponsables()) {
+    @if (aucuneEquipe()) {
+      <div class="ku-empty"><strong>Aucune équipe pour l’instant</strong>Créez votre équipe avec « + Nouvelle équipe », ajoutez-y les personnes de votre périmètre, puis générez son planning.</div>
+    }
+    @if (estEquipe() && peutConfigurer()) {
       <p class="pen-note pen-equipe-ops">
         <button type="button" class="ku-btn" (click)="renommerEquipe()" [disabled]="occupe()">Renommer l’équipe</button>
         <button type="button" class="ku-btn" (click)="supprimerEquipe()" [disabled]="occupe()">Supprimer l’équipe</button>
@@ -293,7 +296,8 @@
               @case (-2) { Qualiticiens actifs. }
               @default {
                 Chefs de projet, superviseurs et référents techniques actifs, de toutes les activités.
-                @if (peutDesignerResponsables()) { Une personne déjà dans un autre planning (Encadrement ou équipe) y est déplacée. }
+                @if (estEquipe() && !estAdmin()) { Les personnes de votre périmètre, de rang inférieur au vôtre, qui ne sont dans aucune autre équipe. }
+                @if (estAdmin()) { Une personne déjà dans une autre équipe y est déplacée. }
               }
             }
           </p>
@@ -310,10 +314,10 @@
           </ul>
         </section>
       </div>
-      @if (estServiceDedie() && peutDesignerResponsables()) {
+      @if (estEquipe()) {
         <section class="ku-card pen-card">
           <h2 class="pen-h2">Responsables du planning</h2>
-          <p class="pen-note">@if (estEquipe()) { Le RP et le superviseur } @else { Les superviseurs } qui génèrent, corrigent, publient et configurent ce planning (avec l’Admin).</p>
+          <p class="pen-note">Les RP et superviseurs qui génèrent, corrigent, publient et configurent ce planning (avec l’Admin). Vous pouvez y ajouter un co-responsable, par exemple votre RP ou votre superviseur.</p>
           <ul class="pen-cands">
             @for (r of responsables(); track r.userId) {
               <li><span>{{ r.nom }}<small class="pen-sub">{{ libelleRole(r.role) }}</small></span>
