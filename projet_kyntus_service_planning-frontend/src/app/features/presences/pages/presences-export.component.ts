@@ -23,7 +23,7 @@ import {
   telechargerExportPaie,
 } from '../lib/paie.util';
 import { type ContextePenalites, type PeriodeAgents, penalitesAgent } from '../lib/manquements.util';
-import { ActiviteStructure, enteteJour, estEncadrementNonPlace, estPilote, estReferentTechnique, estRp, estSuperviseur, familleCode, optionsPerimetre, periodePaie, ymd } from '../lib/presence.util';
+import { ActiviteStructure, enteteJour, estEncadrementNonPlace, estFormateurPresence, estPilote, estQualiticien, estReferentTechnique, estRp, estSuperviseur, familleCode, optionsPerimetre, periodePaie, ymd } from '../lib/presence.util';
 import { DirectoryFacadeService } from '../../../core/directory/directory-facade.service';
 import { dateFr, messageErreur, montantFr, sansAccents } from '../lib/suivi.util';
 import { normaliserTypeFormation } from '../../../core/hr/type-formation.util';
@@ -104,7 +104,7 @@ export class PresencesExportComponent implements OnInit {
    * production. L'encadrement (RP, superviseurs, référents techniques) reste consultable en
    * changeant ce filtre, mais n'est plus mêlé aux agents par défaut.
    */
-  readonly roleFiltre = signal<'pilote' | 'rp' | 'superviseur' | 'referent' | ''>('pilote');
+  readonly roleFiltre = signal<'pilote' | 'rp' | 'superviseur' | 'referent' | 'qualiticien' | 'formateur' | ''>('pilote');
   readonly alertesSeulement = signal(false);
   /** v37 : '' tous ; 'formation' = en formation ou intégrés ; sinon un état précis. */
   // v48 : « contractuel » / « non-contractuel » = type de formation choisi sur la fiche.
@@ -144,7 +144,7 @@ export class PresencesExportComponent implements OnInit {
   private activiteDe(l: LignePaie): string {
     // v46 : un agent en formation sans pôle relève de Formation & Qualité.
     return (l.poleId && this.activiteParPole().get(l.poleId))
-      || (l.etatFormation === 'en-formation' ? this.activiteFormation() : '');
+      || (l.etatFormation === 'en-formation' || estQualiticien(l.role) || estFormateurPresence(l.role) ? this.activiteFormation() : '');
   }
 
   readonly toutes = computed(() => {
@@ -215,6 +215,8 @@ export class PresencesExportComponent implements OnInit {
       case 'rp': return estRp(l.role);
       case 'superviseur': return estSuperviseur(l.role);
       case 'referent': return estReferentTechnique(l.role);
+      case 'qualiticien': return estQualiticien(l.role);
+      case 'formateur': return estFormateurPresence(l.role);
       default: return true;
     }
   }

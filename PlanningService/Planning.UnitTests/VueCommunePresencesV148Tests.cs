@@ -14,9 +14,10 @@ public class VueCommunePresencesV148Tests
     [InlineData("Superviseur", "Référent technique", true, true)]
     [InlineData("Superviseur", "Coach", true, true)]
     [InlineData("Superviseur", "Référent technique", false, false)]
-    [InlineData("Superviseur", "Qualiticien", true, false)]
-    [InlineData("Superviseur", "Formateur", true, false)]
-    [InlineData("Superviseur", "EquipeFormation", true, false)]
+    [InlineData("Superviseur", "Qualiticien", true, true)]        // v150 : ses qualiticiens (cas de Faycal)
+    [InlineData("Superviseur", "Formateur", true, true)]
+    [InlineData("Superviseur", "EquipeFormation", true, true)]
+    [InlineData("Superviseur", "Qualiticien", false, false)]
     [InlineData("Superviseur", "Superviseur", true, false)]
     [InlineData("Superviseur", "RH", true, false)]
     [InlineData("Chef de projet", "Superviseur", true, true)]

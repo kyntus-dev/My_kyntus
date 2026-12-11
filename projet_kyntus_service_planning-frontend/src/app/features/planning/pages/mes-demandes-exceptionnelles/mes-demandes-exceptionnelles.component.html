@@ -90,8 +90,9 @@
       <table class="mdc-table" *ngIf="requests.length > 0">
         <thead>
           <tr>
+            <th>Demandée le</th>
             <th>Semaine</th>
-            <th>Jour</th>
+            <th>Jour demandé</th>
             <th>Shift</th>
             <th>Motif</th>
             <th>Statut</th>
@@ -100,6 +101,7 @@
         </thead>
         <tbody>
           <tr *ngFor="let r of requests">
+            <td>{{ r.createdAt ? (r.createdAt | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
             <td>{{ formatWeekLabel(r.weekCode) }}</td>
             <td>{{ r.requestedDate | date:'dd/MM' }}</td>
             <td>{{ r.shiftLabel }} <small *ngIf="r.shiftStartTime">({{ r.shiftStartTime }})</small></td>

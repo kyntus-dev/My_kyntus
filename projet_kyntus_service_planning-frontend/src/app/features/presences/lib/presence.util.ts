@@ -120,13 +120,15 @@ export interface FiltresPresence {
 }
 
 /** v101 — Rôles du filtre du tableau des présences (mêmes choix que l'export de paie). */
-export type RolePresence = '' | 'pilote' | 'rp' | 'superviseur' | 'referent';
+export type RolePresence = '' | 'pilote' | 'rp' | 'superviseur' | 'referent' | 'qualiticien' | 'formateur';
 
 export const ROLES_PRESENCE: readonly { valeur: RolePresence; libelle: string }[] = [
   { valeur: 'pilote', libelle: 'Pilotes' },
   { valeur: 'rp', libelle: 'RP' },
   { valeur: 'superviseur', libelle: 'Superviseurs' },
   { valeur: 'referent', libelle: 'Référents techniques' },
+  { valeur: 'qualiticien', libelle: 'Qualiticiens' },
+  { valeur: 'formateur', libelle: 'Formateurs' },
   { valeur: '', libelle: 'Tous les rôles' },
 ];
 
@@ -180,6 +182,13 @@ export const estPilote = (role?: string | null) => {
   const r = sansAccent(role ?? '').replace(/[_\s]/g, '');
   return r === 'pilote' || r === 'employee';
 };
+/** v150 : qualiticien. */
+export const estQualiticien = (role?: string | null) => sansAccent(role ?? '').replace(/[_\s]/g, '') === 'qualiticien';
+/** v150 : formateur ou équipe formation. */
+export const estFormateurPresence = (role?: string | null) => {
+  const r = sansAccent(role ?? '').replace(/[_\s]/g, '');
+  return r === 'formateur' || r === 'equipeformation';
+};
 /** v101 — Le rôle d'une personne correspond-il au filtre « Rôle » du tableau ('' = tous) ? */
 export function correspondRolePresence(filtre: RolePresence, role?: string | null): boolean {
   switch (filtre) {
@@ -187,6 +196,8 @@ export function correspondRolePresence(filtre: RolePresence, role?: string | nul
     case 'rp': return estRp(role);
     case 'superviseur': return estSuperviseur(role);
     case 'referent': return estReferentTechnique(role);
+    case 'qualiticien': return estQualiticien(role);
+    case 'formateur': return estFormateurPresence(role);
     default: return true;
   }
 }

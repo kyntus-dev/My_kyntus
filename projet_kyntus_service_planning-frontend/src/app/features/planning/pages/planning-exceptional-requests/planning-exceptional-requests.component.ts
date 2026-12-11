@@ -44,6 +44,8 @@ export class PlanningExceptionalRequestsComponent implements OnInit {
   isAdmin = false;
   isRh = false;
   canSupervisorAct = false;
+  /** v150 — Superviseur, RP (chef de projet), Manager ou Admin : leur validation est définitive (sans RH). */
+  valideSansRh = false;
   canRhAct = false;
 
   readonly formatWeekLabel = formatWeekLabel;
@@ -111,8 +113,18 @@ export class PlanningExceptionalRequestsComponent implements OnInit {
           role === KyntusRoleNames.Coach ||
           role === KyntusRoleNames.Rp));
 
+    this.valideSansRh =
+      this.isAdmin ||
+      role === KyntusRoleNames.Superviseur ||
+      role === 'Manager' ||
+      role === KyntusRoleNames.ChefDeProjet ||
+      role === KyntusRoleNames.Rp;
+
     if (this.isRh && !this.isAdmin) {
       this.filterStatus = 'PendingRh';
+    } else if (this.valideSansRh && !this.isAdmin) {
+      // v150 : le superviseur / RP traite aussi les demandes « en attente RH » de son périmètre.
+      this.filterStatus = 'Pending';
     } else if (this.canSupervisorAct && !this.isAdmin) {
       this.filterStatus = 'PendingSupervisor';
     }
@@ -158,7 +170,16 @@ export class PlanningExceptionalRequestsComponent implements OnInit {
   }
 
   canSupervisorApprove(r: any): boolean {
-    return this.canSupervisorAct && r?.status === 'PendingSupervisor' && this.droits.autorise('planning.exceptional-requests', 'Act');
+    const s = r?.status ?? r?.Status;
+    // v150 : superviseur / RP : aussi une demande « en attente RH » (validation définitive). Les RH et l'Admin
+    // gardent leurs boutons RH pour ce statut.
+    const enAttente = s === 'PendingSupervisor' || (s === 'PendingRh' && this.valideSansRh && !this.canRhAct);
+    return this.canSupervisorAct && enAttente && this.droits.autorise('planning.exceptional-requests', 'Act');
+  }
+
+  /** v150 — Date et heure de dépôt de la demande. */
+  dateDemande(r: any): string | null {
+    return r?.createdAt ?? r?.CreatedAt ?? null;
   }
 
   canRhApprove(r: any): boolean {
@@ -189,8 +210,10 @@ export class PlanningExceptionalRequestsComponent implements OnInit {
 
   async supervisorApprove(id: number): Promise<void> {
     const ok = await this.confirmService.confirm({
-      title: 'Valider (superviseur)',
-      message: 'Envoyer cette demande à RH pour validation finale ?',
+      title: this.valideSansRh ? 'Valider la demande' : 'Valider (référent)',
+      message: this.valideSansRh
+        ? 'Valider définitivement cette demande ? Le shift sera imposé à la génération du planning (sans attendre RH).'
+        : 'Envoyer cette demande à RH pour validation finale ?',
       confirmLabel: 'Valider',
       cancelLabel: 'Annuler',
       variant: 'default',
@@ -198,7 +221,7 @@ export class PlanningExceptionalRequestsComponent implements OnInit {
     if (!ok) return;
     this.planning.supervisorApproveExceptionalRequest(id, this.authUserId).subscribe({
       next: () => {
-        this.toast = 'Transmise à RH.';
+        this.toast = this.valideSansRh ? 'Demande approuvée.' : 'Transmise à RH.';
         this.reload();
       },
       error: (err) => {
@@ -249,8 +272,9 @@ export class PlanningExceptionalRequestsComponent implements OnInit {
     const row = this.requests.find((r) => r.id === id || r.Id === id);
     const status = String(row?.status ?? row?.Status ?? '');
 
+    // v150 : un superviseur / RP refuse aussi une demande « en attente RH » (circuit superviseur).
     const call =
-      status === 'PendingRh'
+      status === 'PendingRh' && this.canRhAct
         ? this.planning.rhRejectExceptionalRequest(id, this.authUserId, this.rejectReason.trim())
         : this.planning.supervisorRejectExceptionalRequest(id, this.authUserId, this.rejectReason.trim());
 

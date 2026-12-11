@@ -147,6 +147,7 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
         {
             await NotifySupervisorsForSubServiceAsync(
                 subServiceId,
+                requesterUserId,
                 entity.WeekCode,
                 $"Demande exceptionnelle de {requesterName} ({requestedDate:dd/MM} — {template.Label}). À valider.",
                 "/planning/exceptional-requests");
@@ -319,18 +320,47 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
             .FirstOrDefaultAsync(r => r.Id == id)
             ?? throw new InvalidOperationException("Demande introuvable.");
 
-        if (request.Status != PlanningExceptionalRequestStatus.PendingSupervisor)
-            throw new InvalidOperationException("Seules les demandes en attente superviseur peuvent être validées.");
+        // v150 : le superviseur et le RP (chef de projet) valident définitivement, sans attendre RH — y compris une
+        // demande déjà « en attente RH » de leur périmètre. Le référent technique transmet toujours à RH.
+        var acteur = await EnsureCanActAsSupervisorAsync(processedByUserId, request.SubServiceId);
+        var definitif = ValideSansRh(acteur);
+        if (request.Status != PlanningExceptionalRequestStatus.PendingSupervisor
+            && !(definitif && request.Status == PlanningExceptionalRequestStatus.PendingRh))
+            throw new InvalidOperationException("Seules les demandes en attente peuvent être validées.");
 
-        await EnsureCanActAsSupervisorAsync(processedByUserId, request.SubServiceId);
-
-        request.Status = PlanningExceptionalRequestStatus.PendingRh;
-        request.SupervisorProcessedByUserId = processedByUserId;
-        request.SupervisorProcessedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
+        var maintenant = DateTime.UtcNow;
+        if (request.Status == PlanningExceptionalRequestStatus.PendingSupervisor)
+        {
+            request.SupervisorProcessedByUserId = processedByUserId;
+            request.SupervisorProcessedAt = maintenant;
+        }
 
         var requester = await _context.Users.FindAsync(request.RequesterUserId);
         var name = DisplayName(requester, request.RequesterUserId);
+
+        if (definitif)
+        {
+            request.Status = PlanningExceptionalRequestStatus.Approved;
+            request.ProcessedByUserId = processedByUserId;
+            request.ProcessedAt = maintenant;
+            await _context.SaveChangesAsync();
+            try
+            {
+                await NotifyUserAsync(
+                    request.RequesterUserId,
+                    request.WeekCode,
+                    $"Votre demande exceptionnelle ({request.RequestedDate:dd/MM}) a été approuvée par {DisplayName(acteur, processedByUserId)}. Le shift sera affecté à la génération du planning.",
+                    "/mes-demandes-exceptionnelles");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Échec notif approbation {RequestId}", id);
+            }
+            return await MapAsync(id) ?? throw new InvalidOperationException("Erreur supervisor-approve.");
+        }
+
+        request.Status = PlanningExceptionalRequestStatus.PendingRh;
+        await _context.SaveChangesAsync();
 
         try
         {
@@ -359,17 +389,21 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
             .FirstOrDefaultAsync(r => r.Id == id)
             ?? throw new InvalidOperationException("Demande introuvable.");
 
-        if (request.Status != PlanningExceptionalRequestStatus.PendingSupervisor)
-            throw new InvalidOperationException("Seules les demandes en attente superviseur peuvent être refusées.");
-
-        await EnsureCanActAsSupervisorAsync(processedByUserId, request.SubServiceId);
+        // v150 : le superviseur et le RP refusent aussi une demande « en attente RH » de leur périmètre.
+        var acteur = await EnsureCanActAsSupervisorAsync(processedByUserId, request.SubServiceId);
+        if (request.Status != PlanningExceptionalRequestStatus.PendingSupervisor
+            && !(ValideSansRh(acteur) && request.Status == PlanningExceptionalRequestStatus.PendingRh))
+            throw new InvalidOperationException("Seules les demandes en attente peuvent être refusées.");
 
         if (string.IsNullOrWhiteSpace(reason))
             throw new InvalidOperationException("Le motif de refus est obligatoire.");
 
+        if (request.Status == PlanningExceptionalRequestStatus.PendingSupervisor)
+        {
+            request.SupervisorProcessedByUserId = processedByUserId;
+            request.SupervisorProcessedAt = DateTime.UtcNow;
+        }
         request.Status = PlanningExceptionalRequestStatus.Rejected;
-        request.SupervisorProcessedByUserId = processedByUserId;
-        request.SupervisorProcessedAt = DateTime.UtcNow;
         request.ProcessedByUserId = processedByUserId;
         request.ProcessedAt = DateTime.UtcNow;
         request.RejectionReason = reason.Trim();
@@ -378,7 +412,7 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
         await NotifyUserAsync(
             request.RequesterUserId,
             request.WeekCode,
-            $"Votre demande exceptionnelle ({request.RequestedDate:dd/MM}) a été refusée par le superviseur : {request.RejectionReason}",
+            $"Votre demande exceptionnelle ({request.RequestedDate:dd/MM}) a été refusée par {DisplayName(acteur, processedByUserId)} : {request.RejectionReason}",
             "/mes-demandes-exceptionnelles");
 
         return await MapAsync(id) ?? throw new InvalidOperationException("Erreur supervisor-reject.");
@@ -673,7 +707,17 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
         return (ms.ToArray(), safeName, ct.Split(';')[0].Trim());
     }
 
-    private async Task EnsureCanActAsSupervisorAsync(int processedByUserId, int subServiceId)
+    /// <summary>v150 — Validation définitive sans RH : superviseur (ou manager), RP / chef de projet, Admin.</summary>
+    public static bool ValideSansRh(User acteur)
+    {
+        var role = acteur.Role?.Name;
+        return IsAdmin(acteur)
+            || KyntusRoleNames.IsSuperviseur(role)
+            || string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase)
+            || KyntusRoleNames.IsChefDeProjet(role);
+    }
+
+    private async Task<User> EnsureCanActAsSupervisorAsync(int processedByUserId, int subServiceId)
     {
         var user = await _context.Users
             .Include(u => u.Role)
@@ -687,7 +731,7 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
                 "Le RH valide à l'étape RH — validation superviseur réservée au superviseur.");
 
         if (IsAdmin(user))
-            return;
+            return user;
 
         var roleName = user.Role?.Name;
         if (!KyntusRoleNames.IsSuperviseur(roleName)
@@ -703,6 +747,7 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
             throw new InvalidOperationException("Aucun périmètre d'équipe configuré pour votre compte.");
         if (!scoped.Contains(subServiceId))
             throw new InvalidOperationException("Hors de votre périmètre d'équipe.");
+        return user;
     }
 
     private async Task EnsureCanActAsRhAsync(int processedByUserId)
@@ -759,7 +804,7 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
     }
 
     private async Task NotifySupervisorsForSubServiceAsync(
-        int subServiceId, string weekCode, string message, string deepLink)
+        int subServiceId, int requesterUserId, string weekCode, string message, string deepLink)
     {
         var subService = await _context.SubServices
             .AsNoTracking()
@@ -778,7 +823,25 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
             .Select(ms => ms.UserId)
             .ToListAsync();
 
-        var managerIds = viaSub.Union(viaService).Distinct().ToList();
+        // v150 : aussi le superviseur et le chef de projet (RP) désignés sur la fiche du demandeur — ils valident.
+        var fiche = await _context.UserHrProfiles
+            .AsNoTracking()
+            .Where(p => p.UserId == requesterUserId)
+            .Select(p => new { p.SuperviseurId, p.ChefDeProjetId })
+            .FirstOrDefaultAsync();
+        var viaFiche = new List<int>();
+        if (fiche is not null)
+        {
+            var cles = new[] { fiche.SuperviseurId, fiche.ChefDeProjetId }
+                .Where(g => g is not null && g != Guid.Empty).Select(g => g!.Value).ToList();
+            if (cles.Count > 0)
+                viaFiche = await _context.Users.AsNoTracking()
+                    .Where(u => u.IsActive && cles.Contains(u.Guid))
+                    .Select(u => u.Id)
+                    .ToListAsync();
+        }
+
+        var managerIds = viaSub.Union(viaService).Union(viaFiche).Distinct().ToList();
         var admins = await _context.Users
             .AsNoTracking()
             .Include(u => u.Role)

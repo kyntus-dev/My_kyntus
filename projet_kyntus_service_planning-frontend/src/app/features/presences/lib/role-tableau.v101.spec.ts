@@ -44,7 +44,7 @@ describe('v101 — filtre « Rôle » du tableau des présences', () => {
   });
 
   it('liste des choix et correspondance', () => {
-    expect(ROLES_PRESENCE.map((r) => r.valeur)).toEqual(['pilote', 'rp', 'superviseur', 'referent', '']);
+    expect(ROLES_PRESENCE.map((r) => r.valeur)).toEqual(['pilote', 'rp', 'superviseur', 'referent', 'qualiticien', 'formateur', '']); // v150
     expect(correspondRolePresence('pilote', 'Référent technique')).toBe(false);
     expect(correspondRolePresence('', 'Référent technique')).toBe(true);
   });

@@ -41,6 +41,8 @@ import {
   FILTRES_VIDES,
   ROLES_PRESENCE,
   correspondRolePresence,
+  estQualiticien,
+  estFormateurPresence,
   TYPES_CONTRAT,
   estEncadrement as estEncadrementRole,
   estReferentTechnique,
@@ -215,7 +217,8 @@ export class PresencesTableauComponent implements OnInit {
   /** Activité d'un agent : celle de son pôle ; v46 : un agent en formation sans pôle relève de Formation & Qualité. */
   readonly activiteDuPole = (poleId: string | null, agent?: PresenceAgentDto): string | null =>
     (poleId ? this.activiteParPole().get(poleId) ?? null : null)
-    ?? (agent?.enFormation ? this.activiteFormation() : null);
+    // v150 : qualiticiens et formateurs sans pôle relèvent aussi de Formation & Qualité (filtre « Activité »).
+    ?? (agent?.enFormation || estQualiticien(agent?.role) || estFormateurPresence(agent?.role) ? this.activiteFormation() : null);
 
   readonly options = computed(() => {
     const agents = this.data()?.agents ?? [];

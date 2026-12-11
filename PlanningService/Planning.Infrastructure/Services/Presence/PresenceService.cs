@@ -575,7 +575,15 @@ public sealed class PresenceService(
                     .Select(u => u.Id)
                     .ToList();
             }
-            return (tous.Union(enFormation).Union(encadrementNonPlace).ToList(), "Toute l'entreprise");
+            // v150 : qualiticiens et formateurs sans cellule : visibles aussi (choisis par le filtre « Rôle »).
+            var qualiteNonPlace = (await db.Users.AsNoTracking()
+                    .Where(u => u.IsActive && u.SubServiceId == null && u.Role != null)
+                    .Select(u => new { u.Id, Role = u.Role!.Name })
+                    .ToListAsync(ct))
+                .Where(u => VueCommunePresences.EstQualiteOuFormation(u.Role))
+                .Select(u => u.Id)
+                .ToList();
+            return (tous.Union(enFormation).Union(encadrementNonPlace).Union(qualiteNonPlace).ToList(), "Toute l'entreprise");
         }
         if (EstFormateur(viewer.Role))
         {
@@ -614,6 +622,10 @@ public sealed class PresenceService(
         // v126 : agents dont la fiche le désigne comme chef de projet, superviseur ou référent ajouté.
         var ajoutes = await AgentsResponsableAjouteAsync(me, ct);
         horsFormation = horsFormation.Union(ajoutes.Except(enFormation)).ToList();
+        // v150 : agents dont la fiche le désigne comme chef de projet, superviseur ou référent (même sans cellule),
+        // de rang inférieur au sien — ex. qualiticiens et formateurs de leur superviseur désigné (v145).
+        var designes = await AgentsDesignesSurFicheAsync(me, viewer.Role, ct);
+        horsFormation = horsFormation.Union(designes.Except(enFormation)).ToList();
         if (!inclureFormation)
         {
             if (scope.Count == 0 && horsFormation.Count == 0)
@@ -636,6 +648,26 @@ public sealed class PresenceService(
         return (visibles, formation.Count == 0
             ? $"Votre périmètre ({visibles.Count} agent(s))"
             : $"Votre périmètre ({visibles.Count} agent(s), dont {formation.Count} en formation)");
+    }
+
+    /// <summary>
+    /// v150 — Agents actifs dont la fiche désigne <paramref name="me"/> comme chef de projet, superviseur ou référent
+    /// technique, de rang inférieur au sien (jamais vers le haut ni entre égaux, comme le périmètre v139).
+    /// </summary>
+    private async Task<List<int>> AgentsDesignesSurFicheAsync(User me, string? roleLecteur, CancellationToken ct)
+    {
+        if (me.Guid == Guid.Empty) return new List<int>();
+        var rang = KyntusRoleNames.RangHierarchique(roleLecteur);
+        if (rang == 0) return new List<int>();
+        var moi = me.Guid;
+        return (await db.UserHrProfiles.AsNoTracking()
+                .Where(p => p.User.IsActive && p.UserId != me.Id
+                            && (p.ChefDeProjetId == moi || p.SuperviseurId == moi || p.ReferentTechniqueId == moi))
+                .Select(p => new { p.UserId, Role = p.User.Role != null ? p.User.Role.Name : null })
+                .ToListAsync(ct))
+            .Where(p => KyntusRoleNames.RangHierarchique(p.Role) < rang)
+            .Select(p => p.UserId)
+            .ToList();
     }
 
     /// <summary>v126 — Agents actifs dont la fiche désigne <paramref name="me"/> comme responsable ajouté.</summary>
