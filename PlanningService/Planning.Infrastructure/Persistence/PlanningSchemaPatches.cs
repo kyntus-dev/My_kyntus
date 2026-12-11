@@ -1174,6 +1174,29 @@ public static class PlanningSchemaPatches
     /// les horaires recopiés et leurs semaines déjà générées (mêmes cases, même état).</item>
     /// </list>
     /// </summary>
+    /// <summary>
+    /// v147 — Planning managérial par responsable : table des équipes, début de pause d'un horaire, samedi
+    /// (groupe / tous / à tour de rôle / jamais) et alternance d'un membre. Ajouts seulement ; les membres
+    /// existants gardent leur groupe G1 / G2 (mode « Groupe »).
+    /// </summary>
+    public static async Task EnsurePlanningManagerialV147Async(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "EncadrementEquipes" (
+                "Numero" integer PRIMARY KEY,
+                "Nom" character varying(80) NOT NULL,
+                "Actif" boolean NOT NULL DEFAULT TRUE,
+                "CreeLe" timestamp with time zone NOT NULL DEFAULT now(),
+                "CreePar" integer NULL
+            );
+            ALTER TABLE "EncadrementHoraires" ADD COLUMN IF NOT EXISTS "DebutPause" time without time zone NULL;
+            ALTER TABLE "EncadrementMembres" ADD COLUMN IF NOT EXISTS "ModeSamedi" character varying(20) NOT NULL DEFAULT 'Groupe';
+            ALTER TABLE "EncadrementMembres" ADD COLUMN IF NOT EXISTS "AlterneAvecUserId" integer NULL;
+            """,
+            ct);
+    }
+
     public static async Task EnsurePlanningManagerialV116Async(AppDbContext db, CancellationToken ct = default)
     {
         await db.Database.ExecuteSqlRawAsync(

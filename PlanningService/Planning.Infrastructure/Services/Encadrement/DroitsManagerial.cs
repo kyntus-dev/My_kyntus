@@ -28,7 +28,22 @@ public static class DroitsManagerial
 
     public static readonly int[] Plannings = [Encadrement, Formation, Qualite];
 
-    public static bool EstPlanning(int numero) => numero is Encadrement or Formation or Qualite;
+    public static bool EstPlanning(int numero) => numero is Encadrement or Formation or Qualite || EstEquipe(numero);
+
+    /// <summary>v147 — Numéros des équipes managériales (créées par l'Admin) : -10, -11…</summary>
+    public const int PremiereEquipe = -10;
+
+    /// <summary>v147 — Planning d'une équipe managériale (RP et superviseur responsables).</summary>
+    public static bool EstEquipe(int numero) => numero <= PremiereEquipe;
+
+    /// <summary>v147 — Rang d'une catégorie : chef de projet 3, superviseur 2, référent 1, autres 0.</summary>
+    public static int Rang(Categorie c) => c switch
+    {
+        Categorie.ChefDeProjet => 3,
+        Categorie.Superviseur => 2,
+        Categorie.Referent => 1,
+        _ => 0,
+    };
 
     public static string Nom(int planning) => planning switch
     {
@@ -90,6 +105,10 @@ public static class DroitsManagerial
     /// </summary>
     public static bool VoitLigne(Lecteur l, int planning, int userId, IReadOnlySet<int> perimetreMembre, Categorie membre)
     {
+        // v147 : équipe — ses responsables voient tout ; un membre voit sa ligne et celles de rang inférieur.
+        if (EstEquipe(planning))
+            return l.Global || EstAdmin(l) || l.Responsable.Contains(planning) || userId == l.Id
+                || Rang(membre) < Rang(CategorieDe(l.Role));
         if (l.Global || EstAdmin(l) || planning != Encadrement || userId == l.Id) return true;
         if (!perimetreMembre.Overlaps(l.Perimetre)) return false;
         return CategorieDe(l.Role) switch
@@ -127,11 +146,21 @@ public static class DroitsManagerial
         l.Global || Genere(l, planning)
         || (planning == Encadrement && CategorieDe(l.Role) is Categorie.ChefDeProjet or Categorie.Superviseur);
 
-    /// <summary>Membre accepté dans ce planning (selon son rôle).</summary>
-    public static bool AccepteMembre(int planning, string? role) => PlanningDe(role) == planning;
+    /// <summary>
+    /// Membre accepté dans ce planning (selon son rôle). v147 : une équipe reçoit l'encadrement (chefs de projet,
+    /// superviseurs, référents techniques).
+    /// </summary>
+    public static bool AccepteMembre(int planning, string? role) =>
+        EstEquipe(planning) ? PlanningDe(role) == Encadrement : PlanningDe(role) == planning;
 
     /// <summary>Responsable possible d'un planning Formation / Qualité : un superviseur.</summary>
     public static bool PeutEtreResponsable(string? role) => CategorieDe(role) == Categorie.Superviseur;
+
+    /// <summary>v147 — Responsable possible : d'une équipe, un chef de projet (RP) ou un superviseur.</summary>
+    public static bool PeutEtreResponsable(int planning, string? role) =>
+        EstEquipe(planning)
+            ? CategorieDe(role) is Categorie.ChefDeProjet or Categorie.Superviseur
+            : PeutEtreResponsable(role);
 
     private static string Cle(string? role)
     {

@@ -7,6 +7,7 @@ import type {
   ConfigEncadrementDto,
   HoraireEncadrementDto,
   MembreEncadrementDto,
+  PoleEncadrementDto,
   PolesEncadrementDto,
   ResponsablesEncadrementDto,
   SemaineEncadrementDto,
@@ -55,6 +56,19 @@ export class PlanningEncadrementService {
   }
 
   /** v116 — Responsables des plannings Formation / Qualité. */
+  /** v147 — Équipes managériales (Admin). */
+  creerEquipe(nom: string): Observable<PoleEncadrementDto> {
+    return this.http.post<PoleEncadrementDto>(`${this.base}/equipes`, { nom });
+  }
+
+  renommerEquipe(numero: number, nom: string): Observable<void> {
+    return this.http.put<void>(`${this.base}/equipes/${numero}`, { nom });
+  }
+
+  supprimerEquipe(numero: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/equipes/${numero}`);
+  }
+
   responsables(pole: number): Observable<ResponsablesEncadrementDto> {
     return this.http.get<ResponsablesEncadrementDto>(`${this.base}/responsables`, { params: { pole } });
   }

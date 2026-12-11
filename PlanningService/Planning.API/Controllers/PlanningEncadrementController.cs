@@ -42,12 +42,38 @@ public sealed class PlanningEncadrementController(
         var d = await DroitsAsync(ct);
         if (!d.Voir) return Forbid();
         var l = await LecteurAsync(ct);
-        var plannings = PlanningEncadrementService.PlanningsVisibles(l);
+        var plannings = await service.PlanningsVisiblesAsync(l, ct);
         return Ok(new PolesReponse(
             plannings,
             plannings.Any(p => DroitsManagerial.Genere(l, p.Id)),
             plannings.Any(p => DroitsManagerial.Configure(l, p.Id)),
             DroitsManagerial.EstAdmin(l)));
+    }
+
+    // ───────────── v147 : équipes managériales (Admin) ─────────────
+
+    [HttpPost("equipes")]
+    public async Task<IActionResult> CreerEquipe([FromBody] EquipeEncadrementRequest body, CancellationToken ct)
+    {
+        var d = await DroitsAsync(ct);
+        if (!d.Voir) return Forbid();
+        return await Essayer(async () => Ok(await service.CreerEquipeAsync(body?.Nom, await LecteurAsync(ct), await MeAsync(ct), ct)));
+    }
+
+    [HttpPut("equipes/{numero:int}")]
+    public async Task<IActionResult> RenommerEquipe(int numero, [FromBody] EquipeEncadrementRequest body, CancellationToken ct)
+    {
+        var d = await DroitsAsync(ct);
+        if (!d.Voir || !DroitsManagerial.EstEquipe(numero)) return Forbid();
+        return await Essayer(async () => { await service.RenommerEquipeAsync(numero, body?.Nom, await LecteurAsync(ct), ct); return NoContent(); });
+    }
+
+    [HttpDelete("equipes/{numero:int}")]
+    public async Task<IActionResult> SupprimerEquipe(int numero, CancellationToken ct)
+    {
+        var d = await DroitsAsync(ct);
+        if (!d.Voir || !DroitsManagerial.EstEquipe(numero)) return Forbid();
+        return await Essayer(async () => { await service.SupprimerEquipeAsync(numero, await LecteurAsync(ct), ct); return NoContent(); });
     }
 
     [HttpGet("semaine")]

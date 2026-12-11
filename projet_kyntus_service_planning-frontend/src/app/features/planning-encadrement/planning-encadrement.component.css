@@ -112,3 +112,8 @@ body.theme-dark .pen-cell[style*='background'] select.pen-sel, body.theme-dark .
   background: transparent !important; background-color: transparent !important; color: #0e1623 !important; font-weight: 700;
 }
 .pen-table td.pen-cell.has-act .pen-ro { color: #0e1623 !important; }
+
+/* v147 : équipes managériales */
+.pen-equipe-plus { border-style: dashed !important; font-weight: 600; }
+.pen-equipe-ops { display: flex; gap: 8px; align-items: center; }
+.pen-conf td select + select { margin-top: 4px; display: block; }

@@ -37,6 +37,9 @@ public class EncadrementHoraire
     public TimeOnly Debut { get; set; }
     public TimeOnly Fin { get; set; }
 
+    /// <summary>v147 — Début de la pause (affiché sous l'arrivée, comme dans le fichier Excel) ; facultatif.</summary>
+    public TimeOnly? DebutPause { get; set; }
+
     /// <summary>Minimum de personnes sur cet horaire, du lundi au vendredi.</summary>
     public int MinSemaine { get; set; }
 
@@ -61,6 +64,46 @@ public class EncadrementMembre
     /// sans rotation. Null : rotation normale.
     /// </summary>
     public int? HoraireFixeId { get; set; }
+
+    /// <summary>v147 — Samedi : <see cref="EncadrementSamedi"/> (groupe G1 / G2, tous, à tour de rôle, jamais).</summary>
+    public string ModeSamedi { get; set; } = EncadrementSamedi.Groupe;
+
+    /// <summary>
+    /// v147 — Alterne chaque semaine son horaire fixe avec celui de cette personne (même planning, horaire fixe des
+    /// deux côtés) : ex. Hajar ⇄ Jamal.
+    /// </summary>
+    public int? AlterneAvecUserId { get; set; }
+}
+
+/// <summary>v147 — Samedi d'un membre du planning managérial.</summary>
+public static class EncadrementSamedi
+{
+    /// <summary>Un samedi sur deux selon son groupe G1 / G2 (règle d'avant).</summary>
+    public const string Groupe = "Groupe";
+    /// <summary>Tous les samedis.</summary>
+    public const string Tous = "Tous";
+    /// <summary>Un samedi à tour de rôle avec les autres « à tour de rôle » (tous plannings confondus) : un par samedi.</summary>
+    public const string TourDeRole = "TourDeRole";
+    /// <summary>Jamais le samedi (repos).</summary>
+    public const string Jamais = "Jamais";
+
+    public static readonly string[] Modes = [Groupe, Tous, TourDeRole, Jamais];
+
+    public static string Normaliser(string? mode) =>
+        Modes.FirstOrDefault(m => string.Equals(m, mode?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? Groupe;
+}
+
+/// <summary>
+/// v147 — Équipe managériale : un planning créé par l'Admin pour un responsable (RP et superviseur), numéroté
+/// -10, -11… (0 = Encadrement, -1 = Formation, -2 = Qualité).
+/// </summary>
+public class EncadrementEquipe
+{
+    public int Numero { get; set; }
+    public string Nom { get; set; } = string.Empty;
+    public bool Actif { get; set; } = true;
+    public DateTime CreeLe { get; set; } = DateTime.UtcNow;
+    public int? CreePar { get; set; }
 }
 
 /// <summary>

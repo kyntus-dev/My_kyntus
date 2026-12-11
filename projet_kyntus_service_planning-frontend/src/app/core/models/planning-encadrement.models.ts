@@ -42,7 +42,12 @@ export interface HoraireEncadrementDto {
   minSemaine: number;
   minSamedi: number;
   ordre: number;
+  /** v147 — Début de la pause (« HH:mm »), affiché sous l'arrivée ; facultatif. */
+  pause?: string | null;
 }
+
+/** v147 — Samedi d'un membre : groupe G1 / G2, tous, à tour de rôle (un par samedi), jamais. */
+export type ModeSamedi = 'Groupe' | 'Tous' | 'TourDeRole' | 'Jamais';
 
 export interface MembreEncadrementDto {
   userId: number;
@@ -54,6 +59,10 @@ export interface MembreEncadrementDto {
   activite?: string | null;
   /** v116 — Horaire fixe (superviseurs) : tenu chaque jour travaillé, sans rotation. */
   horaireFixeId?: number | null;
+  /** v147 */
+  modeSamedi?: ModeSamedi | null;
+  /** v147 — Alterne son horaire fixe avec cette personne, une semaine sur deux. */
+  alterneAvecUserId?: number | null;
 }
 
 export interface CandidatEncadrementDto {
@@ -97,6 +106,8 @@ export interface LigneEncadrementDto {
   horairePrecedentId?: number | null;
   /** v116 — Le lecteur peut corriger cette ligne. */
   modifiable?: boolean;
+  /** v147 */
+  modeSamedi?: ModeSamedi | null;
 }
 
 export interface AlerteEncadrementDto {
