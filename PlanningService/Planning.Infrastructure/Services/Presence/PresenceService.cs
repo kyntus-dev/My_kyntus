@@ -71,17 +71,30 @@ public sealed class PresenceService(
         HashSet<int>? modifiables = null;
         if (vueTableau && me is not null && ConsulteTout(viewer))
         {
-            modifiables = ids.ToHashSet();
+            // v148 : un RP ou un superviseur doté d'une portée globale garde, dans ce tableau, son propre périmètre.
+            var perimetre = viewer.Global
+                ? (await AgentsVisiblesAsync(me, viewer with { Global = false }, ct, inclureFormation: true)).Ids
+                : ids;
+            modifiables = perimetre.ToHashSet();
+            // v148 : encadrement du périmètre en consultation : placé dans ses services ou désigné sur la fiche
+            // de ses agents (un superviseur voit ainsi tous ses référents, même sans le droit « Encadrement »).
+            var dansPerimetre = perimetre.ToHashSet();
+            if (perimetre.Count > 0)
+            {
+                var scope = await perimeter.GetManagedSubServiceIdsAsync(me.Id, ct);
+                dansPerimetre.UnionWith(await EncadrementAsync(me, perimetre, scope, ct));
+            }
             var (tous, _) = await AgentsVisiblesAsync(me, viewer with { Global = true }, ct, inclureFormation: true);
-            // v146 : la vue commune ne montre que les pilotes de toute l'entreprise ; l'encadrement reste limité au
-            // périmètre et au rang (superviseur : ses référents ; RP : ses superviseurs et référents).
-            var candidats = tous.Union(ids).ToList();
+            // v146 : la vue commune montre tous les pilotes de l'entreprise.
+            // v148 : hors pilotes, strictement : superviseur → ses référents ; RP → ses superviseurs et référents.
+            var candidats = tous.Union(dansPerimetre).ToList();
             var roles = await db.Users.AsNoTracking()
                 .Where(u => candidats.Contains(u.Id))
                 .Select(u => new { u.Id, Role = u.Role != null ? u.Role.Name : null })
                 .ToDictionaryAsync(u => u.Id, u => u.Role, ct);
             ids = candidats
-                .Where(id => VueCommunePresences.Garder(viewer.Role, roles.GetValueOrDefault(id), modifiables.Contains(id)))
+                .Where(id => id != me.Id
+                             && VueCommunePresences.Garder(viewer.Role, roles.GetValueOrDefault(id), dansPerimetre.Contains(id)))
                 .ToList();
             modifiables.IntersectWith(ids);
             libelle = $"Tous les pilotes de l'entreprise en consultation — votre périmètre : {modifiables.Count} personne(s), seules modifiables";
@@ -106,9 +119,11 @@ public sealed class PresenceService(
             modifiables is not null);
     }
 
-    /// <summary>v140 : chefs de projet (RP) et superviseurs consultent tout le tableau des présences.</summary>
-    internal static bool ConsulteTout(PresenceViewer viewer) =>
-        !viewer.Global && (KyntusRoleNames.IsChefDeProjet(viewer.Role) || KyntusRoleNames.IsSuperviseur(viewer.Role));
+    /// <summary>
+    /// v140 : chefs de projet (RP) et superviseurs consultent tout le tableau des présences.
+    /// v148 : y compris s'ils ont une portée globale (sinon ils voyaient tout l'encadrement de l'entreprise).
+    /// </summary>
+    internal static bool ConsulteTout(PresenceViewer viewer) => VueCommunePresences.ConcerneVueCommune(viewer.Role);
 
     /// <summary>v46 : superviseurs et référents techniques n'autorisent ni retard ni dépassement de pause.</summary>
     internal static bool PeutAutoriserRetard(string? role) =>

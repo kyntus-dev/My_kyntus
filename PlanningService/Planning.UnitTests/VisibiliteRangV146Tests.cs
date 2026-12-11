@@ -17,7 +17,7 @@ public class VisibiliteRangV146Tests
     [InlineData("Superviseur", "Référent technique", false, false)]
     [InlineData("Superviseur", "Superviseur", true, false)]      // jamais un égal
     [InlineData("Superviseur", "Chef de projet", true, false)]     // ni un supérieur
-    [InlineData("Superviseur", "Qualiticien", true, true)]       // l'équipe qualité qu'il encadre
+    [InlineData("Superviseur", "Qualiticien", true, false)]      // v148 : seulement ses référents
     [InlineData("Superviseur", "Qualiticien", false, false)]
     [InlineData("Chef de projet", "Superviseur", true, true)]      // RP : ses superviseurs
     [InlineData("Chef de projet", "Référent technique", true, true)]
