@@ -134,6 +134,53 @@ async function loadManagedNodeIds(employeeId, kind, bearer) {
   return Array.isArray(ids) ? ids.map(String) : [];
 }
 
+// v152 — Agents dont l'encadrant a la charge selon l'annuaire (cellules / unités / contrat de ses pôles + fiches
+// des collaborateurs), gardés 30 s par encadrant.
+const MANAGED_TTL_MS = 30_000;
+const managedCache = new Map();
+
+async function loadManagedEmployeeIds(employeeId, bearer) {
+  if (!employeeId) return [];
+  const hit = managedCache.get(employeeId);
+  if (hit && hit.until > Date.now()) return hit.ids;
+  try {
+    const data = await directoryGet("/api/directory/rebac/managed-employees", bearer, { employeeId });
+    const raw = data?.employeeIds || data?.EmployeeIds || [];
+    const ids = Array.isArray(raw) ? raw.map((x) => String(x).toLowerCase()) : [];
+    managedCache.set(employeeId, { ids, until: Date.now() + MANAGED_TTL_MS });
+    return ids;
+  } catch (e) {
+    console.warn("[kcq] périmètre annuaire indisponible :", e?.message || e);
+    return [];
+  }
+}
+
+// v152 — Droits accordés dans « Accès par rôle » / « Accès par compte » (rôle et compte de l'appelant).
+async function loadEffectivePermissions(bearer) {
+  try {
+    const data = await directoryGet("/api/iam/effective-permissions", bearer);
+    const raw = data?.permissions || data?.Permissions || [];
+    return new Set((Array.isArray(raw) ? raw : []).map((k) => String(k).split(":")[0]));
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * v152 — Rôle sans accès historique au module (Formateur, Ingénieur, Audit…) à qui « Accès par rôle » ou
+ * « Accès par compte » accorde une rubrique CQ : évaluations / coaching → vue encadrement limitée aux agents de
+ * son périmètre ; « Mes évaluations » → ses propres évaluations. Sans rubrique accordée : refus (inchangé).
+ */
+function mappingParDroits(perms) {
+  if (perms.has("cq.evaluations.View") || perms.has("cq.coaching.View")) {
+    return { kcqRole: "management", kcqRoles: ["management"], scopeMode: "managed" };
+  }
+  if (perms.has("cq.self.View")) {
+    return { kcqRole: "pilote", kcqRoles: ["pilote"], scopeMode: "self" };
+  }
+  return null;
+}
+
 async function upsertEmployeeSnapshot(emp, fallbackRole) {
   const email = pick(emp, "email", "Email").toLowerCase();
   if (!email || !email.includes("@")) return null;
@@ -295,6 +342,16 @@ function matchesOrg(user, scope) {
   if (scope.mode === "self") {
     return String(user._id) === String(scope.selfId);
   }
+  // v152 — Encadrants : aussi les agents que l'annuaire leur confie (fiches, contrat des pôles du RP).
+  if (
+    ["superviseur", "coach", "department", "managed"].includes(scope.mode)
+    && Array.isArray(scope.managedEmployeeIds)
+    && user.employeeId
+    && scope.managedEmployeeIds.includes(String(user.employeeId).toLowerCase())
+  ) {
+    return true;
+  }
+  if (scope.mode === "managed") return false;
   if (scope.mode === "superviseur") {
     return scope.celluleIds.includes(String(user.celluleId || ""));
   }
@@ -314,7 +371,11 @@ function matchesOrg(user, scope) {
 }
 
 async function resolveCurrentUser(claims, bearer) {
-  const mapped = mapMyKyntusRole(claims.role);
+  let mapped = mapMyKyntusRole(claims.role);
+  if (!mapped.kcqRoles.length) {
+    const parDroits = mappingParDroits(await loadEffectivePermissions(bearer));
+    if (parDroits) mapped = parDroits;
+  }
   if (!mapped.kcqRoles.length) {
     const err = new Error("Rôle non autorisé sur le module Qualité.");
     err.code = "FORBIDDEN";
@@ -378,6 +439,11 @@ async function resolveCurrentUser(claims, bearer) {
     }
   }
 
+  let managedEmployeeIds = [];
+  if (["superviseur", "coach", "department", "managed"].includes(mapped.scopeMode) && employeeId) {
+    managedEmployeeIds = await loadManagedEmployeeIds(employeeId, bearer);
+  }
+
   const scope = {
     mode: mapped.scopeMode,
     selfId: String(doc._id),
@@ -387,6 +453,7 @@ async function resolveCurrentUser(claims, bearer) {
     departmentId: doc.businessDepartmentId || "",
     celluleIds: managedCelluleIds.map(String),
     serviceIds: managedServiceIds.map(String),
+    managedEmployeeIds,
   };
 
   return { doc, mapped, scope };
@@ -398,7 +465,7 @@ async function listAllowedPilotIds(scope) {
   if (scope.mode === "self") return [scope.selfId];
 
   const pilots = await User.find({ role: "pilote", active: { $ne: false } })
-    .select("_id celluleId serviceId poleId businessDepartmentId")
+    .select("_id employeeId celluleId serviceId poleId businessDepartmentId")
     .lean();
   return pilots.filter((p) => matchesOrg(p, scope)).map((p) => String(p._id));
 }

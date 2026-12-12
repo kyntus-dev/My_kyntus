@@ -128,7 +128,8 @@ public sealed record PlanningManuelSaisieResultDto(int Appliquees, int Inchangee
 
 public interface IPlanningManuelService
 {
-    Task<IReadOnlyList<PlanningManuelEquipeDto>> EquipesAsync(int? viewerUserId, string? role, CancellationToken ct = default);
-    Task<PlanningManuelMoisDto> MoisAsync(int? viewerUserId, string? role, int equipeId, int annee, int mois, CancellationToken ct = default);
-    Task<PlanningManuelSaisieResultDto> SaisirAsync(int? viewerUserId, string? role, PlanningManuelSaisieRequest request, CancellationToken ct = default);
+    // v152 : modifierAccorde = « Planning Facturation › Modifier » accordé au rôle ou au compte (hors encadrement).
+    Task<IReadOnlyList<PlanningManuelEquipeDto>> EquipesAsync(int? viewerUserId, string? role, CancellationToken ct = default, bool modifierAccorde = false, bool modifierRetire = false);
+    Task<PlanningManuelMoisDto> MoisAsync(int? viewerUserId, string? role, int equipeId, int annee, int mois, CancellationToken ct = default, bool modifierAccorde = false, bool modifierRetire = false);
+    Task<PlanningManuelSaisieResultDto> SaisirAsync(int? viewerUserId, string? role, PlanningManuelSaisieRequest request, CancellationToken ct = default, bool modifierAccorde = false, bool modifierRetire = false);
 }

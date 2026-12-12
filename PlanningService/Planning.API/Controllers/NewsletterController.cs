@@ -1,3 +1,4 @@
+using Kyntus.Identity.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.DTOs.Newsletter;
@@ -37,6 +38,7 @@ namespace Planning.API.Controllers
         }
 
         [HttpPost]
+        [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> Create([FromBody] CreateNewsletterDto dto)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -53,6 +55,7 @@ namespace Planning.API.Controllers
 
         /// <summary>Formulaire unique : message + médias + audience + publier/planifier.</summary>
         [HttpPost("publications")]
+        [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> CreatePublication([FromBody] CreatePublicationDto dto)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -68,6 +71,7 @@ namespace Planning.API.Controllers
         }
 
         [HttpPut("{id:int}")]
+        [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> Update(int id, [FromBody] UpdateNewsletterDto dto)
         {
             var result = await _newsletterService.UpdateNewsletterAsync(id, dto);
@@ -75,6 +79,7 @@ namespace Planning.API.Controllers
         }
 
         [HttpDelete("{id:int}")]
+        [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> Delete(int id)
         {
             var success = await _newsletterService.DeleteNewsletterAsync(id);
@@ -86,10 +91,12 @@ namespace Planning.API.Controllers
         // ------------------------------------------------------------------------
 
         [HttpGet("campaigns")]
+        [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> GetCampaigns()
             => Ok(await _newsletterService.GetAllCampaignsAsync());
 
         [HttpGet("campaigns/{id:int}")]
+        [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> GetCampaignById(int id)
         {
             var result = await _newsletterService.GetCampaignByIdAsync(id);
@@ -97,6 +104,7 @@ namespace Planning.API.Controllers
         }
 
         [HttpPost("campaigns")]
+        [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> CreateCampaign([FromBody] CreateCampaignDto dto)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -109,6 +117,7 @@ namespace Planning.API.Controllers
         /// + notification SignalR en temps réel.
         /// </summary>
         [HttpPost("campaigns/{id:int}/publish")]
+        [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> Publish(int id)
         {
             var success = await _newsletterService.PublishCampaignAsync(id);
@@ -119,6 +128,7 @@ namespace Planning.API.Controllers
         }
 
         [HttpPost("campaigns/{id:int}/schedule")]
+        [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> Schedule(int id, [FromBody] DateTime scheduledAt)
         {
             var success = await _newsletterService.ScheduleCampaignAsync(id, scheduledAt);
@@ -127,6 +137,7 @@ namespace Planning.API.Controllers
         }
 
         [HttpPost("campaigns/{id:int}/cancel")]
+        [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> Cancel(int id)
         {
             var success = await _newsletterService.CancelCampaignAsync(id);
@@ -141,6 +152,7 @@ namespace Planning.API.Controllers
 
         /// <summary>Taux de lecture de la newsletter dans les dashboards</summary>
         [HttpGet("campaigns/{id:int}/analytics")]
+        [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> GetAnalytics(int id)
         {
             var analytics = await _newsletterService.GetCampaignAnalyticsAsync(id);

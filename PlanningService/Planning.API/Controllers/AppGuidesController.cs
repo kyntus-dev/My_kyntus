@@ -8,7 +8,7 @@ namespace Planning.API.Controllers;
 
 /// <summary>
 /// Espace Aide › Guide de l'application. Lecture et « consulté » pour tout utilisateur connecté ;
-/// gestion des guides réservée aux rôles Admin et RH.
+/// gestion des guides : Admin et RH, ou rubrique « Guides de l'application » accordée (v152).
 /// Route sous /api/planning/… : déjà publiée par la passerelle (aucune modification de la passerelle).
 /// </summary>
 [ApiController]
@@ -27,14 +27,14 @@ public sealed class AppGuidesController(IAppGuideService guides) : ControllerBas
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<AppGuideAdminDto>>> List(CancellationToken ct)
     {
-        if (!IsAdminOrRh()) return Forbid();
+        if (!await PeutGererAsync(ct)) return Forbid();
         return Ok(await guides.ListAllAsync(ct));
     }
 
     [HttpPost]
     public async Task<ActionResult<AppGuideAdminDto>> Create([FromBody] SaveAppGuideRequest body, CancellationToken ct)
     {
-        if (!IsAdminOrRh()) return Forbid();
+        if (!await PeutGererAsync(ct)) return Forbid();
         try
         {
             return Ok(await guides.CreateAsync(body, CurrentUserKey(), ct));
@@ -48,7 +48,7 @@ public sealed class AppGuidesController(IAppGuideService guides) : ControllerBas
     [HttpPut("{id:int}")]
     public async Task<ActionResult<AppGuideAdminDto>> Update(int id, [FromBody] SaveAppGuideRequest body, CancellationToken ct)
     {
-        if (!IsAdminOrRh()) return Forbid();
+        if (!await PeutGererAsync(ct)) return Forbid();
         try
         {
             var updated = await guides.UpdateAsync(id, body, ct);
@@ -59,6 +59,10 @@ public sealed class AppGuidesController(IAppGuideService guides) : ControllerBas
             return BadRequest(new { message = ex.Message });
         }
     }
+
+    /// <summary>v152 — Admin / RH, ou « Guides de l'application » accordé (Accès par rôle / par compte).</summary>
+    private async Task<bool> PeutGererAsync(CancellationToken ct) =>
+        IsAdminOrRh() || await Kyntus.Iam.DroitsAccordes.AccordeAsync(HttpContext, ct);
 
     private bool IsAdminOrRh()
     {

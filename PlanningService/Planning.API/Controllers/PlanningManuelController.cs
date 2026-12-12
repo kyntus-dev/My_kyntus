@@ -2,6 +2,7 @@ using Kyntus.Identity.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Planning.Application.PlanningManuel;
 using Planning.Infrastructure.Persistence;
 
@@ -18,7 +19,23 @@ public sealed class PlanningManuelController(IPlanningManuelService service, App
 {
     [HttpGet("equipes")]
     public async Task<IActionResult> Equipes(CancellationToken ct) =>
-        Ok(await service.EquipesAsync(await MeAsync(ct), User.GetAuthRole(), ct));
+        Ok(await service.EquipesAsync(await MeAsync(ct), User.GetAuthRole(), ct, await ModifierAccordeAsync(ct), await ModifierRetireAsync(ct)));
+
+    /// <summary>v152 — « Planning Facturation › Modifier » (ou l'écran) retiré au rôle ou au compte.</summary>
+    private async Task<bool> ModifierRetireAsync(CancellationToken ct)
+    {
+        var restrictions = HttpContext.RequestServices.GetService<Kyntus.Iam.IAdminRestrictionProvider>();
+        var sujet = Kyntus.Iam.KyntusAdminClaims.SubjectId(User);
+        return restrictions is not null && sujet is Guid s
+               && (await restrictions.GetAsync(s, ct)).IsDenied("planning.facturation", "Act");
+    }
+
+    /// <summary>v152 — « Planning Facturation › Modifier » accordé au rôle ou au compte (Accès par rôle / par compte).</summary>
+    private async Task<bool> ModifierAccordeAsync(CancellationToken ct)
+    {
+        var droits = HttpContext.RequestServices.GetService<Kyntus.Iam.IDroitsAccordesProvider>();
+        return droits is not null && (await droits.GetAsync(User, ct)).Contains("planning.facturation.Act");
+    }
 
     [HttpGet("mois")]
     public async Task<IActionResult> Mois([FromQuery] int equipe, [FromQuery] int annee, [FromQuery] int mois, CancellationToken ct)
@@ -27,7 +44,7 @@ public sealed class PlanningManuelController(IPlanningManuelService service, App
             return BadRequest(new { message = "Mois invalide." });
         try
         {
-            return Ok(await service.MoisAsync(await MeAsync(ct), User.GetAuthRole(), equipe, annee, mois, ct));
+            return Ok(await service.MoisAsync(await MeAsync(ct), User.GetAuthRole(), equipe, annee, mois, ct, await ModifierAccordeAsync(ct), await ModifierRetireAsync(ct)));
         }
         catch (UnauthorizedAccessException) { return Forbid(); }
         catch (KeyNotFoundException e) { return NotFound(new { message = e.Message }); }
@@ -38,7 +55,7 @@ public sealed class PlanningManuelController(IPlanningManuelService service, App
     {
         try
         {
-            return Ok(await service.SaisirAsync(await MeAsync(ct), User.GetAuthRole(), body, ct));
+            return Ok(await service.SaisirAsync(await MeAsync(ct), User.GetAuthRole(), body, ct, await ModifierAccordeAsync(ct), await ModifierRetireAsync(ct)));
         }
         catch (UnauthorizedAccessException e) { return StatusCode(StatusCodes.Status403Forbidden, new { message = e.Message }); }
         catch (KeyNotFoundException e) { return NotFound(new { message = e.Message }); }

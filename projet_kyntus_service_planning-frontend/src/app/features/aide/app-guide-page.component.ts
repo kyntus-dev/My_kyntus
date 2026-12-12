@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -8,6 +8,7 @@ import { KyntusSessionService } from '../../core/session/kyntus-session.service'
 import { MediaService } from '../../core/services/media.service';
 import { roleNamesMatch } from '../../core/org/org-role-assignment';
 import { KyntusRoleNames } from '../../core/org/kyntus-role-names';
+import { PlatformAccessService } from '../../core/platform-access/platform-access.service';
 import {
   APP_GUIDE_BROWSER_UPLOAD_MAX_BYTES,
   APP_GUIDE_TARGET_ROLES,
@@ -75,9 +76,24 @@ export class AppGuidePageComponent implements OnInit {
   readonly marking = signal(false);
   readonly error = signal<string | null>(null);
 
+  private readonly access = inject(PlatformAccessService);
+
+  /**
+   * v152 — Gérer les guides = rubrique « Guides de l'application » (Configurer) d'« Accès par rôle » /
+   * « Accès par compte » ; avant le chargement des droits : Admin / RH, comme avant.
+   */
   readonly isManager = computed(() => {
     const role = this.session.getRole() || '';
-    return roleNamesMatch(role, KyntusRoleNames.Admin) || roleNamesMatch(role, KyntusRoleNames.RH);
+    const adminRh = roleNamesMatch(role, KyntusRoleNames.Admin) || roleNamesMatch(role, KyntusRoleNames.RH);
+    return this.access.autorise('aide.guides', 'Configure') || (adminRh && !this.access.hasCatalog());
+  });
+
+  private adminCharge = false;
+  private readonly chargerAdmin = effect(() => {
+    if (this.isManager() && !this.adminCharge) {
+      this.adminCharge = true;
+      queueMicrotask(() => this.reloadAdmin());
+    }
   });
 
   readonly roleLabel = computed(() => this.my()?.role || this.session.getRole() || '—');
@@ -97,7 +113,6 @@ export class AppGuidePageComponent implements OnInit {
 
   ngOnInit(): void {
     this.reload();
-    if (this.isManager()) this.reloadAdmin();
   }
 
   reload(): void {

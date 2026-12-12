@@ -19,7 +19,9 @@ namespace EmployeeDirectory.Infrastructure.Services;
 /// </para>
 /// <list type="number">
 ///   <item>les pôles dont il est inscrit chef de projet (Organisation RH › Responsables) ;</item>
-///   <item>les pôles des contrats dont il est le responsable (Contrats › Responsable).</item>
+///   <item>les pôles des contrats dont il est le responsable (Contrats › Responsable) ;</item>
+///   <item>v152 — tous les pôles du contrat de chacun de ses pôles : un RP voit tout son contrat, y compris les
+///   pôles suivis par un autre RP du même contrat. Jamais un autre contrat (ni par le nom, ni par l'activité).</item>
 /// </list>
 /// <para>
 /// Les pôles archivés sont exclus. Pour couvrir plusieurs contrats, on inscrit la responsabilité sur
@@ -99,11 +101,57 @@ public static class PerimetreActivite
             }
         }
 
+        // 3. v152 — Contrat(s) de ses pôles : tous les pôles actifs du même contrat (lien direct ou jonction).
+        var polesDuContrat = await PolesDesContratsDeAsync(db, affectes, ct);
+
         return affectes
             .Concat(polesDesContrats)
+            .Concat(polesDuContrat)
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Select(id => id.Trim())
             .Distinct(StringComparer.Ordinal)
             .ToList();
+    }
+
+    /// <summary>
+    /// v152 — Pôles non archivés des contrats actifs auxquels appartiennent les pôles donnés (contrat du pôle ou
+    /// jonction contrat ↔ pôle). Un pôle sans contrat n'ajoute rien.
+    /// </summary>
+    public static async Task<List<string>> PolesDesContratsDeAsync(
+        DirectoryDbContext db,
+        IReadOnlyCollection<string> poleIds,
+        CancellationToken ct = default)
+    {
+        var poles = poleIds.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).Distinct().ToList();
+        if (poles.Count == 0) return [];
+
+        var contrats = (await db.OrgPoles.AsNoTracking()
+                .Where(p => poles.Contains(p.Id) && p.BusinessDepartmentId != null)
+                .Select(p => p.BusinessDepartmentId!.Value)
+                .ToListAsync(ct))
+            .Concat(await db.DepartmentPoleAssignments.AsNoTracking()
+                .Where(x => poles.Contains(x.PoleId))
+                .Select(x => x.BusinessDepartmentId)
+                .ToListAsync(ct))
+            .Distinct()
+            .ToList();
+        if (contrats.Count == 0) return [];
+
+        var actifs = await db.BusinessDepartments.AsNoTracking()
+            .Where(d => contrats.Contains(d.Id) && d.IsActive)
+            .Select(d => d.Id)
+            .ToListAsync(ct);
+        if (actifs.Count == 0) return [];
+
+        var viaJonction = await db.DepartmentPoleAssignments.AsNoTracking()
+            .Where(x => actifs.Contains(x.BusinessDepartmentId))
+            .Select(x => x.PoleId)
+            .ToListAsync(ct);
+        return await db.OrgPoles.AsNoTracking()
+            .Where(p => !p.IsArchived
+                        && ((p.BusinessDepartmentId != null && actifs.Contains(p.BusinessDepartmentId.Value))
+                            || viaJonction.Contains(p.Id)))
+            .Select(p => p.Id)
+            .ToListAsync(ct);
     }
 }

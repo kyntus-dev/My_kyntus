@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Abstractions;
 using Planning.Application.DTOs;
 using Planning.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Planning.API.Securite;
+using Planning.Infrastructure.Persistence;
 
 namespace Planning.API.Controllers;
 
@@ -14,11 +17,35 @@ public class MediaController : ControllerBase
 {
     private readonly IMediaAssetService _media;
     private readonly ITicketCommentService _comments;
+    private readonly ReclamationAcces _acces;
+    private readonly AppDbContext _db;
 
-    public MediaController(IMediaAssetService media, ITicketCommentService comments)
+    public MediaController(IMediaAssetService media, ITicketCommentService comments, ReclamationAcces acces, AppDbContext db)
     {
         _media = media;
         _comments = comments;
+        _acces = acces;
+        _db = db;
+    }
+
+    /// <summary>
+    /// v152 — Pièces jointes et commentaires d'une réclamation : mêmes règles que la réclamation (auteur, assigné,
+    /// encadrant du périmètre, Admin / RH / Audit). Fichier pas encore rattaché : celui qui l'a déposé (ou
+    /// l'administration). Newsletters, guides, idées : inchangé.
+    /// </summary>
+    private async Task<bool> PeutVoirProprietaireAsync(MediaOwnerType type, int? ownerId, CancellationToken ct)
+    {
+        if (type == MediaOwnerType.TicketComment && ownerId is int cid)
+        {
+            var parent = await _db.TicketComments.AsNoTracking()
+                .Where(c => c.Id == cid)
+                .Select(c => new { c.OwnerType, c.OwnerId })
+                .FirstOrDefaultAsync(ct);
+            if (parent is null) return true;
+            (type, ownerId) = (parent.OwnerType, parent.OwnerId);
+        }
+        if (type != MediaOwnerType.Reclamation || ownerId is not int rid) return true;
+        return await _acces.PeutVoirAsync(User, rid, false, ct) != false;
     }
 
     private string CurrentUserId =>
@@ -52,6 +79,16 @@ public class MediaController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Download(int id, CancellationToken ct)
     {
+        var asset = await _db.MediaAssets.AsNoTracking()
+            .Where(m => m.Id == id)
+            .Select(m => new { m.OwnerType, m.OwnerId, m.UploadedByUserId })
+            .FirstOrDefaultAsync(ct);
+        if (asset is null) return NotFound();
+        if (asset.OwnerType == MediaOwnerType.Orphan
+            && !IsAdminLike
+            && !ReclamationAcces.Identifiants(User).Contains(asset.UploadedByUserId, StringComparer.OrdinalIgnoreCase))
+            return Forbid();
+        if (!await PeutVoirProprietaireAsync(asset.OwnerType, asset.OwnerId, ct)) return Forbid();
         var opened = await _media.OpenReadAsync(id, ct);
         if (opened is null) return NotFound();
         var (stream, contentType, fileName) = opened.Value;
@@ -66,12 +103,18 @@ public class MediaController : ControllerBase
     {
         if (!Enum.TryParse<MediaOwnerType>(ownerType, true, out var type))
             return BadRequest(new { message = "ownerType invalide." });
+        if (!await PeutVoirProprietaireAsync(type, ownerId, ct)) return Forbid();
         return Ok(await _media.ListByOwnerAsync(type, ownerId, ct));
     }
 
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
+        var asset = await _db.MediaAssets.AsNoTracking()
+            .Where(m => m.Id == id)
+            .Select(m => new { m.OwnerType, m.OwnerId })
+            .FirstOrDefaultAsync(ct);
+        if (asset is not null && !await PeutVoirProprietaireAsync(asset.OwnerType, asset.OwnerId, ct)) return Forbid();
         try
         {
             var ok = await _media.DeleteAsync(id, CurrentUserId, IsAdminLike, ct);
@@ -92,6 +135,7 @@ public class MediaController : ControllerBase
         if (!Enum.TryParse<MediaOwnerType>(ownerType, true, out var type)
             || type is not (MediaOwnerType.Reclamation or MediaOwnerType.Proposition))
             return BadRequest(new { message = "ownerType invalide." });
+        if (!await PeutVoirProprietaireAsync(type, ownerId, ct)) return Forbid();
         return Ok(await _comments.ListAsync(type, ownerId, ct));
     }
 
@@ -105,6 +149,7 @@ public class MediaController : ControllerBase
         if (!Enum.TryParse<MediaOwnerType>(ownerType, true, out var type)
             || type is not (MediaOwnerType.Reclamation or MediaOwnerType.Proposition))
             return BadRequest(new { message = "ownerType invalide." });
+        if (!await PeutVoirProprietaireAsync(type, ownerId, ct)) return Forbid();
         try
         {
             var result = await _comments.AddAsync(type, ownerId, dto, CurrentUserId, CurrentUserName, ct);

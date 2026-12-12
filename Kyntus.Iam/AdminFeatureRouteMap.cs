@@ -199,6 +199,9 @@ public static class AdminFeatureRouteMap
         yield return R("/api/users/fields", "admin.users", Methods.Write, "Configure");
         yield return R("/api/users/import-employes", "admin.users", Methods.All, "Act");
         yield return R("/api/users/import", "admin.users", Methods.All, "Act");
+        // v152 — Export de tous les employés et modèle d'import : « Utilisateurs » (Exporter / Consulter).
+        yield return R("/api/users/export", "admin.users", Methods.Read, "Export");
+        yield return R("/api/users/template", "admin.users", Methods.Read, "View");
         yield return R("/api/users/reset-passwords", "admin.users", Methods.Write, "Act");
         yield return R("/api/users/*/reset-password", "admin.users", Methods.Write, "Act");
         // v67 : suppression définitive d'un compte = « Utilisateurs › Supprimer ».
@@ -221,7 +224,12 @@ public static class AdminFeatureRouteMap
 
         // ───────────── Planification ─────────────
         yield return R("/api/planning/notifications", Core);
-        yield return R("/api/planning/app-guides", Core);
+        // v152 — Guides : les lire et les marquer « vus » sert à tous ; les lister, créer, modifier = « Guides de
+        // l'application ».
+        yield return R("/api/planning/app-guides/mine", Core);
+        yield return R("/api/planning/app-guides/*/viewed", Core);
+        yield return R("/api/planning/app-guides", "aide.guides", Methods.Read, "View");
+        yield return R("/api/planning/app-guides", "aide.guides", Methods.Write, "Configure");
         // v87 : historique personnel des indicateurs de l'accueil (chacun ne lit et n'écrit que ses valeurs).
         yield return R("/api/planning/accueil/indicateurs", Core);
         // v99 : samedis travaillés d'un agent, lus par Congés pour le décompte (le contrôleur n'ouvre à un
@@ -265,9 +273,10 @@ public static class AdminFeatureRouteMap
         yield return R("/api/planning/notification-email", "admin.modules", Methods.Read, "View");
         yield return R("/api/planning/notification-email", "admin.modules", Methods.Write, "Configure");
         yield return R("/api/planning/planning-it", "planning-it");
-        // v137 — Planning Facturation saisi à la main : droits vérifiés par le service (équipe, référent,
-        // superviseur, chef de projet, Admin / RH), sans rubrique d'« Accès par rôle ».
-        yield return R("/api/planning/planning-manuel", Core);
+        // v152 — Planning Facturation saisi à la main : rubrique « Planning Facturation » (le service garde ses
+        // règles d'équipe et de périmètre : membres, référent, superviseur, chef de projet, Admin / RH).
+        yield return R("/api/planning/planning-manuel", "planning.facturation", Methods.Read, "View");
+        yield return R("/api/planning/planning-manuel", "planning.facturation", Methods.Write, "Act");
         // v100 — Planning de l'encadrement : horaires et membres = Configurer ; générer, corriger, publier = Agir.
         yield return R("/api/planning/encadrement/horaires", "planning-encadrement", Methods.Write, "Configure");
         yield return R("/api/planning/encadrement/membres", "planning-encadrement", Methods.Write, "Configure");

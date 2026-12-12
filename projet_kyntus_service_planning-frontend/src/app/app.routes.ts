@@ -47,6 +47,8 @@ export const routes: Routes = [
         // v131 — Planning saisi à la main (Facturation) : le serveur décide qui voit et qui modifie.
         path: 'planning-facturation',
         canActivate: [AuthGuard],
+        // v152 — rubrique « Planning Facturation » (le serveur décide toujours des équipes visibles).
+        data: { ouvertureIam: 'planning.facturation' },
         loadComponent: () =>
           import('./features/planning-manuel/planning-manuel.component')
             .then((m) => m.PlanningManuelComponent),

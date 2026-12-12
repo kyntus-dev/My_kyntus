@@ -138,27 +138,21 @@ const PARRAINAGE_MODULE = [
   KyntusRoleNames.Rp, KyntusRoleNames.ChefDeProjet, KyntusRoleNames.Superviseur, KyntusRoleNames.Ingenieur, KyntusRoleNames.SupportIt,
 ] as const;
 
-/** v24 : rôles acceptés par les serveurs (contrôles « Roles = … » des API). */
+/** v24 : rôles acceptés par les serveurs (contrôles « Roles = … » des API).
+ *  v152 : la plupart des listes ont disparu — le serveur accepte aussi la rubrique accordée (rôle ou compte). */
 const R = KyntusRoleNames;
 const SRV_ADMIN = [R.Admin] as const;
 const SRV_ADMIN_RH = [R.Admin, R.RH] as const;
-const SRV_ADMIN_RH_AUDIT = [R.Admin, R.RH, R.Audit] as const;
-const SRV_ADMIN_AUDIT = [R.Admin, R.Audit] as const;
 /** PointageRoles.PeutVoirEquipe et API congés « équipe ». */
 const SRV_RESPONSABLES = [R.Admin, R.RH, R.Superviseur, R.Manager, R.ReferentTechnique, R.Coach, R.ChefDeProjet, R.Rp] as const;
 // v55 — Le RP (chef de projet) valide les congés de son périmètre, comme le superviseur.
 const SRV_VALIDATION_CONGES = [R.Admin, R.RH, R.Superviseur, R.Manager, R.Rp] as const;
-const SRV_QUOTAS_CONGES = [R.Admin, R.RH, R.Superviseur, R.Manager, R.Rp, R.ChefDeProjet] as const;
 const QUOTAS_CONGES = [R.Superviseur, R.Admin, R.Rp, R.ChefDeProjet] as const;
-/** Réclamations « mes demandes » (Planning, ReclamationController). */
-const SRV_RECLAMATIONS = [
-  R.Admin, R.RH, R.Audit, R.Manager, R.Coach, R.ReferentTechnique, R.Rp, R.ChefDeProjet, R.Pilote, R.Employee,
-  R.EquipeFormation, R.Ingenieur, R.SupportIt,
-] as const;
-const SRV_RECLAMATIONS_TRAITER = [R.Admin, R.RH, R.Audit, R.Manager, R.Rp, R.ChefDeProjet] as const;
 /** Contrôle qualité : rôles « cq » et « management » du service Qualité. */
 const SRV_CQ = [R.Admin, R.RH, R.Qualiticien, R.Superviseur, R.Manager, R.Coach, R.ReferentTechnique, R.Rp, R.ChefDeProjet] as const;
 const SRV_CQ_PILOTE = [R.Pilote, R.Employee] as const;
+/** v152 — Rôles sans profil Qualité historique : le service Qualité les ouvre si la rubrique leur est accordée. */
+const SRV_CQ_PAR_DROIT = [R.Formateur, R.EquipeFormation, R.Audit, R.Comptabilite, R.Ingenieur, R.SupportIt] as const;
 /** Service Formation : CanPlanContinue / CanRecordInitialQuiz. */
 const SRV_FORMATION_CONTINUE = [R.Admin, R.RH, R.Rp, R.ChefDeProjet, R.Superviseur, R.Qualiticien] as const;
 const SRV_FORMATION_INITIALE = [R.Admin, R.Formateur, R.EquipeFormation] as const;
@@ -170,23 +164,25 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   // v60.2 : rubrique à part (avant : suivait « Accès par rôle », qui l'ouvre encore hors admin restreint).
   { id: 'admin.comptes', label: 'Accès par compte', module: 'Administration', view: ADMIN, configure: ADMIN, serveur: SRV_ADMIN_RH, serveurAgir: SRV_ADMIN },
   { id: 'admin.roles', label: 'Rôles (création, suppression)', module: 'Administration', view: ADMIN, act: ADMIN, serveur: SRV_ADMIN },
-  { id: 'admin.users', label: 'Utilisateurs', module: 'Administration', view: ADMIN_RH, act: ADMIN_RH, serveurAgir: SRV_ADMIN_RH },
+  { id: 'admin.users', label: 'Utilisateurs', module: 'Administration', view: ADMIN_RH, act: ADMIN_RH },
+  // v152 — Guides de l'application (Aide) : les lire sert à tous ; les lister, créer, modifier.
+  { id: 'aide.guides', label: 'Guides de l’application (créer, modifier)', module: 'Administration', view: ADMIN_RH, configure: ADMIN_RH },
   // v117 — Consulter : contrats de son périmètre ; Modifier : créer, modifier, supprimer (Admin, RH, Superviseur).
   { id: 'rh.contrats', label: 'Contrats', module: 'Ressources humaines', view: TEAM_LEAD, act: [...ADMIN_RH, KyntusRoleNames.Superviseur, KyntusRoleNames.Manager] },
   { id: 'rh.affectations', label: 'Réaffecter les agents (service, pôle, contrat, poste)', module: 'Ressources humaines', view: ADMIN_RH, act: ADMIN_RH, defaultScope: 'Global' },
   { id: 'rh.activation', label: 'Activer / désactiver les comptes', module: 'Ressources humaines', view: ADMIN_RH, act: ADMIN_RH },
   { id: 'admin.organisation', label: 'Organisation', module: 'Administration', view: ADMIN_RH, act: ADMIN_RH },
-  { id: 'admin.sync', label: 'Synchro organisation', module: 'Administration', view: ADMIN_RH, act: ADMIN_RH, serveur: SRV_ADMIN_RH },
+  { id: 'admin.sync', label: 'Synchro organisation', module: 'Administration', view: ADMIN_RH, act: ADMIN_RH },
   { id: 'admin.modules', label: 'Configuration des modules', module: 'Administration', view: ADMIN_RH },
-  { id: 'admin.anomalies', label: 'Inbox anomalies', module: 'Administration', view: ADMIN_RH, act: ADMIN_RH, serveur: SRV_ADMIN_RH_AUDIT },
+  { id: 'admin.anomalies', label: 'Inbox anomalies', module: 'Administration', view: ADMIN_RH, act: ADMIN_RH },
 
-  { id: 'audit.dashboard', label: 'Tableau de bord conformité', module: 'Audit', view: ADMIN_AUDIT, serveur: SRV_ADMIN_AUDIT },
-  { id: 'audit.journal', label: 'Journal unifié', module: 'Audit', view: ADMIN_AUDIT, serveur: SRV_ADMIN_AUDIT },
+  { id: 'audit.dashboard', label: 'Tableau de bord conformité', module: 'Audit', view: ADMIN_AUDIT },
+  { id: 'audit.journal', label: 'Journal unifié', module: 'Audit', view: ADMIN_AUDIT },
   // v64 : journal d'actions (avant / après, auteur, date et heure) — vérifié côté serveur par l'évaluateur de droits.
   { id: 'audit.actions', label: 'Journal d’actions', module: 'Audit', view: ADMIN_AUDIT },
-  { id: 'audit.access-history', label: 'Historique d’accès', module: 'Audit', view: ADMIN_AUDIT, serveur: SRV_ADMIN_AUDIT },
-  { id: 'audit.anomalies', label: 'Anomalies', module: 'Audit', view: ADMIN_AUDIT, serveur: SRV_ADMIN_AUDIT },
-  { id: 'audit.reporting', label: 'Reporting', module: 'Audit', view: ADMIN_AUDIT, serveur: SRV_ADMIN_AUDIT },
+  { id: 'audit.access-history', label: 'Historique d’accès', module: 'Audit', view: ADMIN_AUDIT },
+  { id: 'audit.anomalies', label: 'Anomalies', module: 'Audit', view: ADMIN_AUDIT },
+  { id: 'audit.reporting', label: 'Reporting', module: 'Audit', view: ADMIN_AUDIT },
 
   { id: 'planning.self', label: 'Mes plannings', module: 'Planification', view: SELF, defaultScope: 'Self' },
   { id: 'planning.equipe', label: 'Planning de l’équipe', module: 'Planification', view: TEAM_LEAD, defaultScope: 'Cellule' },
@@ -211,14 +207,21 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
     act: [KyntusRoleNames.Admin, KyntusRoleNames.Rp, KyntusRoleNames.ChefDeProjet, KyntusRoleNames.Superviseur], configure: ADMIN,
   },
 
+  // v152 — Planning Facturation (saisi à la main) : chacun le consulte selon son équipe (le serveur filtre) ;
+  // Modifier = encadrement de l'équipe et Admin / RH ; accordé à un autre rôle ou compte, ses membres le modifient.
+  {
+    id: 'planning.facturation', label: 'Planning Facturation (saisi à la main)', module: 'Planification', view: SELF,
+    act: [...ADMIN_RH, KyntusRoleNames.Superviseur, KyntusRoleNames.Manager, KyntusRoleNames.ReferentTechnique, KyntusRoleNames.Coach, KyntusRoleNames.Rp, KyntusRoleNames.ChefDeProjet],
+  },
+
   // Dashboard GLPI (lecture seule) : Admin par défaut, à accorder à un rôle ou à un compte.
   { id: 'glpi.dashboard', label: 'Dashboard GLPI', module: 'Support IT', view: ADMIN, configure: ADMIN },
 
   { id: 'pointage.self', label: 'Mon suivi de pointage', module: 'Pointage', view: SELF, defaultScope: 'Self' },
   // v67 : « Heure de sortie » n'est plus une rubrique (ni la page, ni « Accès Heure de sortie ») : seul le
   // Super Admin accorde ce droit, compte par compte, avec l'horaire 07h40 / 08h40.
-  { id: 'pointage.equipe', label: 'Pointages de l’équipe / prévu-réalisé', module: 'Pointage', view: TEAM_LEAD, serveur: SRV_RESPONSABLES },
-  { id: 'pointage.regimes', label: 'Régimes horaires', module: 'Pointage', view: ADMIN_RH, configure: ADMIN, serveur: SRV_ADMIN_RH, serveurAgir: SRV_ADMIN },
+  { id: 'pointage.equipe', label: 'Pointages de l’équipe / prévu-réalisé', module: 'Pointage', view: TEAM_LEAD },
+  { id: 'pointage.regimes', label: 'Régimes horaires', module: 'Pointage', view: ADMIN_RH, configure: ADMIN },
   { id: 'pointage.correspondances', label: 'Correspondance pointeuses', module: 'Pointage', view: ADMIN_RH, act: ADMIN_RH, serveur: SRV_ADMIN_RH },
   // v30 : formateurs et équipe formation = agents « En formation ».
   { id: 'presences', label: 'Tableau des présences', module: 'Présences et paie', view: [...TEAM_LEAD, KyntusRoleNames.Formateur, KyntusRoleNames.EquipeFormation], act: [...TEAM_LEAD, KyntusRoleNames.Formateur, KyntusRoleNames.EquipeFormation], defaultScope: 'Cellule' },
@@ -238,8 +241,8 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   // s'ouvre réellement (périmètre : toute l'entreprise si « Toute l'entreprise », sinon l'équipe gérée).
   { id: 'conges.history', label: 'Historique des congés', module: 'Congés', view: ADMIN_RH },
   // v29 : superviseur = ses cellules ; chef de projet = tout son département.
-  { id: 'conges.quotas', label: 'Quotas cellule / service', module: 'Congés', view: QUOTAS_CONGES, configure: QUOTAS_CONGES, serveurAgir: SRV_QUOTAS_CONGES },
-  { id: 'conges.periodes', label: 'Périodes interdites', module: 'Congés', view: ADMIN_RH, configure: ADMIN_RH, serveurAgir: SRV_ADMIN_RH },
+  { id: 'conges.quotas', label: 'Quotas cellule / service', module: 'Congés', view: QUOTAS_CONGES, configure: QUOTAS_CONGES },
+  { id: 'conges.periodes', label: 'Périodes interdites', module: 'Congés', view: ADMIN_RH, configure: ADMIN_RH },
   // v64 : absences saisies dans le planning — consulter, ajouter, modifier (par rôle et par compte ; vérifié
   // côté serveur par l'évaluateur de droits, hors portée « Toute l'entreprise » : cellules du compte seulement).
   { id: 'conges.planning', label: 'Absences du planning — consulter', module: 'Congés', view: [...ADMIN_RH, KyntusRoleNames.Manager, KyntusRoleNames.Superviseur, KyntusRoleNames.Rp] },
@@ -281,11 +284,11 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   { id: 'communication.fil', label: 'Fil d’actualités', module: 'Communication', view: SELF, defaultScope: 'Self' },
   { id: 'communication.newsletter', label: 'Nouvelle publication', module: 'Communication', view: ADMIN_RH, act: ADMIN_RH },
 
-  { id: 'qualite.self', label: 'Mes demandes', module: 'Qualité', view: RECLAMATIONS_SELF, act: RECLAMATIONS_SELF, defaultScope: 'Self', serveur: SRV_RECLAMATIONS },
-  { id: 'qualite.admin', label: 'Traiter les demandes', module: 'Qualité', view: [KyntusRoleNames.RH, KyntusRoleNames.Manager, KyntusRoleNames.Rp, KyntusRoleNames.Admin, KyntusRoleNames.Audit], act: [KyntusRoleNames.RH, KyntusRoleNames.Manager, KyntusRoleNames.Rp, KyntusRoleNames.Admin], serveur: SRV_RECLAMATIONS_TRAITER },
-  { id: 'cq.evaluations', label: 'Évaluations CQ (grilles, appels à évaluer)', module: 'Contrôle qualité', view: CQ_EVALUATIONS, act: CQ_EVALUATIONS, serveur: SRV_CQ },
-  { id: 'cq.coaching', label: 'Coaching CQ', module: 'Contrôle qualité', view: CQ_COACHING, act: CQ_COACHING, serveur: SRV_CQ },
-  { id: 'cq.self', label: 'Mes évaluations et mes coachings CQ', module: 'Contrôle qualité', view: PILOTES, defaultScope: 'Self', serveur: SRV_CQ_PILOTE },
+  { id: 'qualite.self', label: 'Mes demandes', module: 'Qualité', view: RECLAMATIONS_SELF, act: RECLAMATIONS_SELF, defaultScope: 'Self' },
+  { id: 'qualite.admin', label: 'Traiter les demandes', module: 'Qualité', view: [KyntusRoleNames.RH, KyntusRoleNames.Manager, KyntusRoleNames.Rp, KyntusRoleNames.Admin, KyntusRoleNames.Audit], act: [KyntusRoleNames.RH, KyntusRoleNames.Manager, KyntusRoleNames.Rp, KyntusRoleNames.Admin] },
+  { id: 'cq.evaluations', label: 'Évaluations CQ (grilles, appels à évaluer)', module: 'Contrôle qualité', view: CQ_EVALUATIONS, act: CQ_EVALUATIONS, serveur: [...SRV_CQ, ...SRV_CQ_PAR_DROIT] },
+  { id: 'cq.coaching', label: 'Coaching CQ', module: 'Contrôle qualité', view: CQ_COACHING, act: CQ_COACHING, serveur: [...SRV_CQ, ...SRV_CQ_PAR_DROIT] },
+  { id: 'cq.self', label: 'Mes évaluations et mes coachings CQ', module: 'Contrôle qualité', view: PILOTES, defaultScope: 'Self', serveur: [...SRV_CQ_PILOTE, ...SRV_CQ_PAR_DROIT] },
   { id: 'cq.parametres', label: 'Paramètres CQ', module: 'Contrôle qualité', view: [KyntusRoleNames.Qualiticien], configure: [KyntusRoleNames.Qualiticien], serveur: [R.Qualiticien, R.Admin, R.RH] },
   { id: 'cq.admin', label: 'Administration CQ', module: 'Contrôle qualité', view: ADMIN_RH, configure: ADMIN_RH, serveur: SRV_ADMIN_RH },
 ];

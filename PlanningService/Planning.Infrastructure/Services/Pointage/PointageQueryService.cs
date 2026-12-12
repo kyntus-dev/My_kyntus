@@ -42,6 +42,10 @@ public sealed class PointageQueryService(
             var scope = await perimeter.GetManagedSubServiceIdsAsync(me.Id, ct);
             if (cible.SubServiceId is not int sid || !scope.Contains(sid))
                 return null;
+            // v152 — Jamais vers le haut ni entre égaux (un superviseur ne suit pas un autre superviseur).
+            var rang = await RangAsync(me.RoleId, viewer.Role, ct);
+            if (rang > 0 && await RangAsync(cible.RoleId, null, ct) >= rang)
+                return null;
         }
         return (await CalculerAsync([cible], du, au, ct, inclureEnregistres: me.Id != cible.Id)).Single();
     }
@@ -281,7 +285,27 @@ public sealed class PointageQueryService(
         var membres = await db.Users.AsNoTracking().Include(u => u.SubService)
             .Where(u => u.IsActive && u.Id != me.Id && u.SubServiceId != null && scope.Contains(u.SubServiceId.Value))
             .ToListAsync(ct);
+        // v152 — Seulement les collaborateurs de rang inférieur : un superviseur voit ses référents et ses pilotes,
+        // pas les autres superviseurs ni le RP placés dans ses unités ; le RP voit superviseurs, référents et pilotes.
+        var rang = await RangAsync(me.RoleId, viewer.Role, ct);
+        if (rang > 0 && membres.Count > 0)
+        {
+            var roleIds = membres.Select(m => m.RoleId).Distinct().ToList();
+            var noms = await db.Roles.AsNoTracking()
+                .Where(r => roleIds.Contains(r.Id))
+                .ToDictionaryAsync(r => r.Id, r => r.Name, ct);
+            membres = membres
+                .Where(m => KyntusRoleNames.RangHierarchique(noms.GetValueOrDefault(m.RoleId)) < rang)
+                .ToList();
+        }
         return (membres, $"Votre équipe ({membres.Count} collaborateur(s))");
+    }
+
+    /// <summary>v152 — Rang hiérarchique d'un rôle Planning (repli : rôle du jeton).</summary>
+    private async Task<int> RangAsync(int roleId, string? roleJeton, CancellationToken ct)
+    {
+        var nom = await db.Roles.AsNoTracking().Where(r => r.Id == roleId).Select(r => r.Name).FirstOrDefaultAsync(ct);
+        return KyntusRoleNames.RangHierarchique(nom ?? roleJeton);
     }
 
     /// <summary>Calcule les journées de plusieurs collaborateurs en trois requêtes (pointages, plannings, congés).</summary>

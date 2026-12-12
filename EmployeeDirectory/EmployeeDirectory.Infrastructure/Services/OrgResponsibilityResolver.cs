@@ -116,6 +116,13 @@ public sealed class OrgResponsibilityResolver(DirectoryDbContext db) : IOrgRespo
             return set.ToList();
         }
 
+        // v152 — Agents couverts par les pôles / cellules / unités : jamais vers le haut ni entre égaux (un
+        // superviseur ne « gère » pas un autre superviseur ni le RP placés dans sa cellule). Rang inconnu de
+        // l'acteur : comportement inchangé.
+        var parNoeuds = new HashSet<Guid>();
+        var fiches = set;
+        set = parNoeuds;
+
         foreach (var a in assignments)
         {
             switch (a.Kind)
@@ -168,8 +175,21 @@ public sealed class OrgResponsibilityResolver(DirectoryDbContext db) : IOrgRespo
             }
         }
 
-        set.Remove(actorId);
-        return set.ToList();
+        if (rangActeur > 0 && parNoeuds.Count > 0)
+        {
+            var ids = parNoeuds.ToList();
+            var roles = await db.Employees.AsNoTracking()
+                .Where(e => ids.Contains(e.Id))
+                .Select(e => new { e.Id, e.Role })
+                .ToListAsync(ct);
+            parNoeuds.ExceptWith(roles
+                .Where(e => global::Kyntus.Messaging.Contracts.KyntusRoleNames.RangHierarchique(e.Role) >= rangActeur)
+                .Select(e => e.Id));
+        }
+
+        fiches.UnionWith(parNoeuds);
+        fiches.Remove(actorId);
+        return fiches.ToList();
     }
 
     public async Task<bool> CanActOnAsync(

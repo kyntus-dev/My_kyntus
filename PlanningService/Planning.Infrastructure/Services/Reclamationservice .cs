@@ -91,9 +91,10 @@ namespace Planning.Infrastructure.Services
         // Toutes les r?clamations (RH, Manager, RP, Admin)
         // ------------------------------------------
         public async Task<PaginatedResult<ReclamationDto>> GetAllAsync(
-            int page = 1, int pageSize = 20, string? status = null, string? priorite = null)
+            int page = 1, int pageSize = 20, string? status = null, string? priorite = null,
+            IReadOnlyCollection<string>? auteurs = null, string? moi = null)
         {
-            var query = _context.Reclamations.AsQueryable();
+            var query = Perimetre(_context.Reclamations.AsQueryable(), auteurs, moi);
 
             if (!string.IsNullOrEmpty(status) && Enum.TryParse<ReclamationStatus>(status, out var s))
                 query = query.Where(r => r.Status == s);
@@ -186,9 +187,10 @@ namespace Planning.Infrastructure.Services
         // Reporting satisfaction (RH, Manager, RP, Admin, Audit)
         // ------------------------------------------
         public async Task<SatisfactionReportDto> GetReportSatisfactionAsync(
-            DateTime? from = null, DateTime? to = null)
+            DateTime? from = null, DateTime? to = null,
+            IReadOnlyCollection<string>? auteurs = null, string? moi = null)
         {
-            var query = _context.Reclamations.AsQueryable();
+            var query = Perimetre(_context.Reclamations.AsQueryable(), auteurs, moi);
 
             if (from.HasValue) query = query.Where(r => r.CreatedAt >= from.Value);
             if (to.HasValue) query = query.Where(r => r.CreatedAt <= to.Value);
@@ -217,11 +219,12 @@ namespace Planning.Infrastructure.Services
         // Historique & audit (RP, Admin, Audit)
         // ------------------------------------------
         public async Task<PaginatedResult<ReclamationDetailDto>> GetHistoriqueAsync(
-            int? reclamationId = null, int page = 1, int pageSize = 20)
+            int? reclamationId = null, int page = 1, int pageSize = 20,
+            IReadOnlyCollection<string>? auteurs = null, string? moi = null)
         {
-            var query = _context.Reclamations
+            var query = Perimetre(_context.Reclamations
                 .Include(r => r.Historique)
-                .AsQueryable();
+                .AsQueryable(), auteurs, moi);
 
             if (reclamationId.HasValue)
                 query = query.Where(r => r.Id == reclamationId.Value);
@@ -267,6 +270,26 @@ namespace Planning.Infrastructure.Services
         // ------------------------------------------
         // Helpers priv?s
         // ------------------------------------------
+        /// <summary>v152 — Demandes des auteurs du périmètre, ou assignées à l'encadrant (null = toutes).</summary>
+        private static IQueryable<Reclamation> Perimetre(IQueryable<Reclamation> query, IReadOnlyCollection<string>? auteurs, string? moi)
+        {
+            if (auteurs is null) return query;
+            var liste = auteurs.ToList();
+            return string.IsNullOrWhiteSpace(moi)
+                ? query.Where(r => liste.Contains(r.AuteurId))
+                : query.Where(r => liste.Contains(r.AuteurId) || r.AssigneeId == moi);
+        }
+
+        /// <summary>v152 — Auteur et personne assignée d'une demande (contrôle d'accès), null si introuvable.</summary>
+        public async Task<(string Auteur, string? Assignee)?> AccesAsync(int id)
+        {
+            var r = await _context.Reclamations.AsNoTracking()
+                .Where(x => x.Id == id)
+                .Select(x => new { x.AuteurId, x.AssigneeId })
+                .FirstOrDefaultAsync();
+            return r is null ? null : (r.AuteurId, r.AssigneeId);
+        }
+
         private async Task<Reclamation> GetOrThrowAsync(int id)
         {
             return await _context.Reclamations.FindAsync(id)

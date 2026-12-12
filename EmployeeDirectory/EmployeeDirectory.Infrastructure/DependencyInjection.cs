@@ -40,6 +40,8 @@ public static class DependencyInjection
             });
         services.AddKyntusOutbox<DirectoryDbContext>();
         services.AddKyntusIam();
+        // v152 - rubriques accordees : ouvrent aussi les API aux roles ecrits en dur.
+        services.AddScoped<Kyntus.Iam.IDroitsAccordesProvider, DirectoryDroitsAccordesProvider>();
         services.AddKyntusCaching(configuration);
         services.AddScoped<IDirectoryCacheInvalidator, DirectoryCacheInvalidator>();
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<DirectoryDbContext>());

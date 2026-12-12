@@ -11,6 +11,7 @@ namespace EmployeeDirectory.UnitTests;
 /// v57 — Le périmètre d'un chef de projet (RP) est exactement ce qui lui est inscrit : les pôles
 /// dont il est responsable et ceux des contrats qu'il dirige. Plus d'élargissement automatique aux
 /// autres contrats portant le même premier mot (« Bytel Kyntus » n'ouvre plus « Bytel TISSEO »).
+/// v152 — Un RP voit tout le contrat de ses pôles (les autres pôles du même contrat), jamais un autre contrat.
 /// </summary>
 public class PerimetreChefDeProjetTests : IDisposable
 {
@@ -59,16 +60,15 @@ public class PerimetreChefDeProjetTests : IDisposable
         });
 
     [Fact]
-    public async Task Le_perimetre_se_limite_aux_poles_inscrits()
+    public async Task Le_perimetre_couvre_le_contrat_de_ses_poles_et_rien_d_autre()
     {
         Inscrire("pole-tech");
         await _db.SaveChangesAsync();
 
-        var poles = await PerimetreActivite.PolesChefDeProjetAsync(_db, _rp);
+        var poles = (await PerimetreActivite.PolesChefDeProjetAsync(_db, _rp)).OrderBy(p => p).ToList();
 
-        Assert.Equal(["pole-tech"], poles);
-        Assert.DoesNotContain("pole-tisseo", poles);  // même activité « Bytel », mais pas inscrit
-        Assert.DoesNotContain("pole-btb", poles);     // même contrat, mais pas inscrit
+        Assert.Equal(["pole-btb", "pole-tech"], poles); // v152 : même contrat « Bytel Kyntus »
+        Assert.DoesNotContain("pole-tisseo", poles);  // même activité « Bytel », autre contrat
     }
 
     [Fact]
@@ -91,16 +91,17 @@ public class PerimetreChefDeProjetTests : IDisposable
         Inscrire("pole-tech");
         Inscrire("pole-tisseo");
         await _db.SaveChangesAsync();
-        Assert.Equal(2, (await PerimetreActivite.PolesChefDeProjetAsync(_db, _rp)).Count);
+        // v152 : tech + btb (contrat Kyntus) + tisseo (contrat TISSEO, sans le pôle archivé).
+        Assert.Equal(3, (await PerimetreActivite.PolesChefDeProjetAsync(_db, _rp)).Count);
 
         // Retrait du contrat TISSEO : la responsabilité est close.
         var retiree = await _db.OrgAssignments.FirstAsync(a => a.NodeId == "pole-tisseo");
         retiree.EffectiveTo = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        var poles = await PerimetreActivite.PolesChefDeProjetAsync(_db, _rp);
+        var poles = (await PerimetreActivite.PolesChefDeProjetAsync(_db, _rp)).OrderBy(p => p).ToList();
 
-        Assert.Equal(["pole-tech"], poles);
+        Assert.Equal(["pole-btb", "pole-tech"], poles);
     }
 
     [Fact]

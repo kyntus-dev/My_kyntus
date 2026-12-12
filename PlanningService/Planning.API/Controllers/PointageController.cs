@@ -41,7 +41,8 @@ public sealed class PointageController(
     public async Task<ActionResult<PointageEquipeDto>> Equipe([FromQuery] DateOnly? du, [FromQuery] DateOnly? au, CancellationToken ct)
     {
         var role = User.GetAuthRole();
-        if (!PointageRoles.PeutVoirEquipe(role))
+        // v152 — ou « Pointages de l'équipe » accordé (Accès par rôle / par compte).
+        if (!PointageRoles.PeutVoirEquipe(role) && !await Kyntus.Iam.DroitsAccordes.AccordeAsync(HttpContext, ct))
             return Forbid();
         var (d, a) = Periode(du, au);
         var result = await query.GetEquipeAsync(Viewer(), d, a, ct);
@@ -53,7 +54,8 @@ public sealed class PointageController(
     public async Task<ActionResult<PointageEquipeDetailDto>> EquipeDetail([FromQuery] DateOnly? du, [FromQuery] DateOnly? au, CancellationToken ct)
     {
         var role = User.GetAuthRole();
-        if (!PointageRoles.PeutVoirEquipe(role))
+        // v152 — ou « Pointages de l'équipe » accordé (Accès par rôle / par compte).
+        if (!PointageRoles.PeutVoirEquipe(role) && !await Kyntus.Iam.DroitsAccordes.AccordeAsync(HttpContext, ct))
             return Forbid();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var debutSemaine = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));

@@ -202,6 +202,7 @@ public static class DependencyInjection
         services.AddSingleton<FichesReferenceSuivi>();
 
         services.AddScoped<IReclamationService, ReclamationService>();
+        services.AddScoped<IReclamationPerimetre, ReclamationPerimetre>(); // v152
         services.AddScoped<IPropositionService, PropositionService>();
         services.AddScoped<IReclamationNotificationService, ReclamationNotificationService>();
         services.AddScoped<INewsletterService, NewsletterService>();

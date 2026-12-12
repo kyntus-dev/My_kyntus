@@ -75,12 +75,12 @@ public sealed class PlanningManuelService(AppDbContext db, IPlanningPerimeterRes
 {
     private sealed record Equipe(int Id, string Nom, HashSet<int> SousServices);
 
-    public async Task<IReadOnlyList<PlanningManuelEquipeDto>> EquipesAsync(int? viewerUserId, string? role, CancellationToken ct = default)
+    public async Task<IReadOnlyList<PlanningManuelEquipeDto>> EquipesAsync(int? viewerUserId, string? role, CancellationToken ct = default, bool modifierAccorde = false, bool modifierRetire = false)
     {
         var res = new List<PlanningManuelEquipeDto>();
         foreach (var e in await ChargerEquipesAsync(ct))
         {
-            var (voir, modifier) = await DroitsAsync(viewerUserId, role, e, ct);
+            var (voir, modifier) = await DroitsAsync(viewerUserId, role, e, ct, modifierAccorde, modifierRetire);
             if (!voir) continue;
             var agents = await MembresQuery(e).CountAsync(ct);
             res.Add(new PlanningManuelEquipeDto(e.Id, e.Nom, modifier, agents));
@@ -88,10 +88,10 @@ public sealed class PlanningManuelService(AppDbContext db, IPlanningPerimeterRes
         return res.OrderBy(e => e.Nom, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    public async Task<PlanningManuelMoisDto> MoisAsync(int? viewerUserId, string? role, int equipeId, int annee, int mois, CancellationToken ct = default)
+    public async Task<PlanningManuelMoisDto> MoisAsync(int? viewerUserId, string? role, int equipeId, int annee, int mois, CancellationToken ct = default, bool modifierAccorde = false, bool modifierRetire = false)
     {
         var e = await EquipeAsync(equipeId, ct);
-        var (voir, modifier) = await DroitsAsync(viewerUserId, role, e, ct);
+        var (voir, modifier) = await DroitsAsync(viewerUserId, role, e, ct, modifierAccorde, modifierRetire);
         if (!voir) throw new UnauthorizedAccessException("Accès au planning de cette équipe non autorisé.");
 
         var du = new DateOnly(annee, mois, 1);
@@ -140,10 +140,10 @@ public sealed class PlanningManuelService(AppDbContext db, IPlanningPerimeterRes
             lignes);
     }
 
-    public async Task<PlanningManuelSaisieResultDto> SaisirAsync(int? viewerUserId, string? role, PlanningManuelSaisieRequest request, CancellationToken ct = default)
+    public async Task<PlanningManuelSaisieResultDto> SaisirAsync(int? viewerUserId, string? role, PlanningManuelSaisieRequest request, CancellationToken ct = default, bool modifierAccorde = false, bool modifierRetire = false)
     {
         var e = await EquipeAsync(request.EquipeId, ct);
-        var (_, modifier) = await DroitsAsync(viewerUserId, role, e, ct);
+        var (_, modifier) = await DroitsAsync(viewerUserId, role, e, ct, modifierAccorde, modifierRetire);
         if (!modifier) throw new UnauthorizedAccessException("Seuls le référent technique, le superviseur et le chef de projet de l'équipe (ou Admin / RH) modifient ce planning.");
         var cases = (request.Cases ?? Array.Empty<PlanningManuelCaseRequest>()).ToList();
         if (cases.Count == 0) return new PlanningManuelSaisieResultDto(0, 0, []);
@@ -270,7 +270,28 @@ public sealed class PlanningManuelService(AppDbContext db, IPlanningPerimeterRes
     }
 
     // ── Droits ──────────────────────────────────────────────────────────────────────────────────
-    private async Task<(bool Voir, bool Modifier)> DroitsAsync(int? viewerUserId, string? role, Equipe e, CancellationToken ct)
+    private async Task<(bool Voir, bool Modifier)> DroitsAsync(int? viewerUserId, string? role, Equipe e, CancellationToken ct, bool modifierAccorde = false, bool modifierRetire = false)
+    {
+        var (voir, modifier) = await DroitsDuRoleAsync(viewerUserId, role, e, ct);
+        // v152 — « Planning Facturation › Modifier » accordé (Accès par rôle / par compte) à un rôle qui ne modifie pas
+        // par défaut : il modifie les équipes qu'il voit (membre, périmètre ou fiche). L'encadrement garde ses règles.
+        if (modifierAccorde && voir && !modifier && !ModifieParDefaut(role))
+            modifier = true;
+        // « Modifier » retiré au rôle ou au compte : lecture seule (le serveur refuse aussi la saisie).
+        if (modifierRetire)
+            modifier = false;
+        return (voir, modifier);
+    }
+
+    /// <summary>v152 — Rôles qui modifient le planning de leur équipe sans droit particulier (règles v131).</summary>
+    public static bool ModifieParDefaut(string? role) =>
+        EstAdminRh(role)
+        || KyntusRoleNames.IsReferentTechnique(role)
+        || KyntusRoleNames.IsSuperviseur(role)
+        || KyntusRoleNames.IsSupportManager(role)
+        || KyntusRoleNames.IsChefDeProjet(role);
+
+    private async Task<(bool Voir, bool Modifier)> DroitsDuRoleAsync(int? viewerUserId, string? role, Equipe e, CancellationToken ct)
     {
         if (EstAdminRh(role)) return (true, true);
         if (viewerUserId is not int moi) return (false, false);

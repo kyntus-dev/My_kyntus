@@ -24,13 +24,17 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
         AppDbContext context,
         IHubContext<PlanningHub> hubContext,
         ILogger<PlanningReinforcementRequestService> logger,
-        IPlanningPerimeterResolver perimeter)
+        IPlanningPerimeterResolver perimeter,
+        Microsoft.AspNetCore.Http.IHttpContextAccessor? http = null)
     {
         _context = context;
         _hubContext = hubContext;
         _logger = logger;
         _perimeter = perimeter;
+        _http = http;
     }
+
+    private readonly Microsoft.AspNetCore.Http.IHttpContextAccessor? _http;
 
     public async Task<PlanningReinforcementRequestDto> CreateAsync(
         int createdByUserId, CreatePlanningReinforcementRequestDto dto)
@@ -801,7 +805,9 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
             && !string.Equals(roleName, "Manager", StringComparison.OrdinalIgnoreCase)
             && !KyntusRoleNames.IsReferentTechnique(roleName)
             && !KyntusRoleNames.IsChefDeProjet(roleName)
-            && !IsRh(user))
+            && !IsRh(user)
+            // v152 — « Renforts samedi › Modifier » accordé au rôle ou au compte (toujours sur son périmètre).
+            && !await Kyntus.Iam.DroitsAccordes.AccordeAsync(_http?.HttpContext))
         {
             throw new InvalidOperationException("Action réservée au superviseur / manager.");
         }

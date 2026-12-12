@@ -14,9 +14,14 @@ describe('rôles acceptés par le serveur', () => {
 
   it('réserve les écrans de pointage et de congés comme les API', () => {
     const e = (id: string) => PLATFORM_SCREENS.find((s) => s.id === id);
-    expect(plafondAutorise(e('pointage.regimes'), 'Ingénieur', 'View')).toBe(false);
+    // v152 : régimes horaires accordés à un autre rôle = acceptés par le serveur (rubrique accordée).
+    expect(plafondAutorise(e('pointage.regimes'), 'Ingénieur', 'View')).toBe(true);
     expect(plafondAutorise(e('pointage.regimes'), 'RH', 'View')).toBe(true);
-    expect(plafondAutorise(e('pointage.regimes'), 'RH', 'Configure')).toBe(false);
+    expect(plafondAutorise(e('pointage.regimes'), 'RH', 'Configure')).toBe(true);
+    // Toujours réservés par le serveur : Accès par rôle / par compte, Rôles, synchronisation des pointeuses.
+    expect(plafondAutorise(e('admin.access'), 'RH', 'Configure')).toBe(false);
+    expect(plafondAutorise(e('admin.roles'), 'RH', 'Act')).toBe(false);
+    expect(plafondAutorise(e('pointage.correspondances'), 'Superviseur', 'View')).toBe(false);
     // v67 : « Heure de sortie » n'est plus une rubrique (Super Admin, compte par compte).
     expect(e('pointage.acces-sortie')).toBeUndefined();
     expect(e('pointage.heure-sortie')).toBeUndefined();
