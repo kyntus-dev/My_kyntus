@@ -142,6 +142,19 @@ public sealed record PointageTotaux(
 /// </summary>
 public static class PointageCalculator
 {
+    /// <summary>v153 — 8 h de travail prévues.</summary>
+    public const int HuitHeuresMinutes = 8 * 60;
+
+    /// <summary>v153 — Production attendue pour une journée de 8 h : 7 h 40.</summary>
+    public const int ProductionJourneeHuitHeuresMinutes = 7 * 60 + 40;
+
+    /// <summary>
+    /// v153 — Production attendue d'une journée : 8 h prévues → 7 h 40 ; toute autre durée est inchangée
+    /// (07h40, 08h40, samedis, horaires saisis à la main d'une autre durée…).
+    /// </summary>
+    public static int? ProductionAttendue(int? minutesPrevues) =>
+        minutesPrevues == HuitHeuresMinutes ? ProductionJourneeHuitHeuresMinutes : minutesPrevues;
+
     /// <summary>
     /// Fusion sans pointeuse connue. v65 : mêmes garde-fous que la surcharge avec pointeuse (délai
     /// plafonné, parité conservée) — un retour de pause courte n'est plus supprimé.
@@ -238,7 +251,9 @@ public static class PointageCalculator
         // ce cas : son traitement reste celui d'avant.
         var horsPlanning = planning is { Conge: false, Ferie: false, Planifie: false };
         var planifie = !horsPlanning;
-        var prevue = planning is { Conge: false, Ferie: false } ? planning.ProductionPrevueMinutes : null;
+        // v153 — Une journée prévue à 8 h de travail attend 7 h 40 de production (quelle que soit la source :
+        // planning publié, régime horaire, planning IT ou managérial, horaires saisis à la main).
+        var prevue = planning is { Conge: false, Ferie: false } ? ProductionAttendue(planning.ProductionPrevueMinutes) : null;
         // Jour hors planning : aucune production attendue. La production prévue vaut 0 (et non
         // l'horaire de base ou la règle du vendredi / samedi de l'Excel) : il ne peut donc pas y avoir
         // d'heures manquantes, et les heures réalisées partent en heures supplémentaires.
@@ -258,7 +273,7 @@ public static class PointageCalculator
                 // Un samedi déjà prévu en production n'en génère aucune (pas de double comptage).
                 !planifie && production is int p && p > 0 ? (int?)p : null,
                 // v67 : récupération déduite (jamais un jour férié ou de congé).
-                planning is { Conge: false, Ferie: false } ? planning.RecupMinutes : null,
+                planning is { Conge: false, Ferie: false } ? ProductionAttendue(planning.RecupMinutes) : null,
                 productionPointee);
 
         if (planning?.Ferie == true)
