@@ -6,7 +6,7 @@ import { PointageService } from '../../../../core/services/pointage.service';
 import type { PointageEquipeDto, PointageEquipeLigneDto } from '../../../../core/models/pointage.models';
 import { KyntusToastService } from '../../../../shared/components/ui/kyntus-toast.service';
 import { telechargerExcel } from '../../lib/excel-export';
-import { filtrerEquipe, formatDuree, formatEcart, lignesExport, periode, type PeriodePreset } from '../../lib/pointage.util';
+import { filtrerEquipe, formatDuree, formatEcart, lignesExport, periode, regimeAffiche, type PeriodePreset } from '../../lib/pointage.util';
 
 /**
  * Pointages de l'équipe : superviseur / référent technique / chef de projet (son périmètre),
@@ -26,6 +26,7 @@ export class PointageEquipeComponent implements OnInit {
 
   readonly formatDuree = formatDuree;
   readonly formatEcart = formatEcart;
+  readonly regimeAffiche = regimeAffiche;
   readonly preset = signal<PeriodePreset | 'perso'>('paie');
   readonly du = signal(periode('paie').du);
   readonly au = signal(periode('paie').au);

@@ -325,3 +325,13 @@ export function filtrerJours(jours: readonly PointageJourDto[], filtre: FiltreJo
     default: return [...jours];
   }
 }
+
+/**
+ * v154 — Nom de régime horaire à afficher sous un nom ou dans un titre : le régime par défaut
+ * (« Standard 8h40 / vendredi 7h40 ») n'est jamais affiché ; les autres régimes le restent.
+ */
+export function regimeAffiche(nom: string | null | undefined): string | null {
+  const n = (nom ?? '').trim();
+  if (!n || /^standard\b/i.test(n)) return null;
+  return n;
+}

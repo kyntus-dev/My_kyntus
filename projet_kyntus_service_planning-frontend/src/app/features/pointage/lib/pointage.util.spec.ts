@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PointageEquipeLigneDto, PointageSuiviDto } from '../../../core/models/pointage.models';
 import {
   barresRetard,
+  regimeAffiche,
   filtrerEquipe,
   formatDuree,
   jourLabel,
@@ -181,5 +182,17 @@ describe('v70 — cumul depuis le 24 : Récup consommée, manque de pointage hor
 
   it('libellé « Manque de pointage »', () => {
     expect(STATUT_LABELS.PointageManquant).toBe('Manque de pointage');
+  });
+});
+
+describe('regimeAffiche (v154)', () => {
+  it('le régime par défaut « Standard » n’est jamais affiché', () => {
+    expect(regimeAffiche('Standard 8h40 / vendredi 7h40')).toBeNull();
+    expect(regimeAffiche('  standard 8h40 ')).toBeNull();
+  });
+  it('les autres régimes restent affichés', () => {
+    expect(regimeAffiche('Intensif 9h')).toBe('Intensif 9h');
+    expect(regimeAffiche(null)).toBeNull();
+    expect(regimeAffiche('')).toBeNull();
   });
 });

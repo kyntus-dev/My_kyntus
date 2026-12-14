@@ -22,6 +22,7 @@ import {
   soldeFinal,
   veille,
   formatEcart,
+  regimeAffiche,
   libellePointage,
   lignesExportJours,
   pausesNonPointees,
@@ -59,6 +60,7 @@ export class PointageSuiviComponent implements OnInit {
   readonly formatDuree = formatDuree;
   readonly jourLabel = jourLabel;
   readonly formatEcart = formatEcart;
+  readonly regimeAffiche = regimeAffiche;
   readonly formatHeuresMinutes = formatHeuresMinutes;
   readonly libellePointage = libellePointage;
   readonly aujourdhui = new Date().toLocaleDateString('sv-SE');

@@ -12,6 +12,7 @@ import {
   estAnomalie,
   formatDuree,
   formatEcart,
+  regimeAffiche,
   jourLabel,
   joursEntre,
   lignesExportJours,
@@ -41,6 +42,7 @@ export class PointagePrevuRealiseComponent implements OnInit {
   readonly statutClass = statutClass;
   readonly formatDuree = formatDuree;
   readonly formatEcart = formatEcart;
+  readonly regimeAffiche = regimeAffiche;
   readonly formatHeuresMinutes = formatHeuresMinutes;
   readonly jourLabel = jourLabel;
   readonly estAnomalie = estAnomalie;
