@@ -28,6 +28,20 @@ public class WeeklyPlanning
     public string? GenerationErreur { get; set; }
     public DateTime? GenerationErreurLe { get; set; }
 
+    /// <summary>
+    /// v125 : planning enregistre (bouton Enregistrer) - ses shifts comptent comme prevu dans le
+    /// tableau de presence meme tant qu'il n'est pas envoye aux equipes. Un planning deja envoye puis
+    /// corrige (repasse en brouillon) reste enregistre : ses corrections comptent aussitot.
+    /// </summary>
+    public DateTime? EnregistreLe { get; set; }
+    public int? EnregistrePar { get; set; }
+
+    /// <summary>
+    /// v125 : dernier envoi aux equipes (bouton Envoyer les plannings : notifications + e-mails).
+    /// Enregistrer valide le planning sans prevenir personne ; Envoyer previent seulement.
+    /// </summary>
+    public DateTime? EnvoyeLe { get; set; }
+
     public ICollection<ShiftAssignment> ShiftAssignments { get; set; }
     public ICollection<WeeklyShiftConfig> WeeklyShiftConfigs { get; set; }
 }

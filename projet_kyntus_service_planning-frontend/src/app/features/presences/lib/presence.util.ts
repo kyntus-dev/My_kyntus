@@ -84,9 +84,9 @@ export function raisonCaseVide(
   }
   // « Repos » = ni planning publié, ni pointage, ni congé : la cause la plus fréquente d'une case vide.
   const raison = pointeuseReliee
-    ? 'Repos : aucun planning publié ce jour et aucun pointage. Cliquez pour saisir un motif.'
+    ? 'Repos : aucun planning envoyé ou enregistré ce jour et aucun pointage. Cliquez pour saisir un motif.'
     : 'Aucun identifiant de pointeuse relié à ce compte : aucun pointage ne remonte. '
-      + 'Reliez-le dans Utilisateurs › Liaisons HTEL, ou saisissez le motif à la main.';
+      + 'Reliez-le dans Pointage › Correspondance pointeuses, ou saisissez le motif à la main.';
   return { marque: pointeuseReliee ? '–' : '?', raison };
 }
 

@@ -1406,6 +1406,8 @@ public partial class PlanningService : IPlanningService
         {
             planning.Status = PlanningStatus.Draft;
             planning.ValidatedBy = null;
+            // v125 : déjà envoyé une fois → reste compté dans le « prévu » pendant la revalidation.
+            planning.EnregistreLe ??= DateTime.UtcNow;
         }
 
         // v51 : génération réussie → plus d'erreur affichée.
@@ -2074,6 +2076,60 @@ public partial class PlanningService : IPlanningService
             return;
         planning.Status = PlanningStatus.Draft;
         planning.ValidatedBy = null;
+        // v125 : la correction compte tout de suite dans le « prévu » du tableau de présence.
+        planning.EnregistreLe ??= DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// v125 — bouton « Enregistrer » : enregistre et VALIDE le planning (statut validé, compté dans le
+    /// prévu du tableau de présence, visible dans l'application), sans notification ni e-mail.
+    /// L'envoi aux équipes se fait ensuite avec « Envoyer les plannings ».
+    /// </summary>
+    public async Task<WeeklyPlanningResponseDto> EnregistrerPlanningAsync(int planningId, int userId)
+    {
+        var planning = await _context.WeeklyPlannings.FirstOrDefaultAsync(p => p.Id == planningId)
+            ?? throw new InvalidOperationException("Planning introuvable.");
+        if (planning.Status == PlanningStatus.Archived)
+            throw new InvalidOperationException("Un planning archivé ne peut pas être enregistré.");
+        if (!await _context.ShiftAssignments.AnyAsync(a => a.WeeklyPlanningId == planningId))
+            throw new InvalidOperationException("Grille vide : générez le planning avant de l'enregistrer.");
+
+        if (planning.Status == PlanningStatus.Draft)
+        {
+            // « Enregistrer » se clique depuis l'écran du planning : la consultation est tracée ici.
+            if (userId > 0)
+                await RecordConsultationAsync(planningId, userId);
+            planning.Status = PlanningStatus.Published;
+            planning.ValidatedBy = userId > 0 ? userId : planning.ValidatedBy;
+        }
+        planning.EnregistreLe = DateTime.UtcNow;
+        planning.EnregistrePar = userId > 0 ? userId : planning.EnregistrePar;
+        await _context.SaveChangesAsync();
+
+        return await GetPlanningByIdAsync(planningId)
+            ?? throw new InvalidOperationException("Planning introuvable.");
+    }
+
+    /// <summary>
+    /// v125 — bouton « Envoyer les plannings » : prévient seulement les équipes (notification dans
+    /// l'application, poste de travail, e-mail du planning) ; ne change rien au planning.
+    /// Le planning doit avoir été enregistré (validé) avant.
+    /// </summary>
+    public async Task<WeeklyPlanningResponseDto> EnvoyerPlanningAsync(int planningId, int userId)
+    {
+        var planning = await _context.WeeklyPlannings
+            .Include(p => p.ShiftAssignments)
+            .Include(p => p.SubService)
+            .FirstOrDefaultAsync(p => p.Id == planningId)
+            ?? throw new InvalidOperationException("Planning introuvable.");
+        if (planning.Status != PlanningStatus.Published)
+            throw new InvalidOperationException(
+                "Enregistrez d'abord le planning (il le valide), puis envoyez-le.");
+
+        await EnvoyerAuxEquipesAsync(planning);
+
+        return await GetPlanningByIdAsync(planningId)
+            ?? throw new InvalidOperationException("Planning introuvable.");
     }
 
     // ----------------------------------------------------
@@ -2129,8 +2185,23 @@ public partial class PlanningService : IPlanningService
 
         planning.Status = PlanningStatus.Published;
         planning.ValidatedBy = validatorId;
+        planning.EnregistreLe = DateTime.UtcNow;
+        planning.EnregistrePar = validatorId;
         await _context.SaveChangesAsync();
 
+        // Validation + envoi en une fois (validation groupée) : même envoi que « Envoyer les plannings ».
+        await EnvoyerAuxEquipesAsync(planning);
+
+        return await GetPlanningByIdAsync(planning.Id)
+            ?? throw new Exception("Erreur publication planning.");
+    }
+
+    /// <summary>
+    /// v125 — Envoi aux équipes d'un planning validé : notification dans l'application, poste de
+    /// travail et e-mail du planning à chaque agent affecté. Ne modifie pas le planning (sauf EnvoyeLe).
+    /// </summary>
+    private async Task EnvoyerAuxEquipesAsync(WeeklyPlanning planning)
+    {
         var planningUserIds = planning.ShiftAssignments
             .Select(a => a.UserId)
             .Distinct()
@@ -2199,12 +2270,12 @@ public partial class PlanningService : IPlanningService
                 deepLink));
         }
 
-        // Seul envoi aux agents : à la validation (premier envoi ou mise à jour d'un planning déjà diffusé).
+        // E-mail du planning à chaque agent affecté (premier envoi ou mise à jour d'un planning déjà diffusé).
         if (_pilotEmails is not null)
             await _pilotEmails.SendToAssignedPilotsAsync(planning.Id, updated: alreadyNotified);
 
-        return await GetPlanningByIdAsync(planning.Id)
-            ?? throw new Exception("Erreur publication planning.");
+        planning.EnvoyeLe = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
     }
 
     public async Task NotifyPlanningRepublishedAsync(int planningId, string? reason = null)
@@ -3103,6 +3174,8 @@ public partial class PlanningService : IPlanningService
             PlanifiableEmployeeCount = planifiables,
             GenerationErreur = planning.GenerationErreur,
             GenerationErreurLe = planning.GenerationErreurLe,
+            EnregistreLe = planning.EnregistreLe,
+            EnvoyeLe = planning.EnvoyeLe,
             ModesEnAttente = modesEnAttente,
             SaturdayGroupId = planning.SaturdayGroupId,
             SubServiceName = planning.SubService.Name,

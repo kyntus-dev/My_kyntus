@@ -63,6 +63,15 @@ export function isEquipeFormationRole(roleName: string): boolean {
   return canonicalizeRole(roleName) === 'equipeformation';
 }
 
+/**
+ * v145 — Qualiticien, formateur (équipe formation) : un superviseur est désigné sur la fiche. Il voit la
+ * personne dans son périmètre et valide ses demandes (congés, demandes exceptionnelles…).
+ */
+export function exigeSuperviseurDesigne(roleName: string): boolean {
+  const r = canonicalizeRole(roleName);
+  return r === 'qualiticien' || r === 'equipeformation';
+}
+
 /** Profils sans périmètre organisationnel obligatoire. */
 export function isOrgNeutralRole(roleName: string): boolean {
   const r = canonicalizeRole(roleName);

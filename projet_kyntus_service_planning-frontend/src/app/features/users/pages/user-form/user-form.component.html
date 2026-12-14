@@ -1054,6 +1054,34 @@
               <p class="org-responsables-hint">Complétez l'affectation organisationnelle pour choisir les responsables.</p>
             }
 
+            <!-- v145 : qualiticien / formateur — superviseur désigné (voit la personne et valide ses demandes). -->
+            @if (showSuperviseurDesigne) {
+            <div class="section-heading section-heading--sub org-responsables-heading">
+              <h3>Superviseur</h3>
+              <p>Le superviseur désigné voit cette personne dans son périmètre et valide ses demandes (congés, demandes exceptionnelles…).</p>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="superviseurDesigne">Superviseur <span class="required">*</span></label>
+                <select
+                  class="ky-input"
+                  id="superviseurDesigne"
+                  [kyntusSelectSync]="form.superviseurId"
+                  (kyntusSelectSyncChange)="patchSuperviseurDesigne($event)"
+                  [disabled]="superviseursDesignables.length === 0"
+                >
+                  <option value="">— Sélectionner —</option>
+                  @for (s of superviseursDesignables; track s.userId) {
+                    <option [value]="s.userId">{{ s.displayName }}</option>
+                  }
+                </select>
+                @if (superviseursDesignables.length === 0) {
+                  <span class="hint">Liste des superviseurs indisponible pour le moment.</span>
+                }
+              </div>
+            </div>
+            }
+
             <div class="section-heading section-heading--sub">
 
               <h3>Formation &amp; niveaux</h3>

@@ -27,7 +27,8 @@ public sealed class PointageQueryService(
     public async Task<PointageSuiviDto?> GetMonSuiviAsync(PointageViewer viewer, DateOnly du, DateOnly au, CancellationToken ct = default)
     {
         var me = await FindViewerAsync(viewer, ct);
-        return me is null ? null : (await CalculerAsync([me], du, au, ct)).Single();
+        // v125 : l'agent ne voit que les plannings envoyés (pas ceux seulement enregistrés).
+        return me is null ? null : (await CalculerAsync([me], du, au, ct, inclureEnregistres: false)).Single();
     }
 
     public async Task<PointageSuiviDto?> GetSuiviCollaborateurAsync(PointageViewer viewer, int userId, DateOnly du, DateOnly au, CancellationToken ct = default)
@@ -42,7 +43,7 @@ public sealed class PointageQueryService(
             if (cible.SubServiceId is not int sid || !scope.Contains(sid))
                 return null;
         }
-        return (await CalculerAsync([cible], du, au, ct)).Single();
+        return (await CalculerAsync([cible], du, au, ct, inclureEnregistres: me.Id != cible.Id)).Single();
     }
 
     public async Task<PointageEquipeDto?> GetEquipeAsync(PointageViewer viewer, DateOnly du, DateOnly au, CancellationToken ct = default)
@@ -108,7 +109,7 @@ public sealed class PointageQueryService(
         if (me is null)
             return null;
         var today = Aujourdhui();
-        var suivi = (await CalculerAsync([me], today, today, ct)).Single();
+        var suivi = (await CalculerAsync([me], today, today, ct, inclureEnregistres: false)).Single();
         var jour = suivi.Jours.Single();
         var regime = (await regimes.ResoudreAsync([me.Id], ct)).GetValueOrDefault(me.Id);
 
@@ -284,7 +285,11 @@ public sealed class PointageQueryService(
     }
 
     /// <summary>Calcule les journées de plusieurs collaborateurs en trois requêtes (pointages, plannings, congés).</summary>
-    private async Task<IReadOnlyList<PointageSuiviDto>> CalculerAsync(IReadOnlyList<User> users, DateOnly du, DateOnly au, CancellationToken ct)
+    /// <param name="inclureEnregistres">
+    /// v125 : vues de l'encadrement (tableau de présence, équipe) — le prévu inclut les plannings
+    /// enregistrés non envoyés. Vues de l'agent lui-même : plannings envoyés seulement, comme avant.
+    /// </param>
+    private async Task<IReadOnlyList<PointageSuiviDto>> CalculerAsync(IReadOnlyList<User> users, DateOnly du, DateOnly au, CancellationToken ct, bool inclureEnregistres = true)
     {
         if (au < du) (du, au) = (au, du);
         if (au.DayNumber - du.DayNumber >= O.PeriodeMaxJours)
@@ -321,7 +326,11 @@ public sealed class PointageQueryService(
             .Include(a => a.Shift)
             .Where(a => userIds.Contains(a.UserId)
                         && a.AssignedDate >= du && a.AssignedDate <= au
-                        && a.WeeklyPlanning.Status == PlanningStatus.Published)
+                        // v125 : prévu = planning envoyé OU enregistré (bouton « Enregistrer »).
+                        && (a.WeeklyPlanning.Status == PlanningStatus.Published
+                            || (inclureEnregistres
+                                && a.WeeklyPlanning.EnregistreLe != null
+                                && a.WeeklyPlanning.Status != PlanningStatus.Archived)))
             .ToListAsync(ct);
         var regimeParUser = await regimes.ResoudreAsync(userIds, ct);
         // Planning IT : horaires saisis par les membres IT, référence prioritaire.
@@ -638,7 +647,6 @@ public sealed class PointageQueryService(
         return new PointageEtatDto(
             O.Enabled,
             O.BaseUrl,
-            state?.DernierEssai,
             state?.DerniereSynchro,
             state?.DerniereRelectureComplete,
             state?.DerniersPointagesRecus ?? 0,

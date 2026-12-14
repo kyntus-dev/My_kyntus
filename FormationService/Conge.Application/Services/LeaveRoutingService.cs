@@ -31,6 +31,14 @@ public sealed class LeaveRoutingService(
         if (DecideParRh(employe.Role))
             return await RhAsync(nodeId, nodeLevel, "Responsable : décision RH", ct);
 
+        // v145 : qualiticien / formateur — le superviseur désigné sur la fiche décide (avant la cellule).
+        if (SuperviseurDesigneSurFiche(employe.Role))
+        {
+            var designe = await SuperviseurDeLaFicheAsync(employe, ct);
+            if (designe is not null)
+                return new LeaveRoutingResult(designe.Value, false, nodeId, nodeLevel, null);
+        }
+
         if (!string.Equals(nodeLevel, "Cellule", StringComparison.OrdinalIgnoreCase)
             || string.IsNullOrWhiteSpace(nodeId))
             return await RhAsync(nodeId, nodeLevel, "Aucune cellule de rattachement", ct);
@@ -69,6 +77,32 @@ public sealed class LeaveRoutingService(
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// v145 — Rôles sans encadrement de cellule dont la fiche désigne le superviseur qui décide :
+    /// qualiticien, formateur (équipe formation).
+    /// </summary>
+    public static bool SuperviseurDesigneSurFiche(string? role)
+    {
+        var r = (role ?? string.Empty).Replace(" ", string.Empty).Replace("_", string.Empty).Trim();
+        return r.Equals("Qualiticien", StringComparison.OrdinalIgnoreCase)
+            || r.Equals("Formateur", StringComparison.OrdinalIgnoreCase)
+            || r.Equals("EquipeFormation", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// v145 — Superviseur désigné sur la fiche (annuaire : superviseur, sinon N+1), s'il est actif, a bien le
+    /// rôle Superviseur et n'est pas le demandeur.
+    /// </summary>
+    public async Task<Guid?> SuperviseurDeLaFicheAsync(EmployeSnapshot employe, CancellationToken ct = default)
+    {
+        if (employe.ManagerId == Guid.Empty || employe.ManagerId == employe.EmployeId)
+            return null;
+        var sup = await employeRepo.GetByEmployeIdAsync(employe.ManagerId, ct);
+        if (sup is null || sup.IsArchived || !KyntusRoleNames.IsSuperviseur(sup.Role?.Trim()))
+            return null;
+        return sup.EmployeId;
     }
 
     private async Task<LeaveRoutingResult> RhAsync(string? nodeId, string? nodeLevel, string motif, CancellationToken ct)

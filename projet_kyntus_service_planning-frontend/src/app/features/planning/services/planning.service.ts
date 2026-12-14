@@ -225,6 +225,10 @@ export interface WeeklyPlanningResponse {
   /** v51 : raison du dernier échec de génération (null si la dernière a réussi). */
   generationErreur?: string | null;
   generationErreurLe?: string | null;
+  /** v125 : dernier « Enregistrer » (validation, compte dans le prévu), même non envoyé. */
+  enregistreLe?: string | null;
+  /** v125 : dernier « Envoyer les plannings » (notifications + e-mails). */
+  envoyeLe?: string | null;
   /** v52 : cellule à plusieurs modes sans plan de modes validé pour la semaine. */
   modesEnAttente?: boolean;
 }
@@ -772,6 +776,16 @@ export class PlanningService {
   }
 
   // â”€â”€ Publication + Override â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  /** v125 : « Enregistrer » — enregistre et valide le planning, sans prévenir les équipes. */
+  enregistrerPlanning(id: number): Observable<WeeklyPlanningResponse> {
+    return this.http.post<WeeklyPlanningResponse>(`${this.base}/${id}/enregistrer`, {});
+  }
+
+  /** v125 : « Envoyer les plannings » — prévient seulement les équipes d'un planning validé. */
+  envoyerPlanning(id: number): Observable<WeeklyPlanningResponse> {
+    return this.http.post<WeeklyPlanningResponse>(`${this.base}/${id}/envoyer`, {});
+  }
+
   publish(id: number, validatorId: number): Observable<WeeklyPlanningResponse> {
     return this.http.post<WeeklyPlanningResponse>(
       `${this.base}/${id}/publish?validatorId=${validatorId}`, {});
@@ -1033,7 +1047,7 @@ export class PlanningService {
   selectReinforcementVolunteers(
     id: number,
     authUserId: number,
-    dto: { userIds: number[]; shiftConfigId: number },
+    dto: { userIds: number[]; shiftConfigId: number; affectations?: { userId: number; shiftConfigId: number }[] },
   ): Observable<any> {
     return this.http.post(
       `${this.base}/reinforcement-requests/${id}/select?authUserId=${authUserId}`,

@@ -48,6 +48,10 @@ public interface IPlanningService
 
     // -- Publication --
     Task<WeeklyPlanningResponseDto> PublishPlanningAsync(int planningId, int validatorId);
+    /// <summary>v125 : enregistre et valide le planning, sans prévenir les équipes.</summary>
+    Task<WeeklyPlanningResponseDto> EnregistrerPlanningAsync(int planningId, int userId);
+    /// <summary>v125 : envoie seulement un planning validé aux équipes (notifications + e-mails).</summary>
+    Task<WeeklyPlanningResponseDto> EnvoyerPlanningAsync(int planningId, int userId);
     /// <summary>
     /// Notification soft après régénération d'un planning déjà Published (statut inchangé).
     /// Agents + superviseurs + alerte RH.

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -31,10 +30,6 @@ public sealed class MotDePasseOublieService(
     IPlanningEmailSender emailSender,
     ILogger<MotDePasseOublieService> logger) : IMotDePasseOublieService
 {
-    /// <summary>Une demande par adresse toutes les 5 minutes, 20 demandes par heure et par poste.</summary>
-    private static readonly TimeSpan DelaiEntreDeuxDemandes = TimeSpan.FromMinutes(5);
-    private static readonly ConcurrentDictionary<string, DateTimeOffset> DernieresDemandes = new();
-
     public async Task<bool> DemanderAsync(string? email, string? adresseIp, CancellationToken ct = default)
     {
         var adresse = (email ?? string.Empty).Trim();
@@ -55,7 +50,8 @@ public sealed class MotDePasseOublieService(
                 + "pour la réinitialisation de votre mot de passe.");
         }
 
-        if (!Autorise(adresse, adresseIp))
+        // Limite : 1 demande / 5 min par adresse, 10 / 15 min par poste réel (voir LimiteDemandesMotDePasse).
+        if (!LimiteDemandesMotDePasse.Partagee.Autoriser(adresse, adresseIp, DateTimeOffset.UtcNow))
         {
             logger.LogInformation("Mot de passe oublié : demande trop rapprochée pour {Email}.", Masquer(adresse));
             return false;
@@ -63,7 +59,8 @@ public sealed class MotDePasseOublieService(
 
         var user = await db.Users
             .AsNoTracking()
-            .Where(u => u.IsActive && u.Email.ToLower() == adresse.ToLower())
+            // Comme la connexion : espaces autour de l'adresse enregistrée ignorés.
+            .Where(u => u.IsActive && u.Email.Trim().ToLower() == adresse.ToLower())
             .Select(u => new { u.Id, u.Email, u.FirstName })
             .FirstOrDefaultAsync(ct);
 
@@ -97,22 +94,6 @@ public sealed class MotDePasseOublieService(
         }
 
         logger.LogInformation("Mot de passe oublié : nouveau mot de passe envoyé à {Email}.", Masquer(user.Email));
-        return true;
-    }
-
-    private static bool Autorise(string email, string? ip)
-    {
-        var maintenant = DateTimeOffset.UtcNow;
-        if (DernieresDemandes.Count > 5000) DernieresDemandes.Clear();
-
-        var cles = new[] { "mail:" + email.ToLowerInvariant(), "ip:" + (ip ?? "?") };
-        foreach (var cle in cles)
-        {
-            if (DernieresDemandes.TryGetValue(cle, out var derniere)
-                && maintenant - derniere < DelaiEntreDeuxDemandes)
-                return false;
-        }
-        foreach (var cle in cles) DernieresDemandes[cle] = maintenant;
         return true;
     }
 

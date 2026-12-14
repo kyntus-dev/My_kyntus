@@ -19,7 +19,8 @@ public sealed class PlanningOrgMirrorService(
         if (overview is null)
             return 0;
 
-        var orgActions = await SyncFromPrimeTreeAsync(MapOverviewToMirrorPoles(overview), ct);
+        // v120 : Organisation RH fait foi, noms compris (un renommage manqué restait affiché indéfiniment).
+        var orgActions = await SyncFromPrimeTreeAsync(MapOverviewToMirrorPoles(overview), ct, alignerNoms: true);
         var employeeActions = await SyncEmployeeSubServicesFromOverviewAsync(overview, ct);
         return orgActions + employeeActions;
     }
@@ -155,7 +156,15 @@ public sealed class PlanningOrgMirrorService(
         return poles;
     }
 
-    public async Task<int> SyncFromPrimeTreeAsync(IReadOnlyList<PrimeOrgPoleMirrorDto> poles, CancellationToken ct = default)
+    public Task<int> SyncFromPrimeTreeAsync(IReadOnlyList<PrimeOrgPoleMirrorDto> poles, CancellationToken ct = default)
+        => SyncFromPrimeTreeAsync(poles, ct, alignerNoms: false);
+
+    /// <summary>
+    /// v120 — <paramref name="alignerNoms"/> : depuis Organisation RH (source canonique), les noms des pôles,
+    /// cellules et services du miroir Planning sont aussi réalignés. La reprise historique depuis Prime ne
+    /// touche pas aux noms (comportement inchangé).
+    /// </summary>
+    public async Task<int> SyncFromPrimeTreeAsync(IReadOnlyList<PrimeOrgPoleMirrorDto> poles, CancellationToken ct, bool alignerNoms)
     {
         var actions = 0;
 
@@ -180,6 +189,11 @@ public sealed class PlanningOrgMirrorService(
             else if (floor.PrimePoleId != pole.Id)
             {
                 floor.PrimePoleId = pole.Id;
+                actions++;
+            }
+            if (alignerNoms && NomOrganisation(pole.Name) is { } nomPole && floor.Name != nomPole)
+            {
+                floor.Name = nomPole;
                 actions++;
             }
 
@@ -214,6 +228,11 @@ public sealed class PlanningOrgMirrorService(
                     if (service.FloorId != floor.Id)
                     {
                         service.FloorId = floor.Id;
+                        actions++;
+                    }
+                    if (alignerNoms && NomOrganisation(cellule.Name) is { } nomCellule && service.Name != nomCellule)
+                    {
+                        service.Name = nomCellule;
                         actions++;
                     }
                 }
@@ -252,6 +271,11 @@ public sealed class PlanningOrgMirrorService(
                             sub.ServiceId = service.Id;
                             changed = true;
                         }
+                        if (alignerNoms && NomOrganisation(leaf.Name) is { } nomService && sub.Name != nomService)
+                        {
+                            sub.Name = nomService;
+                            changed = true;
+                        }
                         if (changed) actions++;
                     }
                 }
@@ -262,5 +286,16 @@ public sealed class PlanningOrgMirrorService(
         if (actions > 0)
             logger.LogInformation("Miroir org Planning : {Count} mise(s) à jour depuis Organisation RH.", actions);
         return actions;
+    }
+
+    /// <summary>
+    /// v120 — Nom tel que saisi dans Organisation RH (espaces de bord retirés, 100 caractères au plus comme la
+    /// colonne Planning ; vide : on ne touche à rien).
+    /// </summary>
+    public static string? NomOrganisation(string? nom)
+    {
+        if (string.IsNullOrWhiteSpace(nom)) return null;
+        var n = nom.Trim();
+        return n.Length > 100 ? n[..100] : n;
     }
 }

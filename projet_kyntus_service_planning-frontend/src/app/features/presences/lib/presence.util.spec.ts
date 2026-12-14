@@ -278,7 +278,7 @@ describe('cases vides du tableau (v63.3)', () => {
     expect(raisonCaseVide(j({ statut: 'AVenir' }))?.marque).toBe('');
     const sansPointeuse = raisonCaseVide(j({ statut: 'Repos' }), false);
     expect(sansPointeuse?.marque).toBe('?');
-    expect(sansPointeuse?.raison).toContain('Liaisons HTEL');
+    expect(sansPointeuse?.raison).toContain('Correspondance pointeuses');
   });
 
   it('signale un pointage sans planning publié', () => {

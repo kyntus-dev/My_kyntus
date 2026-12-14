@@ -1023,11 +1023,11 @@ export class PlanningValidationComponent implements OnInit {
     }
 
     const ok = await this.confirmService.confirm({
-      title: 'Valider la sélection',
+      title: 'Valider et envoyer',
       message:
-        `Valider ${items.length} cellule(s) pour ${this.weekCode} ?\n\n` +
-        `Les plannings passeront en « Validé » et les équipes seront notifiées.`,
-      confirmLabel: 'Valider',
+        `Valider et envoyer les plannings de ${items.length} cellule(s) pour ${this.weekCode} ?\n\n` +
+        `Les plannings passeront en « Validé » et les équipes seront prévenues (notification et e-mail).`,
+      confirmLabel: 'Valider et envoyer',
     });
     if (!ok) return;
 
@@ -1064,7 +1064,7 @@ export class PlanningValidationComponent implements OnInit {
           const okCount = results.filter((r) => r != null).length;
           this.validatingBulk = false;
           if (okCount > 0) {
-            this.successMsg = `${okCount} planning(s) validé(s).`;
+            this.successMsg = `${okCount} planning(s) validé(s) et envoyé(s) — équipes prévenues.`;
           }
           if (failures.length > 0) {
             this.error = `${failures.length} échec(s) : ${failures.slice(0, 4).join(' · ')}`;

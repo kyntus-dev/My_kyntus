@@ -181,7 +181,44 @@ public static class CongeSchemaPatches
         {
             logger.LogWarning(ex, "CongeSchemaPatches : table conges_parametres non créée.");
         }
+        // v145 — Qualiticiens / formateurs : leurs demandes encore « en attente RH » sans décision d'un
+        // superviseur sont rendues au superviseur désigné sur leur fiche (actif, rôle Superviseur). Une demande
+        // déjà validée par un superviseur (deuxième étape RH) n'est pas touchée. Rejoué à chaque démarrage,
+        // sans effet quand il n'y a rien à rendre. Une ligne d'historique trace le changement.
+        try
+        {
+            var rendues = await db.Database.ExecuteSqlRawAsync(RendreAuSuperviseurDesigneSql, ct);
+            if (rendues > 0)
+                logger.LogInformation("v145 : {Nombre} demande(s) de qualiticiens / formateurs rendue(s) au superviseur désigné.", rendues);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "CongeSchemaPatches : retour des demandes au superviseur désigné ignoré.");
+        }
     }
+
+    /// <summary>v145 — voir ApplyAsync. Renvoie le nombre de demandes rendues (lignes d'historique ajoutées).</summary>
+    public const string RendreAuSuperviseurDesigneSql = """
+        WITH rendues AS (
+            UPDATE demandes_conge d
+               SET "Statut" = 'EnAttente', "ManagerId" = s."ManagerId"
+              FROM employe_snapshots s
+              JOIN employe_snapshots m ON m."EmployeId" = s."ManagerId"
+             WHERE s."EmployeId" = d."EmployeId"
+               AND d."Statut" = 'EnAttenteRh'
+               AND d."SuperviseurDecideurId" IS NULL
+               AND lower(replace(replace(coalesce(s."Role", ''), ' ', ''), '_', '')) IN ('qualiticien', 'formateur', 'equipeformation')
+               AND s."ManagerId" <> s."EmployeId"
+               AND NOT m."IsArchived"
+               AND lower(trim(coalesce(m."Role", ''))) = 'superviseur'
+            RETURNING d."Id"
+        )
+        INSERT INTO demande_conge_decisions
+            ("Id", "DemandeId", "ActeurId", "ActeurNom", "ActeurRole", "Action", "StatutAvant", "StatutApres", "Commentaire", "At")
+        SELECT gen_random_uuid(), r."Id", '00000000-0000-0000-0000-000000000000', 'MyKyntus', 'Système', 'Modification',
+               'EnAttenteRh', 'EnAttente', 'Rendue au superviseur désigné sur la fiche (qualiticien / formateur).', now()
+          FROM rendues r;
+        """;
 
     private static async Task EnsureSeedForSqliteAsync(CongeDbContext db, CancellationToken ct)
     {

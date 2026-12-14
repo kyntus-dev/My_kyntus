@@ -106,6 +106,47 @@ public static class PlanningSchemaPatches
     /// <summary>
     /// v51 : raison du dernier échec de génération d'un planning (grille vide jamais muette).
     /// </summary>
+    /// <summary>
+    /// v125 : planning enregistré sans être envoyé (compte dans le « prévu » du tableau de présence).
+    /// À la création de la colonne, les plannings déjà publiés — et les brouillons déjà envoyés une
+    /// fois puis corrigés — sont marqués enregistrés : leurs corrections réapparaissent dans le prévu.
+    /// </summary>
+    public static async Task EnsurePlanningEnregistreAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            DO $$
+            BEGIN
+              IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                             WHERE table_name = 'WeeklyPlannings' AND column_name = 'EnregistreLe') THEN
+                ALTER TABLE "WeeklyPlannings" ADD COLUMN "EnregistreLe" timestamp with time zone NULL;
+                -- Publiés, et brouillons déjà envoyés une fois puis corrigés (notifications existantes).
+                UPDATE "WeeklyPlannings" w SET "EnregistreLe" = now()
+                WHERE w."Status" = 1
+                   OR (w."Status" = 0 AND EXISTS (SELECT 1 FROM "PlanningNotifications" n
+                                                  WHERE n."WeeklyPlanningId" = w."Id"));
+              END IF;
+            END $$;
+            ALTER TABLE "WeeklyPlannings" ADD COLUMN IF NOT EXISTS "EnregistrePar" integer NULL;
+            DO $$
+            BEGIN
+              IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                             WHERE table_name = 'WeeklyPlannings' AND column_name = 'EnvoyeLe') THEN
+                ALTER TABLE "WeeklyPlannings" ADD COLUMN "EnvoyeLe" timestamp with time zone NULL;
+                -- Déjà envoyés une fois (notifications existantes) : date du dernier envoi.
+                UPDATE "WeeklyPlannings" w SET "EnvoyeLe" = n.dernier
+                FROM (SELECT "WeeklyPlanningId", max("CreatedAt") AS dernier
+                      FROM "PlanningNotifications" GROUP BY 1) n
+                WHERE n."WeeklyPlanningId" = w."Id";
+                -- Plannings validés et déjà envoyés : à jour (pas de « modifications non envoyées »).
+                UPDATE "WeeklyPlannings" SET "EnregistreLe" = "EnvoyeLe"
+                WHERE "Status" = 1 AND "EnvoyeLe" IS NOT NULL;
+              END IF;
+            END $$;
+            """,
+            ct);
+    }
+
     public static async Task EnsurePlanningGenerationErreurAsync(AppDbContext db, CancellationToken ct = default)
     {
         await db.Database.ExecuteSqlRawAsync(
@@ -918,7 +959,6 @@ public static class PlanningSchemaPatches
                 "DerniereErreur" character varying(1000) NULL,
                 "DerniereErreurAt" timestamp with time zone NULL
             );
-            ALTER TABLE "PointageSyncStates" ADD COLUMN IF NOT EXISTS "DernierEssai" timestamp with time zone NULL;
             """,
             ct);
     }

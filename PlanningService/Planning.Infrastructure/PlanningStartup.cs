@@ -93,6 +93,7 @@ public static class PlanningStartup
                 await TryPatch("presence-types", () => PlanningSchemaPatches.EnsurePresenceTypesAsync(db));
                 await TryPatch("formation-process-bytel", () => PlanningSchemaPatches.EnsureFormationEtProcessBytelAsync(db));
                 await TryPatch("planning-generation-erreur", () => PlanningSchemaPatches.EnsurePlanningGenerationErreurAsync(db));
+                await TryPatch("planning-enregistre", () => PlanningSchemaPatches.EnsurePlanningEnregistreAsync(db));
                 await TryPatch("paie-validation", () => PlanningSchemaPatches.EnsurePaieValidationAsync(db));
                 await TryPatch("perf-indexes", () => PlanningSchemaPatches.EnsurePerfIndexesAsync(db));
                 Console.WriteLine("✅ Patches schéma Planning appliqués.");

@@ -366,18 +366,21 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
         if (request.Status != PlanningReinforcementRequestStatus.Open)
             throw new InvalidOperationException("Cette demande n'est plus ouverte.");
 
-        var userIds = (dto.UserIds ?? new List<int>()).Where(x => x > 0).Distinct().ToList();
+        // v125 — un créneau par agent (validés en une fois) ; à défaut, le même créneau pour tous.
+        var creneauParAgent = ReinforcementSelection.CreneauxParAgent(dto);
+        var userIds = creneauParAgent.Keys.ToList();
         if (userIds.Count == 0)
             throw new InvalidOperationException("Sélectionnez au moins un volontaire.");
         if (userIds.Count > request.SlotsNeeded)
             throw new InvalidOperationException(
                 $"Maximum {request.SlotsNeeded} poste(s) à pourvoir.");
 
-        var shift = await _context.SubServiceShiftConfigs
-            .FirstOrDefaultAsync(c =>
-                c.Id == dto.ShiftConfigId
-                && c.SubServiceId == request.SubServiceId)
-            ?? throw new InvalidOperationException("Créneau invalide pour cette cellule.");
+        var idsCreneaux = creneauParAgent.Values.Distinct().ToList();
+        var creneaux = await _context.SubServiceShiftConfigs
+            .Where(c => idsCreneaux.Contains(c.Id) && c.SubServiceId == request.SubServiceId)
+            .ToDictionaryAsync(c => c.Id);
+        if (idsCreneaux.Any(idCreneau => !creneaux.ContainsKey(idCreneau)))
+            throw new InvalidOperationException("Créneau invalide pour cette cellule.");
 
         var accepted = request.Volunteers
             .Where(v => v.Status == PlanningReinforcementVolunteerStatus.Accepted)
@@ -396,8 +399,9 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
 
         foreach (var vol in request.Volunteers)
         {
-            if (userIds.Contains(vol.UserId))
+            if (creneauParAgent.TryGetValue(vol.UserId, out var idCreneauAgent))
             {
+                var shift = creneaux[idCreneauAgent];
                 vol.Status = PlanningReinforcementVolunteerStatus.Selected;
                 vol.SelectedAt = DateTime.UtcNow;
                 vol.SelectedShiftConfigId = shift.IsTemplate
@@ -424,10 +428,11 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
 
         foreach (var uid in userIds)
         {
+            var shift = creneaux[creneauParAgent[uid]];
             await NotifyUserAsync(
                 uid,
                 request.WeekCode,
-                $"Vous êtes sélectionné(e) pour le renfort du samedi {request.SaturdayDate:dd/MM} ({shift.Label}).",
+                $"Vous êtes sélectionné(e) pour le renfort du samedi {request.SaturdayDate:dd/MM} ({shift.Label}, {shift.StartTime:HH:mm}).",
                 "/mes-renforts");
         }
 
@@ -737,6 +742,7 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
                     SelectedAt = v.SelectedAt,
                     SelectedShiftConfigId = v.SelectedShiftConfigId,
                     SelectedShiftLabel = v.SelectedShiftConfig?.Label,
+                    SelectedShiftStart = v.SelectedShiftConfig?.StartTime.ToString("HH:mm"),
                     ScheduledHoursWeek = h.Item1,
                     ScheduledHoursMonth = h.Item2
                 };
