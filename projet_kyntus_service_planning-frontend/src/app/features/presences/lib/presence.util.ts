@@ -470,3 +470,14 @@ export function structureDeLActivite(
       .flatMap((p) => p.cellules.map((c) => c.name))),
   };
 }
+
+/**
+ * v156 — Mention « Sortie » d'un agent dont la date de sortie tombe au plus tard à la fin de la période affichée
+ * (compte désactivé compris) : il reste dans le tableau jusqu'à sa sortie, hors présence et hors paie ensuite.
+ */
+export function mentionSortie(dateSortie: string | null | undefined, finPeriode: string | null | undefined): string | null {
+  const s = (dateSortie ?? '').slice(0, 10);
+  const fin = (finPeriode ?? '').slice(0, 10);
+  if (!s || (fin && s > fin)) return null;
+  return `Sortie le ${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+}

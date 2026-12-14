@@ -59,6 +59,7 @@ import {
   periodePaie,
   raisonCaseVide,
   estHorsContrat,
+  mentionSortie,
   ymd,
 } from '../lib/presence.util';
 
@@ -182,6 +183,7 @@ export class PresencesTableauComponent implements OnInit {
 
   readonly decalage = signal(0);
   readonly periode = computed(() => periodePaie(new Date(), this.decalage()));
+  readonly mentionSortie = mentionSortie;
   readonly data = signal<PresenceGrilleDto | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);

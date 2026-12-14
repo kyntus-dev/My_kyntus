@@ -226,6 +226,7 @@
                   <b>{{ l.pilote }}</b>
                   @if (l.etatFormation === 'en-formation') { <span class="pze-badge pze-badge--formation">{{ l.typeFormation || 'En formation' }}</span> }
                   @if (l.etatFormation === 'integre') { <span class="pze-badge pze-badge--integre">Fin de formation{{ l.typeFormation ? ' · ' + l.typeFormation : '' }}</span> }
+                  @if (l.sortie) { <span class="pze-badge pze-badge--sortie" [title]="l.sortie">Sortie</span> }
                   <small>{{ l.affectation || '—' }} · {{ l.type }}</small>
                 </th>
                 @if (voirJours()) {

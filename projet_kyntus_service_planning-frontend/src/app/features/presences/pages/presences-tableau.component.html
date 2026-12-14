@@ -138,6 +138,9 @@
                     <span class="pz-badge pz-badge--alerte" title="Aucun identifiant de pointeuse relié : aucun pointage ne remonte pour cet agent. Liaison dans Pointage › Correspondance pointeuses.">Pointeuse non reliée</span>
                   }
                   @if (a.enFormation) { <span class="pz-badge pz-badge--formation">{{ badgeFormation(a.typeFormation) }}</span> }
+                  @if (mentionSortie(a.dateSortie, data()?.au); as sortie) {
+                    <span class="pz-badge pz-badge--sortie" [title]="sortie + ' : hors présence et hors paie après cette date'">{{ sortie }}</span>
+                  }
                   @if (estSuperviseur(a.role)) { <span class="pz-badge pz-badge--encadrement">Superviseur</span> }
                   @if (estReferentTechnique(a.role)) { <span class="pz-badge pz-badge--encadrement">Référent technique</span> }
                   <small>{{ a.cellule ?? (a.enFormation ? 'Formation' : '—') }} · {{ a.type }}</small>

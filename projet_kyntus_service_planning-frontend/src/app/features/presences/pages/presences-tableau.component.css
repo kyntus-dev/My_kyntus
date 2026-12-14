@@ -183,3 +183,6 @@ button.pz-code:disabled { cursor: default; }
 .pz-evp-bareme span { font-size: 0.68rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .pz-evp-bareme b { font-size: 0.82rem; font-variant-numeric: tabular-nums; }
 .pz-evp-bareme small { font-size: 0.7rem; color: var(--text-muted); }
+
+/* v156 : agent sorti (compte désactivé compris) — visible jusqu'à sa sortie, hors paie ensuite. */
+.pz-badge--sortie { background: #b91c1c; }

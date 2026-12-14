@@ -65,6 +65,7 @@
 }
 .pze-badge--formation { background: #2563eb; color: #fff; }
 .pze-badge--integre { background: #0d9488; color: #fff; }
+.pze-badge--sortie { background: #b91c1c; color: #fff; } /* v156 */
 .pze-table tbody .pz-f-formation { background: #60a5fa !important; color: #fff !important; border-color: #3b82f6 !important; }
 
 /* v58 — Validation du tableau de paie (bandeau visible par tous, boutons réservés au RH). */
