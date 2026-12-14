@@ -103,10 +103,20 @@
     <div class="pz-filtres pz-filtres--grille">
       <input class="ku-input pz-search" type="search" placeholder="Rechercher un pilote ou une affectation…"
              [ngModel]="recherche()" (ngModelChange)="recherche.set($event)" />
-      <select class="ku-input" [ngModel]="activite()" (ngModelChange)="choisirActivite($event)" aria-label="Activité">
-        <option value="">Toutes les activités</option>
-        @for (o of options().activites; track o) { <option [value]="o">{{ o }}</option> }
-      </select>
+      <!-- v155 : plusieurs activités à la fois ; seules les activités cochées sont affichées et exportées. -->
+      <details class="pze-multi" #choixActivites>
+        <summary class="ku-input" aria-label="Activités">{{ libelleActivites() }}</summary>
+        <div class="pze-multi-liste" role="group" aria-label="Activités à exporter">
+          <button type="button" class="ku-btn ku-btn--ghost ku-btn--sm" (click)="toutesLesActivites()" [disabled]="!activitesChoisies().length">Toutes les activités</button>
+          @for (o of options().activites; track o) {
+            <label class="ku-check">
+              <input type="checkbox" [checked]="activitesChoisies().includes(o)" (change)="basculerActivite(o, $any($event.target).checked)" />
+              {{ o }}
+            </label>
+          }
+          <button type="button" class="ku-btn ku-btn--sm" (click)="choixActivites.open = false">Fermer</button>
+        </div>
+      </details>
       <select class="ku-input" [ngModel]="pole()" (ngModelChange)="choisirPole($event)" aria-label="Pôle">
         <option value="">Tous les pôles</option>
         @for (o of options().poles; track o) { <option [value]="o">{{ o }}</option> }

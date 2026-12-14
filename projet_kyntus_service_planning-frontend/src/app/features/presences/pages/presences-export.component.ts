@@ -95,7 +95,13 @@ export class PresencesExportComponent implements OnInit {
   readonly verrouille = computed(() => this.validation()?.validee === true);
 
   readonly recherche = signal('');
-  readonly activite = signal('');
+  /** v155 — Activités choisies pour l'aperçu et l'export (aucune = toutes). */
+  readonly activitesChoisies = signal<string[]>([]);
+  readonly libelleActivites = computed(() => {
+    const sel = this.activitesChoisies();
+    if (!sel.length) return 'Toutes les activités';
+    return sel.length === 1 ? sel[0] : `${sel.length} activités`;
+  });
   readonly pole = signal('');
   readonly cellule = signal('');
   readonly contrat = signal('');
@@ -169,13 +175,15 @@ export class PresencesExportComponent implements OnInit {
   readonly options = computed(() => {
     const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
     const l = this.toutes();
-    const dansActivite = l.filter((x) => !this.activite() || this.activiteDe(x) === this.activite());
+    const dansActivite = l.filter((x) => this.dansActivitesChoisies(x));
     const dansPole = dansActivite.filter((x) => !this.pole() || x.pole === this.pole());
     // v48.1 : complétées par l'organisation (activité sans agent : Formation & Qualité).
     // v58 : mêmes listes que le tableau des présences — sans doublon et conformes à l'organisation.
     // v61 : un RP (périmètre limité) ne voit que les contrats, pôles et cellules de son périmètre.
     const toutes = this.grille()?.toutesActivites ?? true;
-    const listes = optionsPerimetre(toutes, this.structure(), this.activite(), this.pole(), {
+    // v155 : une seule activité choisie → ses pôles et cellules déclarés ; plusieurs → ceux de leurs agents.
+    const sel = this.activitesChoisies();
+    const listes = optionsPerimetre(toutes, this.structure(), sel.length === 1 ? sel[0] : '', this.pole(), {
       activites: [...l.map((x) => this.activiteDe(x)), ...(toutes ? [this.activiteFormation()] : [])],
       poles: dansActivite.map((x) => x.pole),
       cellules: dansPole.map((x) => x.cellule),
@@ -191,7 +199,7 @@ export class PresencesExportComponent implements OnInit {
     const q = sansAccents(this.recherche().trim());
     const filtrees = this.toutes().filter((l) =>
       (!q || sansAccents(`${l.pilote} ${l.affectation}`).includes(q))
-      && (!this.activite() || this.activiteDe(l) === this.activite())
+      && this.dansActivitesChoisies(l)
       && (!this.pole() || l.pole === this.pole())
       && (!this.cellule() || l.cellule === this.cellule())
       && (!this.contrat() || l.type === this.contrat())
@@ -381,12 +389,29 @@ export class PresencesExportComponent implements OnInit {
     });
   }
 
-  choisirActivite(v: string): void { this.activite.set(v); this.pole.set(''); this.cellule.set(''); }
+  private dansActivitesChoisies(l: LignePaie): boolean {
+    const sel = this.activitesChoisies();
+    return !sel.length || sel.includes(this.activiteDe(l));
+  }
+
+  /** v155 — Coche / décoche une activité (sélection multiple). */
+  basculerActivite(nom: string, coche: boolean): void {
+    const sel = this.activitesChoisies().filter((a) => a !== nom);
+    this.activitesChoisies.set(coche ? [...sel, nom] : sel);
+    this.pole.set('');
+    this.cellule.set('');
+  }
+
+  toutesLesActivites(): void {
+    this.activitesChoisies.set([]);
+    this.pole.set('');
+    this.cellule.set('');
+  }
   choisirPole(v: string): void { this.pole.set(v); this.cellule.set(''); }
 
   reinitialiser(): void {
     this.recherche.set('');
-    this.activite.set('');
+    this.activitesChoisies.set([]);
     this.pole.set('');
     this.cellule.set('');
     this.contrat.set('');
@@ -405,7 +430,7 @@ export class PresencesExportComponent implements OnInit {
       // v64 : journal d'actions.
       this.journalActions.declarerExport(
         `Export paie du ${g.du.slice(0, 10).split('-').reverse().join('/')} au ${g.au.slice(0, 10).split('-').reverse().join('/')}`,
-        `${lignes.length} ligne(s)`,
+        `${lignes.length} ligne(s)${this.activitesChoisies().length ? ' · activités : ' + this.activitesChoisies().join(', ') : ''}`,
       );
     } catch {
       this.toast.error('Génération du fichier impossible.');
