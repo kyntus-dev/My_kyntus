@@ -581,7 +581,8 @@ public sealed class PresenceService(
                         .Where(u => (u.IsActive || sortis.Contains(u.Id)) && u.SubServiceId == null && u.Role != null)
                         .Select(u => new { u.Id, Role = u.Role!.Name })
                         .ToListAsync(ct))
-                    .Where(u => EstEncadrement(u.Role))
+                    // v158 : RP sans cellule aussi (choisis par le filtre « Rôle » du tableau et de l'export paie).
+                    .Where(u => EstEncadrement(u.Role) || KyntusRoleNames.IsChefDeProjet(u.Role))
                     .Select(u => u.Id)
                     .ToList();
             }
