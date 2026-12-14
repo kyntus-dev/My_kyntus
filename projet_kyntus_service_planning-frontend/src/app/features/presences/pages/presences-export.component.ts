@@ -10,6 +10,7 @@ import { PresenceSuiviService } from '../../../core/services/presence-suivi.serv
 import type { AvertissementDto, EvpDto, PresenceAgentDto, PresenceGrilleDto } from '../../../core/models/presence.models';
 import { KyntusToastService } from '../../../shared/components/ui/kyntus-toast.service';
 import { PresencesNavComponent } from '../components/presences-nav.component';
+import { ChoixMultipleComponent, type OptionChoix } from '../components/choix-multiple.component';
 import {
   CODES_DEDUITS,
   CODES_NON_DEDUITS,
@@ -33,6 +34,23 @@ import type { PaieValidationDto } from '../../../core/models/presence.models';
 interface Activite { id: string; name: string; kind: string; isActive: boolean; poleIds: string[] }
 type Mode = 'paie' | 'mois';
 type Tri = 'affectation' | 'pilote' | 'absences' | 'retards' | 'evp';
+type RoleFiltre = 'pilote' | 'rp' | 'superviseur' | 'referent' | 'qualiticien' | 'formateur';
+type FiltreFormation = 'formation' | 'en-formation' | 'integre' | 'production' | 'contractuel' | 'non-contractuel';
+
+/** v157 — Choix proposés par les filtres à choix multiple (ordre d'affichage). */
+const ROLES: readonly { valeur: RoleFiltre; libelle: string }[] = [
+  { valeur: 'pilote', libelle: 'Pilotes' },
+  { valeur: 'rp', libelle: 'RP' },
+  { valeur: 'superviseur', libelle: 'Superviseurs' },
+  { valeur: 'referent', libelle: 'Référents techniques' },
+  { valeur: 'qualiticien', libelle: 'Qualiticiens' },
+  { valeur: 'formateur', libelle: 'Formateurs' },
+];
+const CONTRATS: readonly OptionChoix[] = [
+  { valeur: 'Salarié', libelle: 'Salarié' },
+  { valeur: 'Sous-Traitant', libelle: 'Sous-Traitant' },
+];
+const enOptions = (xs: readonly string[]): OptionChoix[] => xs.map((x) => ({ valeur: x, libelle: x }));
 
 /**
  * Export paie : aperçu vérifiable puis fichier Excel identique au « recap_absences » actuel
@@ -41,7 +59,7 @@ type Tri = 'affectation' | 'pilote' | 'absences' | 'retards' | 'evp';
 @Component({
   selector: 'app-presences-export',
   standalone: true,
-  imports: [FormsModule, RouterLink, PresencesNavComponent],
+  imports: [FormsModule, RouterLink, PresencesNavComponent, ChoixMultipleComponent],
   templateUrl: './presences-export.component.html',
   styleUrls: ['../presences-commun.css', './presences-tableau.component.css', './presences-export.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -97,24 +115,22 @@ export class PresencesExportComponent implements OnInit {
   readonly recherche = signal('');
   /** v155 — Activités choisies pour l'aperçu et l'export (aucune = toutes). */
   readonly activitesChoisies = signal<string[]>([]);
-  readonly libelleActivites = computed(() => {
-    const sel = this.activitesChoisies();
-    if (!sel.length) return 'Toutes les activités';
-    return sel.length === 1 ? sel[0] : `${sel.length} activités`;
-  });
-  readonly pole = signal('');
-  readonly cellule = signal('');
-  readonly contrat = signal('');
+  /** v157 — Tous les filtres de l'export paie sont à choix multiple (aucun choix = tous). */
+  readonly poles = signal<string[]>([]);
+  readonly cellules = signal<string[]>([]);
+  readonly contrats = signal<string[]>([]);
+  readonly contratsProposes = CONTRATS;
+  readonly rolesProposes = ROLES;
   /**
    * v97 — L'export de paie ne porte que sur les pilotes : ce sont eux qui sont planifiés en
    * production. L'encadrement (RP, superviseurs, référents techniques) reste consultable en
    * changeant ce filtre, mais n'est plus mêlé aux agents par défaut.
    */
-  readonly roleFiltre = signal<'pilote' | 'rp' | 'superviseur' | 'referent' | 'qualiticien' | 'formateur' | ''>('pilote');
+  readonly roles = signal<RoleFiltre[]>(['pilote']);
   readonly alertesSeulement = signal(false);
   /** v37 : '' tous ; 'formation' = en formation ou intégrés ; sinon un état précis. */
   // v48 : « contractuel » / « non-contractuel » = type de formation choisi sur la fiche.
-  readonly formation = signal<'' | 'formation' | 'en-formation' | 'integre' | 'production' | 'contractuel' | 'non-contractuel'>('');
+  readonly formations = signal<FiltreFormation[]>([]);
   readonly couleursFormation = COULEURS_FORMATION;
   readonly voirJours = signal(true);
   readonly tri = signal<Tri>('affectation');
@@ -176,22 +192,48 @@ export class PresencesExportComponent implements OnInit {
     const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
     const l = this.toutes();
     const dansActivite = l.filter((x) => this.dansActivitesChoisies(x));
-    const dansPole = dansActivite.filter((x) => !this.pole() || x.pole === this.pole());
+    const dansPole = dansActivite.filter((x) => this.dansListe(this.poles(), x.pole));
     // v48.1 : complétées par l'organisation (activité sans agent : Formation & Qualité).
     // v58 : mêmes listes que le tableau des présences — sans doublon et conformes à l'organisation.
     // v61 : un RP (périmètre limité) ne voit que les contrats, pôles et cellules de son périmètre.
     const toutes = this.grille()?.toutesActivites ?? true;
     // v155 : une seule activité choisie → ses pôles et cellules déclarés ; plusieurs → ceux de leurs agents.
+    // v157 : plusieurs pôles → réunion des cellules de chacun.
     const sel = this.activitesChoisies();
-    const listes = optionsPerimetre(toutes, this.structure(), sel.length === 1 ? sel[0] : '', this.pole(), {
+    const activite = sel.length === 1 ? sel[0] : '';
+    const parAgents = {
       activites: [...l.map((x) => this.activiteDe(x)), ...(toutes ? [this.activiteFormation()] : [])],
       poles: dansActivite.map((x) => x.pole),
       cellules: dansPole.map((x) => x.cellule),
-    });
+    };
+    const pls = this.poles();
+    const listes = optionsPerimetre(toutes, this.structure(), activite, pls.length === 1 ? pls[0] : '', parAgents);
+    const cellules = pls.length > 1
+      ? uniq(pls.flatMap((p) => optionsPerimetre(toutes, this.structure(), activite, p, parAgents).cellules))
+      : listes.cellules;
     return {
       activites: listes.activites,
       poles: listes.poles,
-      cellules: listes.cellules,
+      cellules,
+    };
+  });
+
+  /** v157 — Choix proposés par chaque filtre à choix multiple. */
+  readonly choix = computed(() => {
+    const o = this.options();
+    const s = this.synthese();
+    return {
+      activites: enOptions(o.activites),
+      poles: enOptions(o.poles),
+      cellules: enOptions(o.cellules),
+      formations: [
+        { valeur: 'formation', libelle: `En formation ou intégrés (${s.horsPaieFormation + s.integres})` },
+        { valeur: 'en-formation', libelle: 'En formation – hors paie' },
+        { valeur: 'integre', libelle: 'Formation terminée (prorata)' },
+        { valeur: 'contractuel', libelle: 'Formation contractuelle' },
+        { valeur: 'non-contractuel', libelle: 'Formation non contractuelle' },
+        { valeur: 'production', libelle: 'Production seulement' },
+      ] as OptionChoix[],
     };
   });
 
@@ -200,9 +242,9 @@ export class PresencesExportComponent implements OnInit {
     const filtrees = this.toutes().filter((l) =>
       (!q || sansAccents(`${l.pilote} ${l.affectation}`).includes(q))
       && this.dansActivitesChoisies(l)
-      && (!this.pole() || l.pole === this.pole())
-      && (!this.cellule() || l.cellule === this.cellule())
-      && (!this.contrat() || l.type === this.contrat())
+      && this.dansListe(this.poles(), l.pole)
+      && this.dansListe(this.cellules(), l.cellule)
+      && this.dansListe(this.contrats(), l.type)
       && this.correspondRole(l)
       && (!this.alertesSeulement() || l.alertes.length > 0)
       && this.correspondFormation(l));
@@ -216,22 +258,35 @@ export class PresencesExportComponent implements OnInit {
     return filtrees.sort(cmp[this.tri()]);
   });
 
-  /** v97 — Filtre de rôle de l'export de paie ; « pilote » par défaut. */
+  /** v157 — Aucun choix = pas de filtre ; sinon la valeur doit être l'un des choix. */
+  private dansListe(choix: readonly string[], valeur: string | null | undefined): boolean {
+    return !choix.length || choix.includes(valeur ?? '');
+  }
+
+  /** v97 — Filtre de rôle de l'export de paie ; « pilote » par défaut. v157 : plusieurs rôles possibles. */
   private correspondRole(l: LignePaie): boolean {
-    switch (this.roleFiltre()) {
+    const choix = this.roles();
+    return !choix.length || choix.some((r) => this.aLeRole(l, r));
+  }
+
+  private aLeRole(l: LignePaie, r: RoleFiltre): boolean {
+    switch (r) {
       case 'pilote': return estPilote(l.role);
       case 'rp': return estRp(l.role);
       case 'superviseur': return estSuperviseur(l.role);
       case 'referent': return estReferentTechnique(l.role);
       case 'qualiticien': return estQualiticien(l.role);
       case 'formateur': return estFormateurPresence(l.role);
-      default: return true;
     }
   }
 
+  /** v157 : plusieurs états de formation possibles (l'agent doit correspondre à l'un d'eux). */
   private correspondFormation(l: LignePaie): boolean {
-    const f = this.formation();
-    if (!f) return true;
+    const choix = this.formations();
+    return !choix.length || choix.some((f) => this.aLaFormation(l, f));
+  }
+
+  private aLaFormation(l: LignePaie, f: FiltreFormation): boolean {
     if (f === 'formation') return l.etatFormation !== 'production';
     if (f === 'contractuel' || f === 'non-contractuel') {
       return normaliserTypeFormation(l.typeFormation) === f;
@@ -394,29 +449,51 @@ export class PresencesExportComponent implements OnInit {
     return !sel.length || sel.includes(this.activiteDe(l));
   }
 
-  /** v155 — Coche / décoche une activité (sélection multiple). */
-  basculerActivite(nom: string, coche: boolean): void {
-    const sel = this.activitesChoisies().filter((a) => a !== nom);
-    this.activitesChoisies.set(coche ? [...sel, nom] : sel);
-    this.pole.set('');
-    this.cellule.set('');
+  /** v155 — Activités cochées. v157 : les pôles et cellules qui n'en font plus partie sont décochés. */
+  choisirActivites(v: string[]): void {
+    this.activitesChoisies.set(v);
+    this.garderPolesEtCellulesProposes();
   }
 
-  toutesLesActivites(): void {
-    this.activitesChoisies.set([]);
-    this.pole.set('');
-    this.cellule.set('');
+  choisirPoles(v: string[]): void {
+    this.poles.set(v);
+    this.garderPolesEtCellulesProposes();
   }
-  choisirPole(v: string): void { this.pole.set(v); this.cellule.set(''); }
+
+  private garderPolesEtCellulesProposes(): void {
+    const poles = this.options().poles;
+    this.poles.update((sel) => sel.filter((p) => poles.includes(p)));
+    const cellules = this.options().cellules;
+    this.cellules.update((sel) => sel.filter((c) => cellules.includes(c)));
+  }
+
+  choisirRoles(v: string[]): void { this.roles.set(v as RoleFiltre[]); }
+  choisirFormations(v: string[]): void { this.formations.set(v as FiltreFormation[]); }
 
   reinitialiser(): void {
     this.recherche.set('');
     this.activitesChoisies.set([]);
-    this.pole.set('');
-    this.cellule.set('');
-    this.contrat.set('');
+    this.poles.set([]);
+    this.cellules.set([]);
+    this.contrats.set([]);
     this.alertesSeulement.set(false);
-    this.formation.set('');
+    this.formations.set([]);
+  }
+
+  /** v157 — Filtres choisis, pour le journal d'actions de l'export. */
+  private filtresChoisis(): string {
+    const libelle = (opts: readonly OptionChoix[], v: readonly string[]) =>
+      v.map((x) => opts.find((o) => o.valeur === x)?.libelle ?? x).join(', ');
+    const c = this.choix();
+    const parts: [string, string][] = [
+      ['activités', this.activitesChoisies().join(', ')],
+      ['pôles', this.poles().join(', ')],
+      ['cellules', this.cellules().join(', ')],
+      ['rôles', this.roles().length ? libelle(ROLES, this.roles()) : 'tous'],
+      ['contrats', this.contrats().join(', ')],
+      ['formation', libelle(c.formations, this.formations())],
+    ];
+    return parts.filter(([, v]) => v).map(([k, v]) => ` · ${k} : ${v}`).join('');
   }
 
   async exporter(): Promise<void> {
@@ -430,7 +507,7 @@ export class PresencesExportComponent implements OnInit {
       // v64 : journal d'actions.
       this.journalActions.declarerExport(
         `Export paie du ${g.du.slice(0, 10).split('-').reverse().join('/')} au ${g.au.slice(0, 10).split('-').reverse().join('/')}`,
-        `${lignes.length} ligne(s)${this.activitesChoisies().length ? ' · activités : ' + this.activitesChoisies().join(', ') : ''}`,
+        `${lignes.length} ligne(s)${this.filtresChoisis()}`,
       );
     } catch {
       this.toast.error('Génération du fichier impossible.');
