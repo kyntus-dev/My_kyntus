@@ -4,7 +4,7 @@ namespace Planning.Domain.Enums
     {
         All = 0,
         Employees = 1,
-        Managers = 2, // Ajouté ici (vérifie si tu veux Managers ou Manager selon ton service)
+        Managers = 2, // AjoutÃ© ici (vÃ©rifie si tu veux Managers ou Manager selon ton service)
         Admins = 3,
         Pilotes = 4,
         Coaches = 5,

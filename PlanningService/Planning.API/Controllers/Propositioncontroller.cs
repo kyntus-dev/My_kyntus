@@ -18,7 +18,7 @@ namespace Planning.API.Controllers
             _service = service;
         }
 
-        // POST /api/proposition — Soumettre (tous les rôles)
+        // POST /api/proposition â€” Soumettre (tous les rÃ´les)
         [HttpPost]
         [Authorize(Roles = "Employee,IngÃ©nieur,Support IT,RH,Manager,Coach,RP,Admin,Audit,EquipeFormation")]
         public async Task<ActionResult<PropositionDto>> Soumettre(

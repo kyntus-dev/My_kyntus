@@ -1,7 +1,7 @@
 namespace Planning.Application.DTOs;
 
 /// <summary>
-/// DTO pour créer un nouveau sous-service
+/// DTO pour crÃ©er un nouveau sous-service
 /// </summary>
 public class CreateSubServiceDto
 {
@@ -13,7 +13,7 @@ public class CreateSubServiceDto
 }
 
 /// <summary>
-/// DTO pour mettre à jour un sous-service
+/// DTO pour mettre Ã  jour un sous-service
 /// </summary>
 public class UpdateSubServiceDto
 {
@@ -23,7 +23,7 @@ public class UpdateSubServiceDto
 }
 
 /// <summary>
-/// DTO de réponse pour un sous-service
+/// DTO de rÃ©ponse pour un sous-service
 /// </summary>
 public class SubServiceDto
 {
@@ -32,13 +32,13 @@ public class SubServiceDto
     public string ServiceName { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
-    /// <summary>Identifiant feuille Prime (Organisation RH) — synchronisation miroir Planning.</summary>
+    /// <summary>Identifiant feuille Prime (Organisation RH) â€” synchronisation miroir Planning.</summary>
     public string? PrimeServiceId { get; set; }
-    public int EmployeesCount { get; set; } // Nombre d'employés
+    public int EmployeesCount { get; set; } // Nombre d'employÃ©s
 }
 
 /// <summary>
-/// DTO de réponse détaillée avec les employés
+/// DTO de rÃ©ponse dÃ©taillÃ©e avec les employÃ©s
 /// </summary>
 public class SubServiceDetailDto
 {
@@ -48,11 +48,11 @@ public class SubServiceDetailDto
     public string FloorName { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
-    public List<UserSimpleDto> Employees { get; set; } = new(); // Liste des employés
+    public List<UserSimpleDto> Employees { get; set; } = new(); // Liste des employÃ©s
 }
 
 /// <summary>
-/// DTO simple pour un utilisateur (utilisé dans les listes)
+/// DTO simple pour un utilisateur (utilisÃ© dans les listes)
 /// </summary>
 public class UserSimpleDto
 {

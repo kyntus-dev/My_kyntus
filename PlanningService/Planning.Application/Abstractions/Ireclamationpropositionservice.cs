@@ -4,7 +4,7 @@ namespace Planning.Application.Abstractions
 {
     public interface IReclamationService
     {
-        // -- Accessible à tous les rôles --
+        // -- Accessible Ã  tous les rÃ´les --
         Task<ReclamationDto> SoumettreAsync(CreateReclamationDto dto, string auteurId, string auteurNom, string auteurRole);
         Task<PaginatedResult<ReclamationDto>> GetMesDemandesAsync(string auteurId, int page = 1, int pageSize = 20);
         Task<ReclamationDetailDto?> GetByIdAsync(int id, string userId);
@@ -29,7 +29,7 @@ namespace Planning.Application.Abstractions
 
     public interface IPropositionService
     {
-        // -- Accessible à tous les rôles --
+        // -- Accessible Ã  tous les rÃ´les --
         Task<PropositionDto> SoumettreAsync(CreatePropositionDto dto, string auteurId, string auteurNom, string auteurRole);
         Task<PaginatedResult<PropositionDto>> GetMesDemandesAsync(string auteurId, int page = 1, int pageSize = 20);
         Task<PropositionDetailDto?> GetByIdAsync(int id, string userId);

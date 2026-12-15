@@ -2,7 +2,7 @@ namespace Planning.Infrastructure.Helpers;
 
 public static class FrenchHolidayHelper
 {
-    // ? Calcule Pâques (algorithme de Meeus/Jones/Butcher)
+    // ? Calcule PÃ¢ques (algorithme de Meeus/Jones/Butcher)
     private static DateOnly GetEaster(int year)
     {
         int a = year % 19;
@@ -22,7 +22,7 @@ public static class FrenchHolidayHelper
         return new DateOnly(year, month, day);
     }
 
-    // ? Retourne tous les jours fériés français pour une année
+    // ? Retourne tous les jours fÃ©riÃ©s franÃ§ais pour une annÃ©e
     public static HashSet<DateOnly> GetHolidays(int year)
     {
         var easter = GetEaster(year);
@@ -31,43 +31,43 @@ public static class FrenchHolidayHelper
         {
             // Fixes
             new DateOnly(year, 1,  1),   // Jour de l'An
-            new DateOnly(year, 5,  1),   // Fête du Travail
+            new DateOnly(year, 5,  1),   // FÃªte du Travail
             new DateOnly(year, 5,  8),   // Victoire 1945
-            new DateOnly(year, 7,  14),  // Fête Nationale
+            new DateOnly(year, 7,  14),  // FÃªte Nationale
             new DateOnly(year, 8,  15),  // Assomption
             new DateOnly(year, 11, 1),   // Toussaint
             new DateOnly(year, 11, 11),  // Armistice
-            new DateOnly(year, 12, 25),  // Noël
+            new DateOnly(year, 12, 25),  // NoÃ«l
 
-            // Basés sur Pâques
-            easter.AddDays(1),           // Lundi de Pâques
+            // BasÃ©s sur PÃ¢ques
+            easter.AddDays(1),           // Lundi de PÃ¢ques
             easter.AddDays(39),          // Ascension
-            easter.AddDays(50),          // Lundi de Pentecôte
+            easter.AddDays(50),          // Lundi de PentecÃ´te
         };
     }
 
-    // ? Vérifie si une date est un jour férié
+    // ? VÃ©rifie si une date est un jour fÃ©riÃ©
     public static bool IsHoliday(DateOnly date)
         => GetHolidays(date.Year).Contains(date);
 
-    // ? Nom du jour férié
+    // ? Nom du jour fÃ©riÃ©
     public static string GetHolidayName(DateOnly date)
     {
         var easter = GetEaster(date.Year);
         return date switch
         {
             _ when date == new DateOnly(date.Year, 1, 1) => "Jour de l'An",
-            _ when date == new DateOnly(date.Year, 5, 1) => "Fête du Travail",
+            _ when date == new DateOnly(date.Year, 5, 1) => "FÃªte du Travail",
             _ when date == new DateOnly(date.Year, 5, 8) => "Victoire 1945",
-            _ when date == new DateOnly(date.Year, 7, 14) => "Fête Nationale",
+            _ when date == new DateOnly(date.Year, 7, 14) => "FÃªte Nationale",
             _ when date == new DateOnly(date.Year, 8, 15) => "Assomption",
             _ when date == new DateOnly(date.Year, 11, 1) => "Toussaint",
             _ when date == new DateOnly(date.Year, 11, 11) => "Armistice",
-            _ when date == new DateOnly(date.Year, 12, 25) => "Noël",
-            _ when date == easter.AddDays(1) => "Lundi de Pâques",
+            _ when date == new DateOnly(date.Year, 12, 25) => "NoÃ«l",
+            _ when date == easter.AddDays(1) => "Lundi de PÃ¢ques",
             _ when date == easter.AddDays(39) => "Ascension",
-            _ when date == easter.AddDays(50) => "Lundi de Pentecôte",
-            _ => "Jour Férié"
+            _ when date == easter.AddDays(50) => "Lundi de PentecÃ´te",
+            _ => "Jour FÃ©riÃ©"
         };
     }
 }

@@ -7,7 +7,7 @@ namespace Planning.API.Controllers
 {
     [ApiController]
     [Route("api/my-newsletters")]
-    [Authorize] // Employee ou Manager, peu importe le rôle
+    [Authorize] // Employee ou Manager, peu importe le rÃ´le
     public class EmployeeNewsletterController : ControllerBase
     {
         private readonly INewsletterService _newsletterService;
@@ -24,8 +24,8 @@ namespace Planning.API.Controllers
             User.FindFirstValue(ClaimTypes.Email);
 
         /// <summary>
-        /// Récupère toutes les newsletters reçues pour l'utilisateur connecté.
-        /// Le filtre par rôle est géré à la publication (via UserManager), pas ici.
+        /// RÃ©cupÃ¨re toutes les newsletters reÃ§ues pour l'utilisateur connectÃ©.
+        /// Le filtre par rÃ´le est gÃ©rÃ© Ã  la publication (via UserManager), pas ici.
         /// </summary>
         [HttpGet]
         public async Task<IActionResult> GetMyNewsletters()
@@ -35,7 +35,7 @@ namespace Planning.API.Controllers
         }
 
         /// <summary>
-        /// Marque une newsletter comme lue (appelé à l'ouverture dans le dashboard).
+        /// Marque une newsletter comme lue (appelÃ© Ã  l'ouverture dans le dashboard).
         /// </summary>
         [HttpPatch("{analyticsId:int}/read")]
         public async Task<IActionResult> MarkAsRead(int analyticsId)
@@ -44,7 +44,7 @@ namespace Planning.API.Controllers
             if (!success)
                 return BadRequest(new { message = "Impossible de marquer comme lu." });
 
-            return Ok(new { message = "Newsletter marquée comme lue." });
+            return Ok(new { message = "Newsletter marquÃ©e comme lue." });
         }
     }
 }

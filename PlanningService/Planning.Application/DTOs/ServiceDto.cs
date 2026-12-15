@@ -1,7 +1,7 @@
 namespace Planning.Application.DTOs;
 
 /// <summary>
-/// DTO pour créer un nouveau service
+/// DTO pour crÃ©er un nouveau service
 /// </summary>
 public class CreateServiceDto
 {
@@ -11,7 +11,7 @@ public class CreateServiceDto
 }
 
 /// <summary>
-/// DTO pour mettre à jour un service
+/// DTO pour mettre Ã  jour un service
 /// </summary>
 public class UpdateServiceDto
 {
@@ -21,7 +21,7 @@ public class UpdateServiceDto
 }
 
 /// <summary>
-/// DTO de réponse pour un service
+/// DTO de rÃ©ponse pour un service
 /// </summary>
 public class ServiceDto
 {
@@ -36,7 +36,7 @@ public class ServiceDto
 }
 
 /// <summary>
-/// DTO de réponse détaillée avec les sous-services
+/// DTO de rÃ©ponse dÃ©taillÃ©e avec les sous-services
 /// </summary>
 public class ServiceDetailDto
 {

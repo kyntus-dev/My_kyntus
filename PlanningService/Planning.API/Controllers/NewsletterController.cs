@@ -53,7 +53,7 @@ namespace Planning.API.Controllers
             }
         }
 
-        /// <summary>Formulaire unique : message + mÈdias + audience + publier/planifier.</summary>
+        /// <summary>Formulaire unique : message + m√©dias + audience + publier/planifier.</summary>
         [HttpPost("publications")]
         [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
         public async Task<IActionResult> CreatePublication([FromBody] CreatePublicationDto dto)
@@ -113,8 +113,8 @@ namespace Planning.API.Controllers
         }
 
         /// <summary>
-        /// Publie la newsletter ? apparaÓt immÈdiatement dans les dashboards employees
-        /// + notification SignalR en temps rÈel.
+        /// Publie la newsletter ? appara√Æt imm√©diatement dans les dashboards employees
+        /// + notification SignalR en temps r√©el.
         /// </summary>
         [HttpPost("campaigns/{id:int}/publish")]
         [RolesKyntus("Admin", "RH")] // v152 - Nouvelle publication (ou rubrique accordee)
@@ -122,9 +122,9 @@ namespace Planning.API.Controllers
         {
             var success = await _newsletterService.PublishCampaignAsync(id);
             if (!success)
-                return BadRequest(new { message = "Impossible de publier la campagne (dÈj‡ envoyÈe, introuvable ou aucun destinataire pour l'audience choisie)." });
+                return BadRequest(new { message = "Impossible de publier la campagne (d√©j√† envoy√©e, introuvable ou aucun destinataire pour l'audience choisie)." });
 
-            return Ok(new { message = "Newsletter publiÈe et envoyÈe aux dashboards des employÈs." });
+            return Ok(new { message = "Newsletter publi√©e et envoy√©e aux dashboards des employ√©s." });
         }
 
         [HttpPost("campaigns/{id:int}/schedule")]
@@ -133,7 +133,7 @@ namespace Planning.API.Controllers
         {
             var success = await _newsletterService.ScheduleCampaignAsync(id, scheduledAt);
             if (!success) return NotFound();
-            return Ok(new { message = $"Campagne planifiÈe pour le {scheduledAt:f}." });
+            return Ok(new { message = $"Campagne planifi√©e pour le {scheduledAt:f}." });
         }
 
         [HttpPost("campaigns/{id:int}/cancel")]
@@ -142,8 +142,8 @@ namespace Planning.API.Controllers
         {
             var success = await _newsletterService.CancelCampaignAsync(id);
             if (!success)
-                return BadRequest(new { message = "Impossible d'annuler (campagne dÈj‡ envoyÈe ou introuvable)." });
-            return Ok(new { message = "Campagne annulÈe." });
+                return BadRequest(new { message = "Impossible d'annuler (campagne d√©j√† envoy√©e ou introuvable)." });
+            return Ok(new { message = "Campagne annul√©e." });
         }
 
         // ------------------------------------------------------------------------

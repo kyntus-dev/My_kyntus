@@ -22,7 +22,7 @@ namespace Planning.Domain.Entities
 
         // Traitement
         public string? CommentaireTraitement { get; set; }
-        public int? SatisfactionNote { get; set; }   // 1–5
+        public int? SatisfactionNote { get; set; }   // 1â€“5
         public string? SatisfactionCommentaire { get; set; }
 
         // Dates
@@ -41,7 +41,7 @@ namespace Planning.Domain.Entities
         public int ReclamationId { get; set; }
         public Reclamation Reclamation { get; set; } = null!;
 
-        public string Action { get; set; } = string.Empty;       // ex: "Statut changé", "Assigné à"
+        public string Action { get; set; } = string.Empty;       // ex: "Statut changÃ©", "AssignÃ© Ã "
         public string Valeur { get; set; } = string.Empty;        // ex: "EnCours", "Jean Dupont"
         public string EffectueParId { get; set; } = string.Empty;
         public string EffectueParNom { get; set; } = string.Empty;
@@ -66,7 +66,7 @@ namespace Planning.Domain.Entities
         public string? AssigneeId { get; set; }
         public string? AssigneeNom { get; set; }
 
-        // Évaluation
+        // Ã‰valuation
         public string? CommentaireEvaluation { get; set; }
         public int? SatisfactionNote { get; set; }
         public string? SatisfactionCommentaire { get; set; }

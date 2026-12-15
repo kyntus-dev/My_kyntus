@@ -8,10 +8,10 @@ public class WeeklyShiftConfig
     public int ShiftId { get; set; }
     public Shift Shift { get; set; }
 
-    // ? NOUVEAU — nombre calculé depuis TotalEffectif
+    // ? NOUVEAU â€” nombre calculÃ© depuis TotalEffectif
     public int RequiredCount { get; set; }
 
-    // Garder le % résultant pour affichage
+    // Garder le % rÃ©sultant pour affichage
     public decimal Percentage { get; set; }
     public bool IsManuallySet { get; set; } = false;
 }

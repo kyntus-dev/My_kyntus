@@ -110,18 +110,18 @@ public class ServiceService : IServiceService
 
     public async Task<ServiceDto> CreateServiceAsync(CreateServiceDto dto)
     {
-        // VÈrifier que l'Ètage existe
+        // V√©rifier que l'√©tage existe
         var floorExists = await _context.Floors.AnyAsync(f => f.Id == dto.FloorId);
         if (!floorExists)
         {
-            throw new InvalidOperationException($"L'Ètage avec l'ID {dto.FloorId} n'existe pas.");
+            throw new InvalidOperationException($"L'√©tage avec l'ID {dto.FloorId} n'existe pas.");
         }
 
-        // VÈrifier l'unicitÈ du code
+        // V√©rifier l'unicit√© du code
         var codeExists = await _context.Services.AnyAsync(s => s.Code == dto.Code);
         if (codeExists)
         {
-            throw new InvalidOperationException($"Le code '{dto.Code}' est dÈj‡ utilisÈ par un autre service.");
+            throw new InvalidOperationException($"Le code '{dto.Code}' est d√©j√† utilis√© par un autre service.");
         }
 
         var service = new Service
@@ -159,19 +159,19 @@ public class ServiceService : IServiceService
         if (service == null)
             return null;
 
-        // VÈrifier que le nouvel Ètage existe
+        // V√©rifier que le nouvel √©tage existe
         var floorExists = await _context.Floors.AnyAsync(f => f.Id == dto.FloorId);
         if (!floorExists)
         {
-            throw new InvalidOperationException($"L'Ètage avec l'ID {dto.FloorId} n'existe pas.");
+            throw new InvalidOperationException($"L'√©tage avec l'ID {dto.FloorId} n'existe pas.");
         }
 
-        // VÈrifier l'unicitÈ du code (sauf pour le service actuel)
+        // V√©rifier l'unicit√© du code (sauf pour le service actuel)
         var codeExists = await _context.Services
             .AnyAsync(s => s.Code == dto.Code && s.Id != id);
         if (codeExists)
         {
-            throw new InvalidOperationException($"Le code '{dto.Code}' est dÈj‡ utilisÈ par un autre service.");
+            throw new InvalidOperationException($"Le code '{dto.Code}' est d√©j√† utilis√© par un autre service.");
         }
 
         service.FloorId = dto.FloorId;
@@ -230,12 +230,12 @@ public class ServiceService : IServiceService
         if (service == null)
             return false;
 
-        // VÈrifier si le service a des sous-services
+        // V√©rifier si le service a des sous-services
         if (service.SubServices.Any())
         {
             throw new InvalidOperationException(
                 "Impossible de supprimer ce service car il contient des sous-services. " +
-                "Veuillez d'abord supprimer ou dÈplacer les sous-services.");
+                "Veuillez d'abord supprimer ou d√©placer les sous-services.");
         }
 
         _context.Services.Remove(service);

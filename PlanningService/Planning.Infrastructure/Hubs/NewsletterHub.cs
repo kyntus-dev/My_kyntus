@@ -7,8 +7,8 @@ namespace Planning.Infrastructure.Hubs
     public class NewsletterHub : Hub
     {
         /// <summary>
-        /// Chaque employé rejoint son groupe personnel au chargement du dashboard.
-        /// L'admin peut envoyer une newsletter ciblée à un groupe ou à tous.
+        /// Chaque employÃ© rejoint son groupe personnel au chargement du dashboard.
+        /// L'admin peut envoyer une newsletter ciblÃ©e Ã  un groupe ou Ã  tous.
         /// </summary>
         public async Task JoinGroup(string group)
         {

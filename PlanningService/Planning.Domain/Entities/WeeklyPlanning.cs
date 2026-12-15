@@ -10,10 +10,10 @@ public class WeeklyPlanning
     public DateOnly WeekStartDate { get; set; }
     public PlanningStatus Status { get; set; } = PlanningStatus.Draft;
 
-    // ? NOUVEAU — effectif total voulu par le manager (Option B)
+    // ? NOUVEAU â€” effectif total voulu par le manager (Option B)
     public int TotalEffectif { get; set; } = 0;
 
-    // ? NOUVEAU — groupe samedi actif cette semaine (1 ou 2)
+    // ? NOUVEAU â€” groupe samedi actif cette semaine (1 ou 2)
     public int SaturdayGroupId { get; set; } = 1;
 
     public int? ValidatedBy { get; set; }

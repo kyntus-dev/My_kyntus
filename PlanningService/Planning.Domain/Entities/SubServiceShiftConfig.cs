@@ -10,7 +10,7 @@ public class SubServiceShiftConfig
     public int SubServiceId { get; set; }
     public SubService SubService { get; set; } = null!;
 
-    /// <summary>Profil de mode (null = mono-mode historique / mode par défaut implicite).</summary>
+    /// <summary>Profil de mode (null = mono-mode historique / mode par dÃ©faut implicite).</summary>
     public int? ShiftModeProfileId { get; set; }
     public ShiftModeProfile? ShiftModeProfile { get; set; }
 
@@ -18,38 +18,38 @@ public class SubServiceShiftConfig
     public string? WeekCode { get; set; }
     public DateOnly? WeekStartDate { get; set; }
 
-    /// <summary>true = modèle éditable ; false = snapshot généré pour une semaine.</summary>
+    /// <summary>true = modÃ¨le Ã©ditable ; false = snapshot gÃ©nÃ©rÃ© pour une semaine.</summary>
     public bool IsTemplate { get; set; }
 
     /// <summary>
-    /// true = créneau samedi dédié ; false = Lun–Ven (et samedi par défaut, quota moitié).
+    /// true = crÃ©neau samedi dÃ©diÃ© ; false = Lunâ€“Ven (et samedi par dÃ©faut, quota moitiÃ©).
     /// </summary>
     public bool AppliesToSaturday { get; set; }
 
-    // -- Définition du shift ---------------------------
+    // -- DÃ©finition du shift ---------------------------
     public string Label { get; set; } = string.Empty;
     public TimeOnly StartTime { get; set; }
     public int WorkHours { get; set; } = 8;
 
-    /// <summary>Opening / Closing / Standard — déduit du StartTime à la sauvegarde.</summary>
+    /// <summary>Opening / Closing / Standard â€” dÃ©duit du StartTime Ã  la sauvegarde.</summary>
     public ShiftKind ShiftKind { get; set; } = ShiftKind.Standard;
 
-    // -- Pause déjeuner --------------------------------
+    // -- Pause dÃ©jeuner --------------------------------
     public TimeOnly BreakRangeStart { get; set; }
     public TimeOnly BreakRangeEnd { get; set; }
     public int BreakDurationMinutes { get; set; } = 60;
 
-    /// <summary>JSON des heures de début de pause (max 3), ex. ["12:00","12:30","13:00"].</summary>
+    /// <summary>JSON des heures de dÃ©but de pause (max 3), ex. ["12:00","12:30","13:00"].</summary>
     public string? BreakSlotsJson { get; set; }
 
-    /// <summary>Si true : extrêmes [start+3h, start+5h] et ouverture tôt/tard selon le plateau.</summary>
+    /// <summary>Si true : extrÃªmes [start+3h, start+5h] et ouverture tÃ´t/tard selon le plateau.</summary>
     public bool IsCriticalCell { get; set; }
 
     // -- Quota -----------------------------------------
     public int RequiredCount { get; set; }
     public decimal Percentage { get; set; }
 
-    // -- Règle présence --------------------------------
+    // -- RÃ¨gle prÃ©sence --------------------------------
     public int MinPresencePercent { get; set; } = 70;
 
     // -- Ordre affichage -------------------------------

@@ -17,13 +17,13 @@ namespace Planning.Infrastructure.Hubs
         public async Task JoinManagerGroup()
         {
             await Groups.AddToGroupAsync(Context.ConnectionId, "managers");
-            Console.WriteLine($"? JoinManagerGroup — connId: {Context.ConnectionId}");
+            Console.WriteLine($"? JoinManagerGroup â€” connId: {Context.ConnectionId}");
         }
 
         public async Task JoinUserGroup(string userId)
         {
             await Groups.AddToGroupAsync(Context.ConnectionId, $"user_{userId}");
-            Console.WriteLine($"? JoinUserGroup — userId: {userId}, connId: {Context.ConnectionId}");
+            Console.WriteLine($"? JoinUserGroup â€” userId: {userId}, connId: {Context.ConnectionId}");
         }
 
         public async Task LeaveGroup(string group)

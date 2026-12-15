@@ -1,5 +1,5 @@
 // Services/ContractAlertBackgroundService.cs
-// Ce service tourne en arrière-plan et vérifie les alertes chaque jour à minuit
+// Ce service tourne en arriÃ¨re-plan et vÃ©rifie les alertes chaque jour Ã  minuit
 
 using Planning.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,7 +26,7 @@ namespace KyntusRH.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("? ContractAlertBackgroundService démarré.");
+            _logger.LogInformation("? ContractAlertBackgroundService dÃ©marrÃ©.");
 
             while (!stoppingToken.IsCancellationRequested)
             {
@@ -36,21 +36,21 @@ namespace KyntusRH.Services
                     var contractService = scope.ServiceProvider
                                                      .GetRequiredService<IContractService>();
 
-                    _logger.LogInformation("?? Vérification des alertes contrats...");
+                    _logger.LogInformation("?? VÃ©rification des alertes contrats...");
                     await contractService.CheckAndGenerateAlertsAsync();
-                    _logger.LogInformation("? Alertes contrats vérifiées.");
+                    _logger.LogInformation("? Alertes contrats vÃ©rifiÃ©es.");
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "? Erreur lors de la vérification des alertes contrats.");
+                    _logger.LogError(ex, "? Erreur lors de la vÃ©rification des alertes contrats.");
                 }
 
-                // Attendre jusqu'à minuit prochain
+                // Attendre jusqu'Ã  minuit prochain
                 var now = DateTime.Now;
                 var nextMidnight = now.Date.AddDays(1);
                 var delay = nextMidnight - now;
 
-                _logger.LogInformation($"? Prochaine vérification dans {delay.Hours}h {delay.Minutes}min.");
+                _logger.LogInformation($"? Prochaine vÃ©rification dans {delay.Hours}h {delay.Minutes}min.");
                 await Task.Delay(delay, stoppingToken);
             }
         }

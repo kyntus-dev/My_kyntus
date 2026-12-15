@@ -27,7 +27,7 @@ namespace Planning.API.Controllers
         private Task<bool?> PeutVoirAsync(int id, bool traitement, CancellationToken ct) => _acces.PeutVoirAsync(User, id, traitement, ct);
 
         // --------------------------------------------------------------
-        // POST /api/reclamation — Soumettre (tous les rôles)
+        // POST /api/reclamation â€” Soumettre (tous les rÃ´les)
         // --------------------------------------------------------------
         [HttpPost]
         [Authorize(Roles = "Employee,IngÃ©nieur,Support IT,RH,Manager,Coach,RP,Admin,Audit,EquipeFormation")]
@@ -42,7 +42,7 @@ namespace Planning.API.Controllers
         }
 
         // --------------------------------------------------------------
-        // GET /api/reclamation/mes-demandes — Suivre ses demandes (tous)
+        // GET /api/reclamation/mes-demandes â€” Suivre ses demandes (tous)
         // --------------------------------------------------------------
         [HttpGet("mes-demandes")]
         [Authorize(Roles = "Employee,IngÃ©nieur,Support IT,RH,Manager,Coach,RP,Admin,Audit,Equipe_Formation")]
@@ -69,7 +69,7 @@ namespace Planning.API.Controllers
         }
 
         // --------------------------------------------------------------
-        // GET /api/reclamation — Toutes (RH, Manager, RP, Admin)
+        // GET /api/reclamation â€” Toutes (RH, Manager, RP, Admin)
         // --------------------------------------------------------------
         [HttpGet]
         [Authorize(Roles = "RH,Manager,RP,Admin")]
