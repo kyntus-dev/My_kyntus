@@ -43,7 +43,7 @@ public sealed class DirectoryEmployeeProjectionConsumer(
             r => r.Name == KyntusRoleNames.NormalizePlanningRole(msg.Role),
             context.CancellationToken);
         if (role is null)
-            role = await db.Roles.FirstOrDefaultAsync(r => r.Name == "Employee", context.CancellationToken);
+            role = await db.Roles.FirstOrDefaultAsync(r => r.Name == KyntusRoleNames.Employee, context.CancellationToken);
 
         var roleChanged = false;
         var isNew = false;

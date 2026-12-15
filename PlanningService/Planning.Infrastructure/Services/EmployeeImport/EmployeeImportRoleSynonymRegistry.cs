@@ -1,4 +1,5 @@
 using Planning.Domain.Entities;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.Infrastructure.Services.EmployeeImport;
 
@@ -43,8 +44,8 @@ public static class EmployeeImportRoleSynonymRegistry
         var normalized = EmployeeImportColumnMatcher.Normalize(roleName);
         return normalized == "admin"
                || normalized == "manager"
-               || string.Equals(roleName.Trim(), "Admin", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(roleName.Trim(), "Manager", StringComparison.OrdinalIgnoreCase);
+               || string.Equals(roleName.Trim(), KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(roleName.Trim(), KyntusRoleNames.Manager, StringComparison.OrdinalIgnoreCase);
     }
 
     public static string? GetForbiddenRoleMessage(string? roleName)

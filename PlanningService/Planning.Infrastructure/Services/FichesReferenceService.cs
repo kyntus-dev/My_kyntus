@@ -9,6 +9,7 @@ using Planning.Application.DTOs;
 using Planning.Application.Employes;
 using Planning.Domain.Entities;
 using Planning.Infrastructure.Persistence;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.Infrastructure.Services;
 
@@ -452,7 +453,7 @@ public sealed class FichesReferenceService(
         if (string.IsNullOrWhiteSpace(nom))
             throw new InvalidOperationException("Nom de l'employé manquant : fiche non créée.");
         var role = FicheReference.RoleSuggere(v.Poste);
-        if (!roles.TryGetValue(role, out var roleId) && !roles.TryGetValue(role = "Employee", out roleId))
+        if (!roles.TryGetValue(role, out var roleId) && !roles.TryGetValue(role = KyntusRoleNames.Employee, out roleId))
             throw new InvalidOperationException("Rôle « Employee » introuvable : fiche non créée.");
 
         var embauche = DateEmbaucheCompte(v) ?? v.DateAnciennete ?? DateOnly.FromDateTime(importLe);

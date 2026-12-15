@@ -4,6 +4,7 @@ using Kyntus.Iam;
 using Kyntus.Identity.Jwt;
 using Planning.Application.Abstractions;
 using Planning.Infrastructure.Services;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Securite;
 
@@ -14,13 +15,13 @@ namespace Planning.API.Securite;
 /// </summary>
 public sealed class ReclamationAcces(IReclamationService service, IReclamationPerimetre perimetre, IPolicyEvaluator policy)
 {
-    private static readonly string[] RolesTraitement = ["RH", "Manager", "RP", "Admin", "Audit"];
+    private static readonly string[] RolesTraitement = [KyntusRoleNames.Rh, KyntusRoleNames.Manager, KyntusRoleNames.Rp, KyntusRoleNames.Admin, KyntusRoleNames.Audit];
 
     public async Task<IReadOnlyCollection<string>?> AuteursAsync(ClaimsPrincipal user, CancellationToken ct)
     {
         var role = user.GetAuthRole();
         var global = !ReclamationPerimetre.VoitTout(role)
-            && (await policy.EvaluateAsync(new PolicyRequest(user.GetSubjectId() ?? Guid.Empty, role ?? "Employee", "perimetre.global.View", "platform"), ct)).Allowed;
+            && (await policy.EvaluateAsync(new PolicyRequest(user.GetSubjectId() ?? Guid.Empty, role ?? KyntusRoleNames.Employee, "perimetre.global.View", "platform"), ct)).Allowed;
         return await perimetre.AuteursAsync(user.GetAuthUserId(), user.GetSubjectId(), role, global, ct);
     }
 
@@ -44,7 +45,7 @@ public sealed class ReclamationAcces(IReclamationService service, IReclamationPe
         if (acces.Value.Assignee is string a && moi.Contains(a, StringComparer.OrdinalIgnoreCase)) return true;
         var role = user.GetAuthRole();
         var traiteur = RolesKyntusAttribute.EstAutorise(role, RolesTraitement)
-            || (await policy.EvaluateAsync(new PolicyRequest(user.GetSubjectId() ?? Guid.Empty, role ?? "Employee", "qualite.admin.View", "platform"), ct)).Allowed;
+            || (await policy.EvaluateAsync(new PolicyRequest(user.GetSubjectId() ?? Guid.Empty, role ?? KyntusRoleNames.Employee, "qualite.admin.View", "platform"), ct)).Allowed;
         if (!traiteur) return false;
         var auteurs = await AuteursAsync(user, ct);
         return auteurs is null || auteurs.Contains(acces.Value.Auteur, StringComparer.OrdinalIgnoreCase);

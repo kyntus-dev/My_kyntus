@@ -21,8 +21,8 @@ public static class VueCommunePresences
     {
         if (KyntusRoleNames.IsQualiticien(role)) return true;
         var r = (role ?? string.Empty).Replace("_", string.Empty).Replace(" ", string.Empty);
-        return string.Equals(r, "Formateur", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(r, "EquipeFormation", StringComparison.OrdinalIgnoreCase);
+        return string.Equals(r, KyntusRoleNames.Formateur, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(r, KyntusRoleNames.EquipeFormation, StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool Garder(string? roleLecteur, string? roleLigne, bool dansPerimetre)

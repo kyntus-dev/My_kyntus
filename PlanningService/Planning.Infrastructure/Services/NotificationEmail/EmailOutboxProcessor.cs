@@ -33,7 +33,7 @@ public sealed class EmailOutboxProcessor(
         TimeSpan.FromHours(3),
     ];
 
-    private static readonly string[] ContractRecipientRoles = ["RH", "Admin", "Manager"];
+    private static readonly string[] ContractRecipientRoles = [KyntusRoleNames.Rh, KyntusRoleNames.Admin, KyntusRoleNames.Manager];
 
     /// <summary>Convertit les notifications créées depuis le dernier passage. Renvoie le nombre d'e-mails mis en file.</summary>
     public async Task<int> HarvestAsync(CancellationToken ct = default)

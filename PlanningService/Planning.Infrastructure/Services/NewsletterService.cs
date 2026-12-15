@@ -354,9 +354,9 @@ namespace Planning.Infrastructure.Services
 
             var signalRGroup = campaign.AudienceTarget switch
             {
-                AudienceTarget.Employees => "Employee",
-                AudienceTarget.Managers  => "Manager",
-                AudienceTarget.Admins    => "Admin",
+                AudienceTarget.Employees => KyntusRoleNames.Employee,
+                AudienceTarget.Managers  => KyntusRoleNames.Manager,
+                AudienceTarget.Admins    => KyntusRoleNames.Admin,
                 AudienceTarget.Custom    => "All",
                 _                        => "All"
             };
@@ -580,12 +580,12 @@ namespace Planning.Infrastructure.Services
             {
                 AudienceTarget.Employees => KyntusRoleNames.Employee,
                 AudienceTarget.Managers => KyntusRoleNames.Manager,
-                AudienceTarget.Admins => "Admin",
+                AudienceTarget.Admins => KyntusRoleNames.Admin,
                 AudienceTarget.Pilotes => KyntusRoleNames.Pilote,
                 AudienceTarget.Coaches => KyntusRoleNames.Coach,
                 AudienceTarget.RPs => KyntusRoleNames.Rp,
-                AudienceTarget.Audits => "Audit",
-                AudienceTarget.EquipeFormation => "EquipeFormation",
+                AudienceTarget.Audits => KyntusRoleNames.Audit,
+                AudienceTarget.EquipeFormation => KyntusRoleNames.EquipeFormation,
                 _ => audience.ToString()
             };
             _logger.LogInformation("Recherche users avec rôle: '{Role}'", targetRoleName);

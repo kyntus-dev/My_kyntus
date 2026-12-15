@@ -11,6 +11,7 @@ using Planning.Application.Exceptions;
 using Planning.Application.PilotPlanning;
 using Planning.Domain.Entities;
 using Shared.Kernel.Push;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.Infrastructure.Services;
 
@@ -2334,12 +2335,12 @@ public partial class PlanningService : IPlanningService
         foreach (var u in supervisors)
         {
             var role = u.Role?.Name ?? "";
-            var isSupRole = string.Equals(role, "Superviseur", StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(role, "Référent technique", StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(role, "Coach", StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(role, "Chef de projet", StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(role, "RP", StringComparison.OrdinalIgnoreCase);
+            var isSupRole = string.Equals(role, KyntusRoleNames.Superviseur, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(role, KyntusRoleNames.Manager, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(role, KyntusRoleNames.ReferentTechnique, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(role, KyntusRoleNames.Coach, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(role, KyntusRoleNames.ChefDeProjet, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(role, KyntusRoleNames.Rp, StringComparison.OrdinalIgnoreCase);
             if (!isSupRole) continue;
 
             var managedSubs = u.ManagedSubServices?.Select(m => m.SubServiceId).ToHashSet()
@@ -2360,7 +2361,7 @@ public partial class PlanningService : IPlanningService
             .Include(u => u.Role)
             .Where(u => u.IsActive && u.AuthUserId != null
                         && u.Role != null
-                        && (u.Role.Name == "RH" || u.Role.Name == "Admin"
+                        && (u.Role.Name == KyntusRoleNames.Rh || u.Role.Name == KyntusRoleNames.Admin
                             || u.Role.Name == "rh" || u.Role.Name == "admin"))
             .ToListAsync();
         foreach (var u in rhAdmins)
@@ -5477,8 +5478,8 @@ public partial class PlanningService : IPlanningService
         if (viewer is null) return [];
 
         var role = viewer.Role?.Name ?? string.Empty;
-        if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase))
             return null;
 
         var scoped = await _perimeter.GetManagedSubServiceIdsAsync(viewer);

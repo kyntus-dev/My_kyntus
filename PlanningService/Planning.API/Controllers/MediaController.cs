@@ -7,6 +7,7 @@ using Planning.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Planning.API.Securite;
 using Planning.Infrastructure.Persistence;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -57,8 +58,8 @@ public class MediaController : ControllerBase
         ?? CurrentUserId;
 
     private bool IsAdminLike =>
-        User.IsInRole("Admin") || User.IsInRole("RH") || User.IsInRole("Manager")
-        || User.IsInRole("RP") || User.IsInRole("Audit");
+        User.IsInRole(KyntusRoleNames.Admin) || User.IsInRole(KyntusRoleNames.Rh) || User.IsInRole(KyntusRoleNames.Manager)
+        || User.IsInRole(KyntusRoleNames.Rp) || User.IsInRole(KyntusRoleNames.Audit);
 
     [HttpPost]
     [RequestSizeLimit(160_000_000)]

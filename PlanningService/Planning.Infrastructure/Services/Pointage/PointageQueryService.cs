@@ -738,8 +738,8 @@ public sealed class PointageQueryService(
     }
 
     internal static bool IsAdminOrRh(string? role) =>
-        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase);
+        string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Responsables qui voient les pointages de leur périmètre.</summary>
     internal static bool IsResponsable(string? role) =>

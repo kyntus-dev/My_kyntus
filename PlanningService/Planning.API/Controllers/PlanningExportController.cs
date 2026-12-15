@@ -3,6 +3,7 @@ using Kyntus.Identity.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Presence;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -21,15 +22,15 @@ public sealed class PlanningExportController(IPlanningExportService export, IPol
         if (!await PeutAsync("planning.equipe.View", ct) && !await PeutAsync("planning.validation.View", ct))
             return Forbid();
         var role = User.GetAuthRole();
-        var global = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-                     || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase);
+        var global = string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+                     || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
         var viewer = new PresenceViewer(User.GetAuthUserId(), User.GetSubjectId(), User.GetEmail(), role, global);
         return Ok(await export.GetPlanningRhAsync(viewer, du, au, ct));
     }
 
     private async Task<bool> PeutAsync(string action, CancellationToken ct)
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         var decision = await policy.EvaluateAsync(new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, role, action, "platform"), ct);
         return decision.Allowed;
     }

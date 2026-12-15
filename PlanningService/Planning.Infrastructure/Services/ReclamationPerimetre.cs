@@ -19,9 +19,9 @@ public interface IReclamationPerimetre
 public sealed class ReclamationPerimetre(AppDbContext db, IPlanningPerimeterResolver perimeter) : IReclamationPerimetre
 {
     public static bool VoitTout(string? role) =>
-        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "Audit", StringComparison.OrdinalIgnoreCase);
+        string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Audit, StringComparison.OrdinalIgnoreCase);
 
     public async Task<IReadOnlyCollection<string>?> AuteursAsync(int? authUserId, Guid? subjectId, string? role, bool global, CancellationToken ct = default)
     {

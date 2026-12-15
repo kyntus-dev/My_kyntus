@@ -538,8 +538,8 @@ public sealed class PresenceService(
     internal static bool EstFormateur(string? role)
     {
         var r = (role ?? string.Empty).Replace("_", string.Empty).Replace(" ", string.Empty);
-        return string.Equals(r, "Formateur", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(r, "EquipeFormation", StringComparison.OrdinalIgnoreCase);
+        return string.Equals(r, KyntusRoleNames.Formateur, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(r, KyntusRoleNames.EquipeFormation, StringComparison.OrdinalIgnoreCase);
     }
 
     // ── Périmètre ───────────────────────────────────────────────────────────────

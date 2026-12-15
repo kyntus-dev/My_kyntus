@@ -3,6 +3,7 @@ using Kyntus.Identity.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Pointage;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -104,7 +105,7 @@ public sealed class PointageController(
 
     /// <summary>Synchronisation immédiate (Admin), sans attendre le prochain tour.</summary>
     [HttpPost("synchroniser")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public async Task<IActionResult> Synchroniser(CancellationToken ct)
     {
         try
@@ -183,8 +184,8 @@ public sealed class PointageController(
 public static class PointageRoles
 {
     public static bool PeutVoirEquipe(string? role) =>
-        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase)
+        string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase)
         || Kyntus.Messaging.Contracts.KyntusRoleNames.IsSuperviseur(role)
         || Kyntus.Messaging.Contracts.KyntusRoleNames.IsReferentTechnique(role)
         || Kyntus.Messaging.Contracts.KyntusRoleNames.IsChefDeProjet(role)

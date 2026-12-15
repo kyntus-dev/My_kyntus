@@ -713,7 +713,7 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
         var role = acteur.Role?.Name;
         return IsAdmin(acteur)
             || KyntusRoleNames.IsSuperviseur(role)
-            || string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(role, KyntusRoleNames.Manager, StringComparison.OrdinalIgnoreCase)
             || KyntusRoleNames.IsChefDeProjet(role);
     }
 
@@ -735,7 +735,7 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
 
         var roleName = user.Role?.Name;
         if (!KyntusRoleNames.IsSuperviseur(roleName)
-            && !string.Equals(roleName, "Manager", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(roleName, KyntusRoleNames.Manager, StringComparison.OrdinalIgnoreCase)
             && !KyntusRoleNames.IsReferentTechnique(roleName)
             && !KyntusRoleNames.IsChefDeProjet(roleName))
         {
@@ -767,10 +767,10 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
         _perimeter.GetManagedSubServiceIdsAsync(manager);
 
     private static bool IsAdmin(User u) =>
-        string.Equals(u.Role?.Name, "Admin", StringComparison.OrdinalIgnoreCase);
+        string.Equals(u.Role?.Name, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRh(User u) =>
-        string.Equals(u.Role?.Name, "RH", StringComparison.OrdinalIgnoreCase);
+        string.Equals(u.Role?.Name, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
     private static string DisplayName(User? user, int fallbackId)
     {

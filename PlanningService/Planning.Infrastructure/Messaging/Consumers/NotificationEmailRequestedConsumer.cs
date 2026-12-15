@@ -34,7 +34,7 @@ public sealed class NotificationEmailRequestedConsumer(
                     msg.Body.Trim(),
                     LienDocument(msg.Route),
                     $"DOC-{msg.RequestId:N}"),
-                rolesExclus: ["Pilote"],
+                rolesExclus: [KyntusRoleNames.Pilote],
                 ct: context.CancellationToken);
 
         var queued = await queue.EnqueueNotificationAsync(

@@ -18,6 +18,12 @@ public static class KyntusRoleNames
     public const string Ingenieur = "Ingénieur";
     /// <summary>Cellule IT : saisit ses horaires dans le planning IT.</summary>
     public const string SupportIt = "Support IT";
+    // Lot 2 (v160) : rôles d'administration et transverses, pour ne plus les écrire à la main.
+    public const string Admin = "Admin";
+    public const string Rh = "RH";
+    public const string Audit = "Audit";
+    public const string Formateur = "Formateur";
+    public const string EquipeFormation = "EquipeFormation";
 
     /// <summary>Rôles de la cellule IT (planning IT partagé).</summary>
     public static bool IsEquipeIt(string? role) =>

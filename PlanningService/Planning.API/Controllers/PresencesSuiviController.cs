@@ -3,6 +3,7 @@ using Kyntus.Identity.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Presence;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -159,7 +160,7 @@ public sealed class PresencesSuiviController(IPresenceSuiviService suivi, IPolic
 
     private async Task<bool> PeutAsync(string action, CancellationToken ct)
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         var decision = await policy.EvaluateAsync(new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, role, action, "platform"), ct);
         return decision.Allowed;
     }
@@ -169,9 +170,9 @@ public sealed class PresencesSuiviController(IPresenceSuiviService suivi, IPolic
 
     private async Task ResoudrePorteeAsync(CancellationToken ct)
     {
-        var role = User.GetAuthRole() ?? "Employee";
-        if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase))
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
+        if (string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase))
         {
             _porteeGlobale = true;
             return;

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Abstractions;
 using Planning.Application.NotificationEmail;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -51,7 +52,7 @@ public sealed class NotificationEmailController(INotificationEmailSettingsServic
     private bool IsAdminOrRh()
     {
         var role = User.GetAuthRole();
-        return string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase);
+        return string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
     }
 }

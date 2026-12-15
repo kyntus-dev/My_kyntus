@@ -5,6 +5,7 @@ using Planning.Application.Abstractions;
 using Planning.Application.DTOs;
 using Planning.Application.Users;
 using Planning.Infrastructure.Services;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -28,7 +29,7 @@ public sealed class ImportEmployesController(
     private const int MaxLignes = 500;
 
     private static readonly string[] RolesAutorises =
-        ["Admin", "RH", "RP", "Chef de projet"];
+        [KyntusRoleNames.Admin, KyntusRoleNames.Rh, KyntusRoleNames.Rp, KyntusRoleNames.ChefDeProjet];
 
     [HttpPost]
     public async Task<IActionResult> Importer([FromBody] ImportEmployesRequest request, CancellationToken ct)

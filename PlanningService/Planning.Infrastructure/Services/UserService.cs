@@ -1066,7 +1066,7 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
             .AsNoTracking()
             .Include(u => u.Role)
             .Include(u => u.SubService)!.ThenInclude(s => s!.Service)!.ThenInclude(sv => sv.Floor)
-            .Where(u => u.IsActive && (u.Role == null || u.Role.Name != "Admin"))
+            .Where(u => u.IsActive && (u.Role == null || u.Role.Name != KyntusRoleNames.Admin))
             .Where(u => u.Email != string.Empty && !u.Email.EndsWith(suffixeProvisoire));
 
         query = normalized switch
@@ -2159,7 +2159,7 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
     private static string NormalizeAuthRoleToPlanningRole(string? authRole)
     {
         if (string.IsNullOrWhiteSpace(authRole))
-            return "Employee";
+            return KyntusRoleNames.Employee;
         var r = authRole.Trim().ToLowerInvariant().Replace('_', ' ');
         return r switch
         {
@@ -2800,8 +2800,8 @@ public partial class UserService : IUserService, Planning.Application.Abstractio
     }
 
     private static bool IsHrOrAdminRole(string role) =>
-        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase);
+        string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
     private async Task<bool> IsUserInSupervisorCelluleAsync(User supervisor, User target, CancellationToken ct)
     {

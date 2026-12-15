@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Planning.Application.DTOs;
 using Planning.Application.Abstractions.EmployeeImport;
 using System.Security.Claims;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -14,8 +15,8 @@ public class EmployeeFieldsController(
     IEmployeeDocumentFieldQueryService documentFieldQuery) : ControllerBase
 {
     private static bool IsHrOrAdmin(string role) =>
-        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase);
+        string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
     [HttpGet]
     public async Task<ActionResult<List<EmployeeImportFieldConfigDto>>> GetFields(

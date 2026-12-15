@@ -802,7 +802,7 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
 
         var roleName = user.Role?.Name;
         if (!KyntusRoleNames.IsSuperviseur(roleName)
-            && !string.Equals(roleName, "Manager", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(roleName, KyntusRoleNames.Manager, StringComparison.OrdinalIgnoreCase)
             && !KyntusRoleNames.IsReferentTechnique(roleName)
             && !KyntusRoleNames.IsChefDeProjet(roleName)
             && !IsRh(user)
@@ -873,10 +873,10 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
     }
 
     private static bool IsAdmin(User u) =>
-        string.Equals(u.Role?.Name, "Admin", StringComparison.OrdinalIgnoreCase);
+        string.Equals(u.Role?.Name, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRh(User u) =>
-        string.Equals(u.Role?.Name, "RH", StringComparison.OrdinalIgnoreCase);
+        string.Equals(u.Role?.Name, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
     private static string DisplayName(User? user, int fallbackId)
     {

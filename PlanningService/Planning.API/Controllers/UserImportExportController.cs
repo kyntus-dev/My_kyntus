@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Abstractions;
 using Planning.Application.DTOs;
 using Planning.Application.Users;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -11,7 +12,7 @@ namespace Planning.API.Controllers;
 // contrôle de rôle : tout compte connecté pouvait exporter tous les employés ou en importer.
 [ApiController]
 [Route("api/Users")]
-[RolesKyntus("Admin", "RH")]
+[RolesKyntus(KyntusRoleNames.Admin, KyntusRoleNames.Rh)]
 public class UserImportExportController(IMediator mediator) : ControllerBase
 {
     [HttpGet("template")]

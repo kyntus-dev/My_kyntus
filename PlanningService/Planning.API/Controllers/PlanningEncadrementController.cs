@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Planning.Infrastructure.Persistence;
 using Planning.Infrastructure.Services.Encadrement;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -198,7 +199,7 @@ public sealed class PlanningEncadrementController(
             ? EncadrementRegles.LundiDe(d)
             : throw new EncadrementException("Semaine au format aaaa-mm-jj.");
 
-    private string Role => User.GetAuthRole() ?? "Employee";
+    private string Role => User.GetAuthRole() ?? KyntusRoleNames.Employee;
 
     /// <summary>
     /// v102 — Seul le planning commun était ouvert ; v116 : les plannings Encadrement, Formation et Qualité
@@ -207,7 +208,7 @@ public sealed class PlanningEncadrementController(
     private static bool PoleVisible(int pole) => DroitsManagerial.EstPlanning(pole);
 
     /// <summary>Rôles qui voient tous les plannings managériaux et toutes leurs lignes.</summary>
-    private static readonly string[] RolesGlobaux = ["Admin", "RH", "Audit"];
+    private static readonly string[] RolesGlobaux = [KyntusRoleNames.Admin, KyntusRoleNames.Rh, KyntusRoleNames.Audit];
 
     private DroitsManagerial.Lecteur? _lecteur;
 

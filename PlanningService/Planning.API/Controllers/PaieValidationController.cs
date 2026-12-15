@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Abstractions;
 using Planning.Application.Presence;
 using Planning.Infrastructure.Services.Presence;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -85,8 +86,8 @@ public sealed class PaieValidationController(
     private bool EstRh()
     {
         var role = (User.GetAuthRole() ?? string.Empty).Trim();
-        return role.Equals("RH", StringComparison.OrdinalIgnoreCase)
-               || role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+        return role.Equals(KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase)
+               || role.Equals(KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase);
     }
 
     private ObjectResult Refus() =>
@@ -97,7 +98,7 @@ public sealed class PaieValidationController(
 
     private async Task<bool> PeutVoirAsync(CancellationToken ct)
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         foreach (var action in new[] { "presences.export.View", "presences.evp.View", "presences.View" })
         {
             var decision = await policy.EvaluateAsync(

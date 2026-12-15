@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Presence;
 using Planning.Infrastructure.Services.Presence;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -63,10 +64,10 @@ public sealed class PresencesHtelController(ImportPresencesHtelService import, I
 
     private async Task<bool> AutoriseAsync(CancellationToken ct)
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         var sujet = User.GetSubjectId() ?? Guid.Empty;
         if (!(await policy.EvaluateAsync(new PolicyRequest(sujet, role, CapAgir, "platform"), ct)).Allowed) return false;
-        if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase) || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase) || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase))
             return true;
         return (await policy.EvaluateAsync(new PolicyRequest(sujet, role, CapVoir, "platform", "toute-l-entreprise"), ct)).Allowed;
     }

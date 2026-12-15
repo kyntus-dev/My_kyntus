@@ -347,10 +347,10 @@ public class PlanningPendingRequestsAlertService : IPlanningPendingRequestsAlert
         _perimeter.GetManagedSubServiceIdsAsync(manager);
 
     private static bool IsAdmin(User u) =>
-        string.Equals(u.Role?.Name, "Admin", StringComparison.OrdinalIgnoreCase);
+        string.Equals(u.Role?.Name, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRh(User u) =>
-        string.Equals(u.Role?.Name, "RH", StringComparison.OrdinalIgnoreCase);
+        string.Equals(u.Role?.Name, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
     private static string DisplayName(User? user, int fallbackId)
     {

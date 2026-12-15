@@ -20,7 +20,7 @@ public partial class UserService
     private static bool EstPosteEncadrement(string? role) =>
         KyntusRoleNames.IsReferentTechnique(role) || KyntusRoleNames.IsSuperviseur(role)
         || KyntusRoleNames.IsChefDeProjet(role) || KyntusRoleNames.IsSupportManager(role)
-        || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
+        || string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase);
 
     private static string CleRole(string? role) =>
         new string((role ?? string.Empty).Trim().ToLowerInvariant()
@@ -423,8 +423,8 @@ public partial class UserService
             throw new ReaffectationRefusException("Vous ne pouvez pas désactiver votre propre compte.");
         if (auteur.SubServices is { } scope && (user.SubServiceId is not int sid || !scope.Contains(sid)))
             throw new ReaffectationRefusException("Cet agent n'est pas dans votre périmètre.", horsPerimetre: true);
-        if (!auteur.Admin && (string.Equals(user.Role?.Name, "Admin", StringComparison.OrdinalIgnoreCase)
-                              || (auteur.SubServices is not null && string.Equals(user.Role?.Name, "RH", StringComparison.OrdinalIgnoreCase))))
+        if (!auteur.Admin && (string.Equals(user.Role?.Name, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+                              || (auteur.SubServices is not null && string.Equals(user.Role?.Name, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase))))
             throw new ReaffectationRefusException("Ce compte ne peut être activé ou désactivé que par l'Admin.", horsPerimetre: true);
         if (user.IsActive == request.Actif)
             throw new ReaffectationRefusException(request.Actif ? "Ce compte est déjà actif." : "Ce compte est déjà désactivé.");
