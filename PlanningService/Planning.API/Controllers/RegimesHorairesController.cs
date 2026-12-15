@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Planning.Application.Pointage;
 using Planning.Infrastructure.Persistence;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -27,18 +28,18 @@ public sealed class RegimesHorairesController(IRegimeHoraireService service, App
         Run(async () => Ok(await service.GetCiblesAsync(cible, ct)));
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public Task<IActionResult> Create([FromBody] RegimeHoraireRequest body, CancellationToken ct) =>
         Run(async () => Ok(await service.CreateAsync(body, await MeAsync(ct), ct)));
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public Task<IActionResult> Update(int id, [FromBody] RegimeHoraireRequest body, CancellationToken ct) =>
         Run(async () => await service.UpdateAsync(id, body, await MeAsync(ct), ct) is { } r ? Ok(r) : NotFound());
 
     /// <summary>v115 — Supprimer un régime horaire : réservé au Super Admin.</summary>
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         if (!KyntusAdminClaims.IsSuperAdmin(User))
@@ -51,12 +52,12 @@ public sealed class RegimesHorairesController(IRegimeHoraireService service, App
     }
 
     [HttpPost("{id:int}/affectations")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public Task<IActionResult> Affecter(int id, [FromBody] RegimeAffectationRequest body, CancellationToken ct) =>
         Run(async () => await service.AffecterAsync(id, body, await MeAsync(ct), ct) is { } r ? Ok(r) : NotFound());
 
     [HttpDelete("affectations/{affectationId:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public Task<IActionResult> Retirer(int affectationId, CancellationToken ct) =>
         Run(async () => await service.RetirerAffectationAsync(affectationId, ct) ? NoContent() : NotFound());
 
@@ -65,7 +66,7 @@ public sealed class RegimesHorairesController(IRegimeHoraireService service, App
     /// accorde ou retire ce droit, compte par compte, avec l'horaire 07h40 / 08h40.
     /// </summary>
     [HttpGet("acces-heure-sortie")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public async Task<ActionResult<IReadOnlyList<HeureSortieAccesDto>>> GetAcces(CancellationToken ct)
     {
         if (ReserveSuperAdmin() is { } refus) return refus;
@@ -73,7 +74,7 @@ public sealed class RegimesHorairesController(IRegimeHoraireService service, App
     }
 
     [HttpPut("acces-heure-sortie")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public async Task<IActionResult> SetAcces([FromBody] HeureSortieAccesRequest body, CancellationToken ct)
     {
         if (ReserveSuperAdmin() is { } refus) return refus;
@@ -90,7 +91,7 @@ public sealed class RegimesHorairesController(IRegimeHoraireService service, App
 
     /// <summary>v43 : horaire de base d'un compte (08h40 avec une journée à 07h40 par semaine, ou 07h40).</summary>
     [HttpPut("acces-heure-sortie/{userId:int}/base")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public Task<IActionResult> SetBase(int userId, [FromBody] HeureSortieBaseRequest body, CancellationToken ct)
     {
         if (ReserveSuperAdmin() is { } refus) return Task.FromResult<IActionResult>(refus);

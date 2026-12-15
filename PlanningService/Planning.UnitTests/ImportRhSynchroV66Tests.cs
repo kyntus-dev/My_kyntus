@@ -110,9 +110,13 @@ public class ImportRhSynchroV66Tests
         Assert.Equal(ImportEmployeStatuts.MisAJour, r[2].Statut);
         Assert.Contains(r[2].Modifications!, m => m.Cle == "adresse" && m.Ancienne == "Ancienne adresse" && m.Nouvelle == "2 avenue nouvelle");
         Assert.Contains(r[2].Modifications!, m => m.Cle == "emailPersonnel" && m.Nouvelle == "alpha@gmail.com");
-        // Lignes 3 et 6 visent la même fiche : aucune des deux n'est appliquée d'office.
-        Assert.Equal(ImportEmployeStatuts.AVerifier, r[3].Statut);
+        // Lignes 3 et 6 portent le même nom. La ligne 3 a le CIN de la fiche : elle l'identifie avec certitude, et
+        // rien ne change (déjà à jour). La ligne 6, sans CIN, est un homonyme du fichier : à vérifier, sans fiche
+        // désignée (règle des homonymes du fichier, postérieure à la v66).
+        Assert.Equal(ImportEmployeStatuts.AJour, r[3].Statut);
+        Assert.Equal(2, r[3].UserId);
         Assert.Equal(ImportEmployeStatuts.AVerifier, r[6].Statut);
+        Assert.Null(r[6].UserId);
         Assert.Equal(ImportEmployeStatuts.AVerifier, r[4].Statut);
         Assert.Null(r[4].UserId);
         Assert.Equal(2, r[4].Candidats!.Count);

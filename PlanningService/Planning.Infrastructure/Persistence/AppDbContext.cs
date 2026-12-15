@@ -76,6 +76,7 @@ public class AppDbContext : DbContext
     public DbSet<EncadrementPlanning> EncadrementPlannings { get; set; } = null!;
     public DbSet<EncadrementAffectation> EncadrementAffectations { get; set; } = null!;
     public DbSet<EncadrementGestionnaire> EncadrementGestionnaires { get; set; } = null!;
+    public DbSet<EncadrementEquipe> EncadrementEquipes { get; set; } = null!;
     /// <summary>Tableau des présences : saisies des responsables (motif, retard autorisé, commentaire).</summary>
     public DbSet<PresenceJour> PresenceJours { get; set; } = null!;
     public DbSet<Avertissement> Avertissements { get; set; } = null!;
@@ -876,6 +877,7 @@ public class AppDbContext : DbContext
         {
             e.ToTable("EncadrementMembres");
             e.HasKey(x => new { x.FloorId, x.UserId });
+            e.Property(x => x.ModeSamedi).HasMaxLength(20).IsRequired();
         });
 
         // v116 — Responsables des plannings Formation / Qualité (PlanningSchemaPatches.EnsurePlanningManagerialV116Async).
@@ -883,6 +885,15 @@ public class AppDbContext : DbContext
         {
             e.ToTable("EncadrementGestionnaires");
             e.HasKey(x => new { x.FloorId, x.UserId });
+        });
+
+        // v147 — Équipes managériales (PlanningSchemaPatches.EnsurePlanningManagerialV147Async).
+        modelBuilder.Entity<EncadrementEquipe>(e =>
+        {
+            e.ToTable("EncadrementEquipes");
+            e.HasKey(x => x.Numero);
+            e.Property(x => x.Numero).ValueGeneratedNever();
+            e.Property(x => x.Nom).HasMaxLength(80).IsRequired();
         });
 
         modelBuilder.Entity<EncadrementPlanning>(e =>

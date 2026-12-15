@@ -488,7 +488,7 @@ public class ReinforcementRequestTests
     }
 
     [Fact]
-    public async Task Create_allows_own_SubServiceId_when_managed_list_empty()
+    public async Task Create_refuse_sans_perimetre_attribue_meme_place_dans_une_cellule()
     {
         await using var db = CreateDb();
         await SeedBaseAsync(db);
@@ -519,27 +519,18 @@ public class ReinforcementRequestTests
         });
         db.SubServiceShiftConfigs.Add(MakeShift(1));
         await db.SaveChangesAsync();
-        // Pas de UserSubServices / ManagedServices → fallback SubServiceId
-
+        // Pas de UserSubServices / ManagedServices : le périmètre doit être attribué explicitement. Être placé dans
+        // une cellule (SubServiceId) ne suffit pas pour agir en encadrant (règle des périmètres v138/v139).
         var svc = CreateService(db);
-        var created = await svc.CreateAsync(52, new CreatePlanningReinforcementRequestDto
-        {
-            SubServiceId = 1,
-            SaturdayDate = saturday,
-            SlotsNeeded = 1,
-            Reason = "Fallback cellule propre"
-        });
-        Assert.Equal(1, created.SubServiceId);
-
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             svc.CreateAsync(52, new CreatePlanningReinforcementRequestDto
             {
-                SubServiceId = 2,
+                SubServiceId = 1,
                 SaturdayDate = saturday,
                 SlotsNeeded = 1,
-                Reason = "Autre cellule"
+                Reason = "Cellule où le superviseur est placé"
             }));
-        Assert.Contains("périmètre", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Aucun périmètre", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

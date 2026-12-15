@@ -9,4 +9,7 @@ public class UserDto
 
     /// <summary>v60 — Compte Super Admin (le rôle reste « Admin »).</summary>
     public bool IsSuperAdmin { get; set; }
+
+    /// <summary>v131 — Mot de passe commun : la personne doit choisir le sien.</summary>
+    public bool DoitChangerMotDePasse { get; set; }
 }

@@ -482,6 +482,8 @@ public class PlanningLeaveImpactTests
         public Task RecordConsultationAsync(int planningId, int userId) => NI();
         public Task<bool> HasConsultedAsync(int planningId, int userId) => NIAsync<bool>();
         public Task<WeeklyPlanningResponseDto> PublishPlanningAsync(int planningId, int validatorId) => NIAsync<WeeklyPlanningResponseDto>();
+        public Task<WeeklyPlanningResponseDto> EnregistrerPlanningAsync(int planningId, int userId) => NIAsync<WeeklyPlanningResponseDto>();
+        public Task<WeeklyPlanningResponseDto> EnvoyerPlanningAsync(int planningId, int userId) => NIAsync<WeeklyPlanningResponseDto>();
         public Task<DayAssignmentDto> OverrideShiftAsync(OverrideShiftDto dto) => NIAsync<DayAssignmentDto>();
         public Task<DayAssignmentDto> OverrideBreakAsync(OverrideBreakDto dto) => NIAsync<DayAssignmentDto>();
         public Task<MyPlanningDto?> GetMyCurrentPlanningAsync(int userId) => NIAsync<MyPlanningDto?>();

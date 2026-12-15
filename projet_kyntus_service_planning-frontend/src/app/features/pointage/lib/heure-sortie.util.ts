@@ -460,7 +460,7 @@ export function detailSolde(
         ? 'Hors planning — heures supplémentaires'
         : imposee != null ? (typeof brute === 'number' ? 'Choix' : brute!.origine)
           : j.productionPrevueMinutes != null
-            ? (j.source === 'Planning' ? 'Planning publié' : j.source === 'PlanningIT' ? 'Planning IT' : j.source === 'Regime' ? 'Régime horaire' : 'Planning')
+            ? (j.source === 'Planning' ? 'Planning publié' : j.source === 'PlanningIT' ? 'Planning IT' : j.source === 'PlanningManagerial' ? 'Planning managérial' : j.source === 'Regime' ? 'Régime horaire' : 'Planning')
             : 'Règle Excel';
       // v70 : une Récup du planning IT consomme le solde depuis le 24 : écart = heures pointées
       // ce jour-là (heures sup., souvent 0) − minutes de la Récup.

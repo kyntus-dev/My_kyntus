@@ -38,7 +38,7 @@ namespace Planning.Application.DTOs.Newsletter
         public List<MediaAssetDto> Media { get; set; } = new();
     }
 
-    /// <summary>Formulaire unique : contenu + audience + publier/planifier en une requÍte.</summary>
+    /// <summary>Formulaire unique : contenu + audience + publier/planifier en une requ√™te.</summary>
     public class CreatePublicationDto
     {
         public string Title { get; set; } = string.Empty;
@@ -46,7 +46,7 @@ namespace Planning.Application.DTOs.Newsletter
         public string TextContent { get; set; } = string.Empty;
         public List<int>? MediaIds { get; set; }
         public AudienceTarget AudienceTarget { get; set; } = AudienceTarget.Custom;
-        /// <summary>GUIDs employÈs sÈlectionnÈs (mÍme picker que formation continue).</summary>
+        /// <summary>GUIDs employ√©s s√©lectionn√©s (m√™me picker que formation continue).</summary>
         public List<string>? BeneficiaryUserIds { get; set; }
         /// <summary>draft | publish | schedule</summary>
         public string Mode { get; set; } = "publish";
@@ -86,7 +86,7 @@ namespace Planning.Application.DTOs.Newsletter
         public DateTime CreatedAt { get; set; }
     }
 
-    // --- Vue Employee : newsletter reùue dans le dashboard ---------------------
+    // --- Vue Employee : newsletter reÔøΩue dans le dashboard ---------------------
 
     public class EmployeeNewsletterDto
     {
@@ -104,7 +104,7 @@ namespace Planning.Application.DTOs.Newsletter
         public List<MediaAssetDto> Media { get; set; } = new();
     }
 
-    // --- Notification SignalR (payload poussù en temps rùel) -------------------
+    // --- Notification SignalR (payload poussÔøΩ en temps rÔøΩel) -------------------
 
     public class NewsletterNotificationDto
     {

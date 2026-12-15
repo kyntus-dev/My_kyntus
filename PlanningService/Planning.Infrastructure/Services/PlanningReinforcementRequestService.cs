@@ -24,13 +24,17 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
         AppDbContext context,
         IHubContext<PlanningHub> hubContext,
         ILogger<PlanningReinforcementRequestService> logger,
-        IPlanningPerimeterResolver perimeter)
+        IPlanningPerimeterResolver perimeter,
+        Microsoft.AspNetCore.Http.IHttpContextAccessor? http = null)
     {
         _context = context;
         _hubContext = hubContext;
         _logger = logger;
         _perimeter = perimeter;
+        _http = http;
     }
+
+    private readonly Microsoft.AspNetCore.Http.IHttpContextAccessor? _http;
 
     public async Task<PlanningReinforcementRequestDto> CreateAsync(
         int createdByUserId, CreatePlanningReinforcementRequestDto dto)
@@ -366,18 +370,21 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
         if (request.Status != PlanningReinforcementRequestStatus.Open)
             throw new InvalidOperationException("Cette demande n'est plus ouverte.");
 
-        var userIds = (dto.UserIds ?? new List<int>()).Where(x => x > 0).Distinct().ToList();
+        // v125 — un créneau par agent (validés en une fois) ; à défaut, le même créneau pour tous.
+        var creneauParAgent = ReinforcementSelection.CreneauxParAgent(dto);
+        var userIds = creneauParAgent.Keys.ToList();
         if (userIds.Count == 0)
             throw new InvalidOperationException("Sélectionnez au moins un volontaire.");
         if (userIds.Count > request.SlotsNeeded)
             throw new InvalidOperationException(
                 $"Maximum {request.SlotsNeeded} poste(s) à pourvoir.");
 
-        var shift = await _context.SubServiceShiftConfigs
-            .FirstOrDefaultAsync(c =>
-                c.Id == dto.ShiftConfigId
-                && c.SubServiceId == request.SubServiceId)
-            ?? throw new InvalidOperationException("Créneau invalide pour cette cellule.");
+        var idsCreneaux = creneauParAgent.Values.Distinct().ToList();
+        var creneaux = await _context.SubServiceShiftConfigs
+            .Where(c => idsCreneaux.Contains(c.Id) && c.SubServiceId == request.SubServiceId)
+            .ToDictionaryAsync(c => c.Id);
+        if (idsCreneaux.Any(idCreneau => !creneaux.ContainsKey(idCreneau)))
+            throw new InvalidOperationException("Créneau invalide pour cette cellule.");
 
         var accepted = request.Volunteers
             .Where(v => v.Status == PlanningReinforcementVolunteerStatus.Accepted)
@@ -396,8 +403,9 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
 
         foreach (var vol in request.Volunteers)
         {
-            if (userIds.Contains(vol.UserId))
+            if (creneauParAgent.TryGetValue(vol.UserId, out var idCreneauAgent))
             {
+                var shift = creneaux[idCreneauAgent];
                 vol.Status = PlanningReinforcementVolunteerStatus.Selected;
                 vol.SelectedAt = DateTime.UtcNow;
                 vol.SelectedShiftConfigId = shift.IsTemplate
@@ -424,10 +432,11 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
 
         foreach (var uid in userIds)
         {
+            var shift = creneaux[creneauParAgent[uid]];
             await NotifyUserAsync(
                 uid,
                 request.WeekCode,
-                $"Vous êtes sélectionné(e) pour le renfort du samedi {request.SaturdayDate:dd/MM} ({shift.Label}).",
+                $"Vous êtes sélectionné(e) pour le renfort du samedi {request.SaturdayDate:dd/MM} ({shift.Label}, {shift.StartTime:HH:mm}).",
                 "/mes-renforts");
         }
 
@@ -737,6 +746,7 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
                     SelectedAt = v.SelectedAt,
                     SelectedShiftConfigId = v.SelectedShiftConfigId,
                     SelectedShiftLabel = v.SelectedShiftConfig?.Label,
+                    SelectedShiftStart = v.SelectedShiftConfig?.StartTime.ToString("HH:mm"),
                     ScheduledHoursWeek = h.Item1,
                     ScheduledHoursMonth = h.Item2
                 };
@@ -792,10 +802,12 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
 
         var roleName = user.Role?.Name;
         if (!KyntusRoleNames.IsSuperviseur(roleName)
-            && !string.Equals(roleName, "Manager", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(roleName, KyntusRoleNames.Manager, StringComparison.OrdinalIgnoreCase)
             && !KyntusRoleNames.IsReferentTechnique(roleName)
             && !KyntusRoleNames.IsChefDeProjet(roleName)
-            && !IsRh(user))
+            && !IsRh(user)
+            // v152 — « Renforts samedi › Modifier » accordé au rôle ou au compte (toujours sur son périmètre).
+            && !await Kyntus.Iam.DroitsAccordes.AccordeAsync(_http?.HttpContext))
         {
             throw new InvalidOperationException("Action réservée au superviseur / manager.");
         }
@@ -861,10 +873,10 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
     }
 
     private static bool IsAdmin(User u) =>
-        string.Equals(u.Role?.Name, "Admin", StringComparison.OrdinalIgnoreCase);
+        string.Equals(u.Role?.Name, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRh(User u) =>
-        string.Equals(u.Role?.Name, "RH", StringComparison.OrdinalIgnoreCase);
+        string.Equals(u.Role?.Name, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
     private static string DisplayName(User? user, int fallbackId)
     {

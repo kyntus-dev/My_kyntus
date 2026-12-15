@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Planning.Application.Abstractions.EmployeeImport;
 using Planning.Infrastructure.Persistence;
 using Planning.Application.DTOs;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.Infrastructure.Services.EmployeeImport;
 
@@ -64,8 +65,8 @@ public class EmployeeImportTemplateBuilder(AppDbContext db, IEmployeeFieldServic
             ["firstName"] = "Mohammed",
             ["lastName"] = "Alami",
             ["password"] = "",
-            ["role"] = roles.FirstOrDefault(r => r.Equals("Pilote", StringComparison.OrdinalIgnoreCase))
-                       ?? roles.FirstOrDefault() ?? "Pilote",
+            ["role"] = roles.FirstOrDefault(r => r.Equals(KyntusRoleNames.Pilote, StringComparison.OrdinalIgnoreCase))
+                       ?? roles.FirstOrDefault() ?? KyntusRoleNames.Pilote,
             ["pole"] = sample.PoleName,
             ["cellule"] = sample.CelluleName,
             ["service"] = sample.ServiceName,

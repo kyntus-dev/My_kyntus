@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HoraireEncadrementDto, SemaineEncadrementDto } from '../../core/models/planning-encadrement.models';
 import {
+  messagePublication,
   PALETTE_ACTIVITES,
   alerteDe,
   couleursActivites,
@@ -13,6 +14,7 @@ import {
   groupePourNouveau,
   libelleHoraire,
   libelleRole,
+  libelleSamedi,
   repartitionGroupes,
   requeteCase,
   texteCase,
@@ -138,5 +140,38 @@ describe('planning de l’encadrement (v100)', () => {
   it('v101 — nom du fichier', () => {
     expect(nomFichierManagerial('Orange › Pôle Équipe', 'S50', 2026)).toBe('planning-managerial_Orange-Pole-Equipe_S50-2026.xlsx');
     expect(nomFichierManagerial('', 'S50', 2026)).toBe('planning-managerial_S50-2026.xlsx');
+  });
+});
+
+describe('v147 — pause, samedi', () => {
+  const h = { id: 1, libelle: 'Matin', debut: '09:00', fin: '19:00', minSemaine: 1, minSamedi: 0, ordre: 0, pause: '13:00' };
+
+  it('affiche l’arrivée et le début de pause', () => {
+    expect(texteCase({ jour: '2026-12-07', horaireId: 1, statut: 'Travail', manuel: false }, new Map([[1, h]]))).toBe('09:00 · pause 13:00');
+  });
+
+  it('contrôle la pause entre l’arrivée et la fin', () => {
+    expect(erreurHoraires([h])).toBeNull();
+    expect(erreurHoraires([{ ...h, pause: '20:00' }])).toContain('pause');
+    expect(erreurHoraires([{ ...h, pause: null }])).toBeNull();
+  });
+
+  it('libellé du samedi', () => {
+    expect(libelleSamedi('Groupe', 2)).toBe('samedi G2');
+    expect(libelleSamedi(null, 1)).toBe('samedi G1');
+    expect(libelleSamedi('Tous', 1)).toBe('tous les samedis');
+    expect(libelleSamedi('TourDeRole', 1)).toBe('samedi à tour de rôle');
+    expect(libelleSamedi('Jamais', 1)).toBe('pas de samedi');
+  });
+});
+
+describe('v151 — message après publication (e-mails)', () => {
+  it('nombre de personnes prévenues par e-mail', () => {
+    expect(messagePublication(3, 3)).toBe('Semaine publiée et envoyée par e-mail à 3 personnes.');
+    expect(messagePublication(1, 2)).toBe('Semaine publiée et envoyée par e-mail à 1 personne (1 sans adresse professionnelle valide).');
+  });
+  it('aucun e-mail : la raison est dite', () => {
+    expect(messagePublication(0, 4)).toContain('Aucun e-mail envoyé');
+    expect(messagePublication(null, 4)).toBe('Semaine publiée.');
   });
 });

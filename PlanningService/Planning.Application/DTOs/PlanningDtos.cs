@@ -126,6 +126,10 @@ public class WeeklyPlanningResponseDto
     /// <summary>v51 : raison du dernier échec de génération (null si la dernière a réussi).</summary>
     public string? GenerationErreur { get; set; }
     public DateTime? GenerationErreurLe { get; set; }
+    /// <summary>v125 : enregistré (compte dans le prévu du tableau de présence), même non envoyé.</summary>
+    public DateTime? EnregistreLe { get; set; }
+    /// <summary>v125 : dernier envoi aux équipes (notifications + e-mails).</summary>
+    public DateTime? EnvoyeLe { get; set; }
     /// <summary>v52 : cellule à plusieurs modes sans plan de modes validé pour cette semaine.</summary>
     public bool ModesEnAttente { get; set; }
 }

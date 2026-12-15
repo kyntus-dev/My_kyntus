@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Abstractions;
 using Planning.Application.Conges;
 using Planning.Application.DTOs;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -146,12 +147,12 @@ public class CongesController(IMediator mediator, IPolicyEvaluator policy, IPlan
     // ── Droits ──────────────────────────────────────────────────────────────────────────────
 
     private static bool EstAdminOuRh(string? role) =>
-        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase);
+        string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
     private async Task<bool> PeutAsync(string action, CancellationToken ct, string? ressource = null)
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         var decision = await policy.EvaluateAsync(
             new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, role, action, "platform", ressource), ct);
         return decision.Allowed;

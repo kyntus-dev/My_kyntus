@@ -263,7 +263,7 @@ export function lignesExportJours(suivis: readonly PointageSuiviDto[]): (string 
     .filter((j) => j.statut !== 'AVenir' && j.statut !== 'Repos')
     .map((j) => [
       s.collaborateur, s.cellule ?? '', j.jour, STATUT_LABELS[j.statut],
-      j.source === 'Regime' ? 'Régime horaire' : j.source === 'Planning' ? 'Planning publié' : j.source === 'PlanningIT' ? 'Planning IT' : '',
+      j.source === 'Regime' ? 'Régime horaire' : j.source === 'Planning' ? 'Planning publié' : j.source === 'PlanningIT' ? 'Planning IT' : j.source === 'PlanningManagerial' ? 'Planning managérial' : '',
       j.planning ?? '', j.arrivee ?? '', j.depart ?? '', j.pointages.length, j.pointages.join(' '),
       formatDuree(j.pauseMinutes), formatDuree(j.pauseAutoriseeMinutes),
       formatDuree(j.retardEntreeMinutes), formatDuree(j.retardPauseMinutes), formatDuree(j.retardTotalMinutes),
@@ -324,4 +324,14 @@ export function filtrerJours(jours: readonly PointageJourDto[], filtre: FiltreJo
     case 'manquants': return jours.filter((j) => j.statut === 'PointageManquant');
     default: return [...jours];
   }
+}
+
+/**
+ * v154 — Nom de régime horaire à afficher sous un nom ou dans un titre : le régime par défaut
+ * (« Standard 8h40 / vendredi 7h40 ») n'est jamais affiché ; les autres régimes le restent.
+ */
+export function regimeAffiche(nom: string | null | undefined): string | null {
+  const n = (nom ?? '').trim();
+  if (!n || /^standard\b/i.test(n)) return null;
+  return n;
 }

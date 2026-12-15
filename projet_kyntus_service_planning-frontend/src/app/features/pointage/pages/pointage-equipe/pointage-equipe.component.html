@@ -89,7 +89,7 @@
                 <td data-label="Collaborateur">
                   <a [routerLink]="['/pointage/collaborateurs', l.userId]">{{ l.collaborateur }}</a>
                   @if (!l.relie) { <span class="ku-chip ku-chip--warn pe-badge" title="Aucun badge de pointeuse relié">non relié</span> }
-                  @if (l.regime) { <small class="ku-muted pe-regime">{{ l.regime }}</small> }
+                  @if (regimeAffiche(l.regime); as r) { <small class="ku-muted pe-regime">{{ r }}</small> }
                 </td>
                 <td data-label="Cellule" class="ku-muted">{{ l.cellule || '—' }}</td>
                 <td data-label="Production" class="is-num">

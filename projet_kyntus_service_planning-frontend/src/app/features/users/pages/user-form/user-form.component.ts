@@ -90,6 +90,7 @@ import {
   isChefDeProjetRole,
   isPiloteRole,
   isEquipeItRole,
+  exigeSuperviseurDesigne,
   type OrgRoleAssignmentDepth,
 } from '../../../../core/org/org-role-assignment';
 import {
@@ -1115,6 +1116,32 @@ export class UserFormComponent implements OnInit, OnDestroy {
     ];
   }
 
+  /**
+   * v145 — Qualiticien / formateur : pas d'affectation saisie ici, mais un superviseur à désigner
+   * (au choix parmi tous les superviseurs actifs) ; il voit la personne et valide ses demandes.
+   */
+  get showSuperviseurDesigne(): boolean {
+    return exigeSuperviseurDesigne(this.selectedRoleName) && !this.isOrgReadyForResponsables;
+  }
+
+  get superviseursDesignables(): { userId: string; displayName: string }[] {
+    const employes = this.orgOverview?.employees ?? [];
+    const liste = employes
+      .filter((e) => e.isActive !== false && isSuperviseurRole(String(e.role ?? '')))
+      .map((e) => ({ userId: e.id, displayName: employeeDisplayName(employes, e.id) }));
+    const actuel = this.form.superviseurId.trim();
+    if (actuel && !liste.some((s) => s.userId === actuel)) {
+      liste.push({ userId: actuel, displayName: employeeDisplayName(employes, actuel) || 'Superviseur actuel' });
+    }
+    return liste.sort((a, b) => a.displayName.localeCompare(b.displayName, 'fr'));
+  }
+
+  patchSuperviseurDesigne(userId: string): void {
+    this.form.superviseurId = userId;
+    this.touchDraft();
+    this.cdr.detectChanges();
+  }
+
   get isOrgReadyForResponsables(): boolean {
     if (this.isSupportMode || this.showSupportAssignmentBlock || this.showOperationalManagerBlock) {
       return false;
@@ -2052,6 +2079,12 @@ export class UserFormComponent implements OnInit, OnDestroy {
   }
 
   private validateResponsables(): string | null {
+    // v145 : qualiticien / formateur — superviseur désigné obligatoire.
+    if (this.showSuperviseurDesigne) {
+      return this.form.superviseurId.trim()
+        ? null
+        : 'Désignez le superviseur : il verra cette personne dans son périmètre et validera ses demandes.';
+    }
     if (!this.isOrgReadyForResponsables) return null;
     if (isPiloteRole(this.selectedRoleName)) {
       if (this.chefDeProjetOptions.length > 0 && !this.form.chefDeProjetId.trim()) {

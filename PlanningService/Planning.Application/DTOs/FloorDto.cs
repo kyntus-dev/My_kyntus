@@ -1,7 +1,7 @@
 namespace Planning.Application.DTOs;
 
 /// <summary>
-/// DTO pour créer un nouvel étage
+/// DTO pour crÃ©er un nouvel Ã©tage
 /// </summary>
 public class CreateFloorDto
 {
@@ -11,7 +11,7 @@ public class CreateFloorDto
 }
 
 /// <summary>
-/// DTO pour mettre à jour un étage
+/// DTO pour mettre Ã  jour un Ã©tage
 /// </summary>
 public class UpdateFloorDto
 {
@@ -21,7 +21,7 @@ public class UpdateFloorDto
 }
 
 /// <summary>
-/// DTO de réponse pour un étage
+/// DTO de rÃ©ponse pour un Ã©tage
 /// </summary>
 public class FloorDto
 {
@@ -29,11 +29,11 @@ public class FloorDto
     public string Name { get; set; } = string.Empty;
     public int FloorNumber { get; set; }
     public string? Description { get; set; }
-    public int ServicesCount { get; set; } // Nombre de services dans cet étage
+    public int ServicesCount { get; set; } // Nombre de services dans cet Ã©tage
 }
 
 /// <summary>
-/// DTO de réponse détaillée avec les services
+/// DTO de rÃ©ponse dÃ©taillÃ©e avec les services
 /// </summary>
 public class FloorDetailDto
 {

@@ -1,7 +1,7 @@
 const { verifyKyntusToken, extractKyntusClaims } = require("./kyntusJwt");
 const { hasKcqRole } = require("./kcqRoles");
 const { resolveCurrentUser, listAllowedPilotIds } = require("../services/directorySync");
-const { adminRestriction } = require("./adminRestrictions");
+const { adminRestriction, estAdmin } = require("./adminRestrictions");
 
 async function auth(req, res, next) {
   try {
@@ -14,11 +14,19 @@ async function auth(req, res, next) {
     // v60 — Fonctionnalité retirée par le Super Admin à cet administrateur : refus (403).
     const retiree = await adminRestriction(req, claims, raw);
     if (retiree) {
-      return res.status(403).json({
-        code: "ADMIN_RESTRICTED",
-        action: retiree,
-        message: "Cette fonctionnalité vous a été retirée par le Super Admin.",
-      });
+      return res.status(403).json(
+        estAdmin(claims)
+          ? {
+              code: "ADMIN_RESTRICTED",
+              action: retiree,
+              message: "Cette fonctionnalité vous a été retirée par le Super Admin.",
+            }
+          : {
+              code: "ACCESS_REVOKED",
+              action: retiree,
+              message: "Cette fonctionnalité vous a été retirée (Accès par rôle / Accès par compte).",
+            }
+      );
     }
     const { doc, mapped, scope } = await resolveCurrentUser(claims, raw);
 

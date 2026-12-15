@@ -1333,6 +1333,9 @@ public sealed partial class DirectoryWriteService(
     {
         var trimmedId = nodeId.Trim();
         var trimmedName = name.Trim();
+        // v120 : le parent accompagne le renommage — sans lui, Planning ignorait le nouveau nom des cellules
+        // et des services (l'affichage restait sur l'ancien nom jusqu'à une synchronisation manuelle).
+        string? parentId = null;
         switch (level)
         {
             case DomainNodeLevel.Pole:
@@ -1347,6 +1350,7 @@ public sealed partial class DirectoryWriteService(
                 var row = await db.OrgCellules.FirstOrDefaultAsync(c => c.Id == trimmedId, ct);
                 if (row is null) return false;
                 row.Name = trimmedName;
+                parentId = row.PoleId;
                 break;
             }
             case DomainNodeLevel.Service:
@@ -1354,6 +1358,7 @@ public sealed partial class DirectoryWriteService(
                 var row = await db.OrgServices.FirstOrDefaultAsync(s => s.Id == trimmedId, ct);
                 if (row is null) return false;
                 row.Name = trimmedName;
+                parentId = row.CelluleId;
                 break;
             }
             default:
@@ -1365,6 +1370,7 @@ public sealed partial class DirectoryWriteService(
             NodeId = trimmedId,
             Name = trimmedName,
             Level = MessagingEnumMapper.ToMessage(level),
+            ParentNodeId = parentId,
         }, aggregateId: trimmedId, ct: ct);
         await PersistAndInvalidateAsync(ct);
         return true;

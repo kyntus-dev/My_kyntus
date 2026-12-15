@@ -5,37 +5,37 @@ namespace Planning.Application.Abstractions;
 public interface ISubServiceService
 {
     /// <summary>
-    /// Récupérer tous les sous-services
+    /// RÃ©cupÃ©rer tous les sous-services
     /// </summary>
     Task<List<SubServiceDto>> GetAllSubServicesAsync();
 
     /// <summary>
-    /// Récupérer les sous-services d'un service spécifique
+    /// RÃ©cupÃ©rer les sous-services d'un service spÃ©cifique
     /// </summary>
     Task<List<SubServiceDto>> GetSubServicesByServiceIdAsync(int serviceId);
 
     /// <summary>
-    /// Récupérer un sous-service par ID
+    /// RÃ©cupÃ©rer un sous-service par ID
     /// </summary>
     Task<SubServiceDto?> GetSubServiceByIdAsync(int id);
 
     /// <summary>
-    /// Récupérer un sous-service avec ses employés
+    /// RÃ©cupÃ©rer un sous-service avec ses employÃ©s
     /// </summary>
     Task<SubServiceDetailDto?> GetSubServiceWithEmployeesAsync(int id);
 
     /// <summary>
-    /// Récupérer les employés d'un sous-service
+    /// RÃ©cupÃ©rer les employÃ©s d'un sous-service
     /// </summary>
     Task<List<UserSimpleDto>> GetEmployeesBySubServiceAsync(int id);
 
     /// <summary>
-    /// Créer un nouveau sous-service
+    /// CrÃ©er un nouveau sous-service
     /// </summary>
     Task<SubServiceDto> CreateSubServiceAsync(CreateSubServiceDto dto);
 
     /// <summary>
-    /// Mettre à jour un sous-service
+    /// Mettre Ã  jour un sous-service
     /// </summary>
     Task<SubServiceDto?> UpdateSubServiceAsync(int id, UpdateSubServiceDto dto);
 
@@ -45,12 +45,12 @@ public interface ISubServiceService
     Task<bool> DeleteSubServiceAsync(int id);
 
     /// <summary>
-    /// Vérifier si un sous-service existe
+    /// VÃ©rifier si un sous-service existe
     /// </summary>
     Task<bool> SubServiceExistsAsync(int id);
 
     /// <summary>
-    /// Vérifier si le code du sous-service est unique
+    /// VÃ©rifier si le code du sous-service est unique
     /// </summary>
     Task<bool> IsCodeUniqueAsync(string code, int? excludeId = null);
 }

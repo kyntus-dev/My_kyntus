@@ -3,6 +3,7 @@ using Kyntus.Identity.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Presence;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -30,11 +31,13 @@ public sealed class PresencesController(IPresenceService presences, IPolicyEvalu
 
     /// <summary>Tableau du <paramref name="du"/> au <paramref name="au"/> (31 jours au plus).</summary>
     [HttpGet]
-    public async Task<ActionResult<PresenceGrilleDto>> Grille([FromQuery] DateOnly? du, [FromQuery] DateOnly? au, CancellationToken ct)
+    public async Task<ActionResult<PresenceGrilleDto>> Grille([FromQuery] DateOnly? du, [FromQuery] DateOnly? au, [FromQuery] string? vue, CancellationToken ct)
     {
         if (!await PeutAsync(CapVoir, ct)) return Forbid();
         var (d, a) = PeriodeParDefaut(du, au);
-        var result = await presences.GetGrilleAsync(await ViewerAsync(ct), d, a, await PeutAsync(CapAgir, ct), ct);
+        // v140 : « vue=tableau » = écran Tableau des présences (consultation étendue des chefs de projet et superviseurs).
+        var result = await presences.GetGrilleAsync(await ViewerAsync(ct), d, a, await PeutAsync(CapAgir, ct), ct,
+            vueTableau: string.Equals(vue, "tableau", StringComparison.OrdinalIgnoreCase));
         return result is null ? NotFound(new { message = "Compte introuvable dans le Planning." }) : Ok(result);
     }
 
@@ -73,7 +76,7 @@ public sealed class PresencesController(IPresenceService presences, IPolicyEvalu
 
     private async Task<bool> PeutAsync(string action, CancellationToken ct)
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         var decision = await policy.EvaluateAsync(new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, role, action, "platform"), ct);
         return decision.Allowed;
     }
@@ -84,7 +87,7 @@ public sealed class PresencesController(IPresenceService presences, IPolicyEvalu
     /// </summary>
     private async Task<bool> PorteeGlobaleAsync(string action, CancellationToken ct)
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         var decision = await policy.EvaluateAsync(
             new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, role, action, "platform", "toute-l-entreprise"), ct);
         return decision.Allowed;
@@ -93,8 +96,8 @@ public sealed class PresencesController(IPresenceService presences, IPolicyEvalu
     private async Task<PresenceViewer> ViewerAsync(CancellationToken ct)
     {
         var role = User.GetAuthRole();
-        var global = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-                     || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase)
+        var global = string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+                     || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase)
                      || await PorteeGlobaleAsync(CapVoir, ct);
         // v61 : rubrique « Présences des superviseurs et référents » (Consulter / Modifier), réglée dans Accès par rôle.
         // v62 : évalué aussi pour RH, Admin et portée globale (listes Superviseurs / Référents proposées).

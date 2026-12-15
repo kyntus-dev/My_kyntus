@@ -1,7 +1,7 @@
 <div class="ku-page pt">
   <header class="ku-hero">
     <div>
-      <p class="ku-hero-eyebrow">Pointage{{ data()?.regime ? ' · Régime « ' + data()!.regime + ' »' : '' }}</p>
+      <p class="ku-hero-eyebrow">Pointage{{ regimeAffiche(data()?.regime) ? ' · Régime « ' + regimeAffiche(data()?.regime) + ' »' : '' }}</p>
       <h1 class="ku-hero-title">{{ titre() }}</h1>
       <p class="ku-hero-sub">
         {{ data()?.collaborateur ?? '' }}{{ data()?.cellule ? ' — ' + data()!.cellule : '' }}
@@ -219,7 +219,7 @@
                         } @else { <p class="ku-muted">Aucun pointage.</p> }
                       </div>
                       <dl class="pt-detail-facts">
-                        <div><dt>Prévu</dt><dd>{{ j.planning ? j.planning + (j.source === 'Regime' ? ' (régime)' : j.source === 'PlanningIT' ? ' (planning IT)' : ' (planning)') : 'Aucun planning' }}</dd></div>
+                        <div><dt>Prévu</dt><dd>{{ j.planning ? j.planning + (j.source === 'Regime' ? ' (régime)' : j.source === 'PlanningIT' ? ' (planning IT)' : j.source === 'PlanningManagerial' ? ' (planning managérial)' : ' (planning)') : 'Aucun planning' }}</dd></div>
                         <div><dt>Arrivée / départ</dt><dd>{{ j.arrivee ?? '—' }} → {{ j.depart ?? '—' }}</dd></div>
                         <div><dt>Retard d’entrée</dt><dd [class.ku-neg]="j.retardEntreeMinutes > 0">{{ formatDuree(j.retardEntreeMinutes) }}</dd></div>
                         <div><dt>Retard pause</dt><dd [class.ku-neg]="j.retardPauseMinutes > 0">{{ formatDuree(j.retardPauseMinutes) }}</dd></div>

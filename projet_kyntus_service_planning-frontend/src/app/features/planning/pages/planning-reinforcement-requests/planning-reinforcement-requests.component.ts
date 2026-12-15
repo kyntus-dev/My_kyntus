@@ -15,6 +15,13 @@ import {
   getIsoWeekMonday,
 } from '../../utils/week-code.util';
 import { PlatformAccessService } from '../../../../core/platform-access/platform-access.service';
+import {
+  creneauParDefaut,
+  lireRepartition,
+  suiviRepartition,
+  type BesoinHeure,
+  type CreneauRenfort,
+} from '../../lib/renfort-creneaux.util';
 
 function apiMessage(err: unknown): string {
   const e = err as { error?: { message?: string } | string; message?: string };
@@ -83,8 +90,12 @@ export class PlanningReinforcementRequestsComponent implements OnInit {
   detail: any | null = null;
   detailLoading = false;
   selectedUserIds = new Set<number>();
-  shiftOptions: { id: number; label: string; workHours: number }[] = [];
+  shiftOptions: CreneauRenfort[] = [];
   selectedShiftId: number | null = null;
+  /** v125 — créneau choisi pour chaque agent coché (validés en une fois). */
+  creneauParAgent = new Map<number, number>();
+  /** v125 — répartition demandée, lue dans le motif de la demande (« 8h : 2 9h : 2 … »). */
+  besoins: BesoinHeure[] = [];
   selecting = false;
 
   readonly formatWeekLabel = formatWeekLabel;
@@ -303,26 +314,21 @@ export class PlanningReinforcementRequestsComponent implements OnInit {
     this.detail = null;
     this.selectedUserIds = new Set();
     this.selectedShiftId = null;
+    this.creneauParAgent = new Map();
+    this.shiftOptions = [];
     this.planning.getReinforcementRequest(id, this.authUserId).subscribe({
       next: (d) => {
         this.detail = d;
+        this.besoins = lireRepartition(d.reason);
         this.detailLoading = false;
         const weekCode = d.weekCode || toIsoWeekCode(getIsoWeekMonday(new Date(d.saturdayDate)));
         this.planning.getShiftTemplate(d.subServiceId).subscribe({
           next: (cfg) => {
-            this.shiftOptions = (cfg?.shifts ?? []).map((s: any) => ({
-              id: s.id,
-              label: `${s.label} (${s.startTime})`,
-              workHours: s.workHours ?? 8,
-            }));
+            this.shiftOptions = this.versCreneaux(cfg?.shifts);
             if (!this.shiftOptions.length) {
               this.planning.getShiftConfigsForSaturday(d.subServiceId, weekCode).subscribe({
                 next: (shifts) => {
-                  this.shiftOptions = (shifts ?? []).map((s: any) => ({
-                    id: s.id,
-                    label: `${s.label} (${s.startTime})`,
-                    workHours: s.workHours ?? 8,
-                  }));
+                  this.shiftOptions = this.versCreneaux(shifts);
                   this.selectedShiftId = this.shiftOptions[0]?.id ?? null;
                   this.cdr.detectChanges();
                 },
@@ -359,6 +365,7 @@ export class PlanningReinforcementRequestsComponent implements OnInit {
         if (!this.detail || this.detail.id !== id) return;
         this.detail = d;
         this.selectedUserIds = new Set();
+        this.creneauParAgent = new Map();
         this.cdr.detectChanges();
       },
       error: () => this.cdr.detectChanges(),
@@ -368,39 +375,85 @@ export class PlanningReinforcementRequestsComponent implements OnInit {
   toggleSelect(userId: number): void {
     if (!this.detail || this.detail.status !== 'Open') return;
     const next = new Set(this.selectedUserIds);
-    if (next.has(userId)) next.delete(userId);
-    else {
+    const creneaux = new Map(this.creneauParAgent);
+    if (next.has(userId)) {
+      next.delete(userId);
+      creneaux.delete(userId);
+    } else {
       if (next.size >= (this.detail.slotsNeeded ?? 1)) {
         this.toast = `Maximum ${this.detail.slotsNeeded} poste(s).`;
         return;
       }
       next.add(userId);
+      const propose = creneauParDefaut(this.shiftOptions, this.besoins, [...creneaux.values()]);
+      if (propose != null) creneaux.set(userId, propose);
     }
     this.selectedUserIds = next;
+    this.creneauParAgent = creneaux;
+  }
+
+  /** v125 — Tout cocher : les volontaires disponibles, jusqu'au nombre de postes, chacun sur son créneau. */
+  toutRetenir(d: any): void {
+    for (const v of this.acceptedVolunteers(d)) {
+      if (this.selectedUserIds.size >= (d.slotsNeeded ?? 1)) break;
+      if (!this.selectedUserIds.has(v.userId)) this.toggleSelect(v.userId);
+    }
+  }
+
+  choisirCreneau(userId: number, idCreneau: number | null): void {
+    const creneaux = new Map(this.creneauParAgent);
+    if (idCreneau == null) creneaux.delete(userId);
+    else creneaux.set(userId, Number(idCreneau));
+    this.creneauParAgent = creneaux;
+  }
+
+  creneauDe(userId: number): number | null {
+    return this.creneauParAgent.get(userId) ?? null;
+  }
+
+  private heuresCreneau(v: any): number {
+    if (this.selectedUserIds.has(v.userId)) {
+      return this.shiftOptions.find((s) => s.id === this.creneauParAgent.get(v.userId))?.workHours ?? 0;
+    }
+    return 0;
   }
 
   projectedWeek(v: any): number {
-    const base = Number(v.scheduledHoursWeek ?? 0);
-    const shiftH =
-      this.shiftOptions.find((s) => s.id === this.selectedShiftId)?.workHours ?? 8;
-    return this.selectedUserIds.has(v.userId) ? base + shiftH : base;
+    return Number(v.scheduledHoursWeek ?? 0) + this.heuresCreneau(v);
   }
 
   projectedMonth(v: any): number {
-    const base = Number(v.scheduledHoursMonth ?? 0);
-    const shiftH =
-      this.shiftOptions.find((s) => s.id === this.selectedShiftId)?.workHours ?? 8;
-    return this.selectedUserIds.has(v.userId) ? base + shiftH : base;
+    return Number(v.scheduledHoursMonth ?? 0) + this.heuresCreneau(v);
+  }
+
+  /** v125 — « 8h : 1/2 » … pour suivre la répartition demandée pendant le choix. */
+  suiviRepartition(): { heure: number; pris: number; demande: number | null }[] {
+    return suiviRepartition(this.shiftOptions, this.besoins, [...this.creneauParAgent.values()]);
+  }
+
+  creneauxManquants(): number {
+    return [...this.selectedUserIds].filter((id) => !this.creneauParAgent.has(id)).length;
+  }
+
+  private versCreneaux(shifts: any[] | null | undefined): CreneauRenfort[] {
+    return (shifts ?? [])
+      .map((s: any) => ({
+        id: s.id,
+        start: String(s.startTime ?? '').slice(0, 5),
+        label: `${String(s.startTime ?? '').slice(0, 5)} · ${s.label}`,
+        workHours: s.workHours ?? 8,
+      }))
+      .sort((a, b) => a.start.localeCompare(b.start));
   }
 
   async confirmSelect(): Promise<void> {
-    if (!this.detail || !this.selectedShiftId || this.selectedUserIds.size === 0) {
-      this.toast = 'Sélectionnez des volontaires et un créneau.';
+    if (!this.detail || this.selectedUserIds.size === 0 || this.creneauxManquants() > 0) {
+      this.toast = 'Cochez les volontaires retenus et choisissez un créneau pour chacun.';
       return;
     }
     const ok = await this.confirmService.confirm({
       title: 'Valider le renfort',
-      message: `Affecter ${this.selectedUserIds.size} agent(s) sur ce samedi sans modifier la rotation ?`,
+      message: `Affecter ${this.selectedUserIds.size} agent(s) sur ce samedi, chacun sur son créneau, sans modifier la rotation ?`,
       confirmLabel: 'Valider',
       cancelLabel: 'Annuler',
       variant: 'default',
@@ -410,7 +463,11 @@ export class PlanningReinforcementRequestsComponent implements OnInit {
     this.planning
       .selectReinforcementVolunteers(this.detail.id, this.authUserId, {
         userIds: [...this.selectedUserIds],
-        shiftConfigId: this.selectedShiftId,
+        shiftConfigId: this.creneauParAgent.get([...this.selectedUserIds][0]) ?? 0,
+        affectations: [...this.selectedUserIds].map((userId) => ({
+          userId,
+          shiftConfigId: this.creneauParAgent.get(userId)!,
+        })),
       })
       .subscribe({
         next: () => {

@@ -232,6 +232,8 @@ public static class AdminRestrictionExtensions
         services.AddMemoryCache();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpMessageHandlerBuilderFilter, KyntusInternalHopHandlerFilter>());
         services.TryAddTransient<ActingSuperAdminHeaderHandler>();
+        // v152 — « Accorder » dans Accès par rôle / par compte ouvre aussi les API aux rôles écrits en dur.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, DroitAccordeAuthorizationHandler>());
 
         if (useDirectoryHttp)
         {
@@ -246,6 +248,13 @@ public static class AdminRestrictionExtensions
                 })
                 .AddHttpMessageHandler<DirectoryForwardAuthorizationHandler>();
             services.TryAddScoped<IAdminRestrictionProvider>(sp => sp.GetRequiredService<DirectoryHttpAdminRestrictionProvider>());
+            services.AddHttpClient<DirectoryHttpDroitsAccordesProvider>(c =>
+                {
+                    c.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
+                    c.Timeout = TimeSpan.FromSeconds(2);
+                })
+                .AddHttpMessageHandler<DirectoryForwardAuthorizationHandler>();
+            services.TryAddScoped<IDroitsAccordesProvider>(sp => sp.GetRequiredService<DirectoryHttpDroitsAccordesProvider>());
         }
 
         return services;

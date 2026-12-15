@@ -41,6 +41,8 @@ import {
   FILTRES_VIDES,
   ROLES_PRESENCE,
   correspondRolePresence,
+  estQualiticien,
+  estFormateurPresence,
   TYPES_CONTRAT,
   estEncadrement as estEncadrementRole,
   estReferentTechnique,
@@ -49,6 +51,7 @@ import {
   enteteJour,
   familleCode,
   filtrerAgents,
+  TABLEAU_MASQUE_ENCADREMENT_NON_PLACE,
   trierAgents,
   TRIS_PRESENCE,
   formatMinutes,
@@ -56,6 +59,7 @@ import {
   periodePaie,
   raisonCaseVide,
   estHorsContrat,
+  mentionSortie,
   ymd,
 } from '../lib/presence.util';
 
@@ -164,6 +168,8 @@ export class PresencesTableauComponent implements OnInit {
   /** v61 : case non modifiable : agent en formation (équipe formation) ou encadrement en consultation seule. */
   verrouillee(a: PresenceAgentDto): boolean {
     if (!this.data()?.peutModifier) return true;
+    // v140 : agent hors du périmètre (tableau étendu d'un chef de projet ou superviseur) : consultation seule.
+    if (a.modifiable === false) return true;
     if (a.enFormation && !this.saisieFormation()) return true;
     return this.filtreEncadrement() && estEncadrementRole(a.role) && !this.encadrementModifiable();
   }
@@ -177,6 +183,7 @@ export class PresencesTableauComponent implements OnInit {
 
   readonly decalage = signal(0);
   readonly periode = computed(() => periodePaie(new Date(), this.decalage()));
+  readonly mentionSortie = mentionSortie;
   readonly data = signal<PresenceGrilleDto | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -212,7 +219,8 @@ export class PresencesTableauComponent implements OnInit {
   /** Activité d'un agent : celle de son pôle ; v46 : un agent en formation sans pôle relève de Formation & Qualité. */
   readonly activiteDuPole = (poleId: string | null, agent?: PresenceAgentDto): string | null =>
     (poleId ? this.activiteParPole().get(poleId) ?? null : null)
-    ?? (agent?.enFormation ? this.activiteFormation() : null);
+    // v150 : qualiticiens et formateurs sans pôle relèvent aussi de Formation & Qualité (filtre « Activité »).
+    ?? (agent?.enFormation || estQualiticien(agent?.role) || estFormateurPresence(agent?.role) ? this.activiteFormation() : null);
 
   readonly options = computed(() => {
     const agents = this.data()?.agents ?? [];
@@ -224,7 +232,8 @@ export class PresencesTableauComponent implements OnInit {
     // v58 : l'organisation fait foi — pas de doublon, hiérarchie respectée, rien qui n'existe plus.
     // v61 : périmètre limité (RP, superviseur…) : seulement ses contrats, pôles et cellules ; les
     // superviseurs et référents qu'il voit y ajoutent les niveaux de leurs agents.
-    const toutes = this.data()?.toutesActivites ?? true;
+    // v140 : consultation étendue : tous les contrats, pôles et cellules proposés.
+    const toutes = (this.data()?.toutesActivites ?? true) || this.data()?.consultationEtendue === true;
     const encadrants = agents.filter((a) => estEncadrementRole(a.role));
     const polesEncadrants = (filtre: (a: PresenceAgentDto) => boolean) => encadrants.filter(filtre)
       .flatMap((a) => (a.poleIdsEncadres ?? []).map((id) => this.activiteDuPole(id)));
@@ -270,8 +279,10 @@ export class PresencesTableauComponent implements OnInit {
       // v98 : le tableau principal ne contient que des agents. Superviseurs et référents techniques
       // ne sont plus mêlés à eux pour personne (auparavant seul le chef de projet en était préservé) :
       // ils restent consultables par les listes « Superviseurs » et « Référents techniques ».
+      // v148 : le filtre « Rôle » décide seul : superviseurs et référents affichés même sans cellule
+      // (Admin / RH : tous ; RP / superviseur : ceux de son périmètre, envoyés par le serveur).
       filtrerAgents(this.data()?.agents ?? [], this.filtres(), this.activiteDuPole, true,
-        this.data()?.toutesActivites === true),
+        TABLEAU_MASQUE_ENCADREMENT_NON_PLACE),
       this.filtres().tri));
   readonly tris = TRIS_PRESENCE;
   /**
@@ -384,7 +395,7 @@ export class PresencesTableauComponent implements OnInit {
     this.error.set(null);
     this.evp.set(null);
     this.saisies.set(null);
-    this.svc.grille(du, au).subscribe({
+    this.svc.grille(du, au, 'tableau').subscribe({
       next: (d) => {
         this.data.set(d);
         this.loading.set(false);
@@ -450,6 +461,7 @@ export class PresencesTableauComponent implements OnInit {
 
   ouvrir(a: PresenceAgentDto, j: PresenceJourDto): void {
     if (estHorsContrat(j)) return; // v64 : hors contrat, aucune saisie (refusée aussi côté serveur).
+    if (a.modifiable === false) return; // v140 : hors périmètre, consultation seule (refusée aussi côté serveur).
     const code = j.auto ? null : j.code;
     const mode: Edition['mode'] = code === null ? 'auto' : code === 'P' ? 'present' : code === 'FOR' ? 'formation' : 'absent';
     this.edition.set({

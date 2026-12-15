@@ -8,6 +8,7 @@ using Planning.Application.Abstractions;
 using Planning.Application.Abstractions.EmployeeImport;
 using Planning.Application.DTOs;
 using Planning.Application.Users;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -27,8 +28,8 @@ public class UsersController(
     /// <summary>Droit « rh.affectations » (Accès par rôle / par compte) ; l'Admin l'a toujours.</summary>
     private async Task<bool> PeutReaffecterAsync(string verbe, CancellationToken ct)
     {
-        var role = User.GetAuthRole() ?? "Employee";
-        if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)) return true;
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
+        if (string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)) return true;
         var decision = await policyEvaluator.EvaluateAsync(
             new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, role, $"rh.affectations.{verbe}", "platform"), ct);
         return decision.Allowed;
@@ -41,8 +42,8 @@ public class UsersController(
     /// </summary>
     private async Task<ReaffectationAuteur> AuteurReaffectationAsync(CancellationToken ct, string droit = "rh.affectations")
     {
-        var role = User.GetAuthRole() ?? "Employee";
-        var admin = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
+        var admin = string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase);
         var rh = IsHrOrAdmin(role);
         // v29 : la réaffectation est ouverte à toute l'entreprise (tous les agents, tous les périmètres)
         // pour qui a le droit ; l'activation des comptes suit le périmètre d'« Accès par rôle ».
@@ -66,8 +67,8 @@ public class UsersController(
     /// <summary>Droit « rh.activation » (v26) : désactiver / réactiver les comptes de son périmètre.</summary>
     private async Task<bool> PeutActiverAsync(string verbe, CancellationToken ct)
     {
-        var role = User.GetAuthRole() ?? "Employee";
-        if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)) return true;
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
+        if (string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)) return true;
         var decision = await policyEvaluator.EvaluateAsync(
             new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, role, $"rh.activation.{verbe}", "platform"), ct);
         return decision.Allowed;
@@ -151,7 +152,7 @@ public class UsersController(
 
     private async Task<ActionResult?> DenyUnlessCanManageUsersAsync()
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         if (IsHrOrAdmin(role))
             return null;
 
@@ -228,16 +229,16 @@ public class UsersController(
         string.Equals(role?.Trim(), KyntusAdminClaims.AdminRole, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsHrOrAdmin(string role) =>
-        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase);
+        string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsScopedManager(string role) =>
-        string.Equals(role, "Superviseur", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "Coach", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "RP", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "Chef de projet", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "Référent technique", StringComparison.OrdinalIgnoreCase);
+        string.Equals(role, KyntusRoleNames.Superviseur, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Manager, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Coach, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Rp, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.ChefDeProjet, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.ReferentTechnique, StringComparison.OrdinalIgnoreCase);
 
     private bool IsHrOrAdminConnected() =>
         IsHrOrAdmin(User.GetAuthRole() ?? string.Empty);
@@ -317,7 +318,7 @@ public class UsersController(
     }
 
     [HttpGet("managers-by-subservice/{subServiceId}")]
-    [RolesKyntus("Admin", "RH", "Manager")]
+    [RolesKyntus(KyntusRoleNames.Admin, KyntusRoleNames.Rh, KyntusRoleNames.Manager)]
     public async Task<ActionResult<List<UserDto>>> GetManagersBySubService(int subServiceId, CancellationToken ct)
     {
         var users = await mediator.Send(new GetManagersBySubServiceQuery(subServiceId), ct);
@@ -333,7 +334,7 @@ public class UsersController(
     }
 
     [HttpPut("{id}/new-employee")]
-    [RolesKyntus("Admin", "RH", "Manager")]
+    [RolesKyntus(KyntusRoleNames.Admin, KyntusRoleNames.Rh, KyntusRoleNames.Manager)]
     public async Task<IActionResult> SetNewEmployeeStatus(int id, [FromBody] SetNewEmployeeDto dto, CancellationToken ct)
     {
         var result = await mediator.Send(new SetNewEmployeeStatusCommand(id, dto), ct);
@@ -639,7 +640,7 @@ public class UsersController(
         if (dto.Level is < 1 or > 3)
             return BadRequest(new { message = "Niveau contractuel invalide (1-3)." });
 
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         var subjectId = User.GetSubjectId() ?? Guid.Empty;
         var hasIdentity = subjectId != Guid.Empty
             || User.GetAuthUserId() is > 0

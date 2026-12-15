@@ -295,7 +295,7 @@
       [disabled]="selectedCount === 0 || validatingBulk"
       (click)="validateSelected()">
       <app-lucide-icon [icon]="icons.check" className="w-4 h-4" />
-      {{ validatingBulk ? 'Validation…' : (selectedCount > 0 ? 'Valider la sélection (' + selectedCount + ')' : 'Valider la sélection') }}
+      {{ validatingBulk ? 'Validation et envoi…' : (selectedCount > 0 ? 'Valider et envoyer (' + selectedCount + ')' : 'Valider et envoyer') }}
     </button>
   </div>
   <div class="pv-layout" *ngIf="!loading">

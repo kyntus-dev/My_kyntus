@@ -93,6 +93,10 @@ public partial class PlanningService
             await _context.SaveChangesAsync(ct);
         }
 
+        // v131 — Planning saisi à la main (Facturation) : un jour sans journée est un OFF voulu, rien n'est ajouté.
+        if (await Planning.Infrastructure.Services.PlanningManuel.PlanningManuelEquipes.EstManuelAsync(_context, celluleId, ct))
+            return sortants.Count;
+
         // 2. Agents arrivés : ajoutés aux jours à venir où ils n'ont encore aucune journée.
         var employes = await _context.Users
             .AsNoTracking()

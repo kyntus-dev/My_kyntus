@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Planning.Application.Users;
 using Planning.Infrastructure.Services;
 
 namespace Planning.API.Controllers;
@@ -18,7 +19,7 @@ public sealed class MotDePasseController(
 {
     private const string Reponse =
         "Si cette adresse correspond à un compte actif, un nouveau mot de passe vient d'y être envoyé. "
-        + "Pensez à regarder vos indésirables.";
+        + "Pensez à regarder vos indésirables. Une seule demande toutes les 5 minutes par adresse.";
 
     [HttpPost("oublie")]
     public async Task<IActionResult> Oublie([FromBody] MotDePasseOublieRequest? body, CancellationToken ct)
@@ -27,7 +28,10 @@ public sealed class MotDePasseController(
         {
             await service.DemanderAsync(
                 body?.Email,
-                HttpContext.Connection.RemoteIpAddress?.ToString(),
+                // Adresse réelle du poste (X-Forwarded-For), pas celle de la passerelle.
+                LimiteDemandesMotDePasse.AdresseDuPoste(
+                    Request.Headers["X-Forwarded-For"].ToString(),
+                    HttpContext.Connection.RemoteIpAddress?.ToString()),
                 ct);
             return Ok(new { message = Reponse });
         }

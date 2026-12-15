@@ -81,6 +81,7 @@ public static class PlanningStartup
                 await TryPatch("planning-encadrement", () => PlanningSchemaPatches.EnsurePlanningEncadrementAsync(db));
                 await TryPatch("planning-managerial-commun", () => PlanningSchemaPatches.EnsurePlanningManagerialCommunAsync(db));
                 await TryPatch("planning-managerial-v116", () => PlanningSchemaPatches.EnsurePlanningManagerialV116Async(db));
+                await TryPatch("planning-managerial-v147", () => PlanningSchemaPatches.EnsurePlanningManagerialV147Async(db));
                 await TryPatch("samedi-horaires-manuels", () => PlanningSchemaPatches.EnsureHorairesManuelsAsync(db));
                 await TryPatch("presences", () => PlanningSchemaPatches.EnsurePresencesAsync(db));
                 await TryPatch("reaffectations", () => PlanningSchemaPatches.EnsureReaffectationsAsync(db));
@@ -92,6 +93,7 @@ public static class PlanningStartup
                 await TryPatch("presence-types", () => PlanningSchemaPatches.EnsurePresenceTypesAsync(db));
                 await TryPatch("formation-process-bytel", () => PlanningSchemaPatches.EnsureFormationEtProcessBytelAsync(db));
                 await TryPatch("planning-generation-erreur", () => PlanningSchemaPatches.EnsurePlanningGenerationErreurAsync(db));
+                await TryPatch("planning-enregistre", () => PlanningSchemaPatches.EnsurePlanningEnregistreAsync(db));
                 await TryPatch("paie-validation", () => PlanningSchemaPatches.EnsurePaieValidationAsync(db));
                 await TryPatch("perf-indexes", () => PlanningSchemaPatches.EnsurePerfIndexesAsync(db));
                 Console.WriteLine("✅ Patches schéma Planning appliqués.");

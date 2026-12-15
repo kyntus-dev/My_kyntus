@@ -44,12 +44,18 @@ describe('aperçu du menu par rôle', () => {
     // Cas signalé : régimes, accès heure de sortie, validation et historique des congés accordés
     // à un rôle que les API refusent.
     const cles = [...defauts('Ingénieur'), 'pointage.equipe.View:Self', 'pointage.regimes.View:Self',
-      'pointage.acces-sortie.View:Self', 'conges.validation.View:Self', 'conges.history.View:Self'];
+      'pointage.acces-sortie.View:Self', 'conges.validation.View:Self', 'conges.history.View:Self',
+      'pointage.correspondances.View:Self'];
     // v67 : « Heure de sortie » n'est jamais donnée par un rôle (Super Admin, compte par compte).
-    expect(groupe('Ingénieur', cles, 'pointage')!.entrees).toEqual(['Mon suivi']);
+    // v152 : « Pointages de l'équipe » et « Régimes horaires » accordés s'ouvrent réellement (le serveur
+    // accepte la rubrique accordée) ; « Correspondance pointeuses » reste réservée par le serveur.
+    const pointage = groupe('Ingénieur', cles, 'pointage')!.entrees;
+    expect(pointage[0]).toBe('Mon suivi');
+    expect(pointage).not.toContain('Heure de sortie');
+    expect(pointage).not.toContain('Correspondance pointeuses');
+    expect(pointage.length).toBeGreaterThan(1);
     // v67 : « Historique des congés » accordé s'ouvre réellement (le serveur ne le réserve plus à Admin / RH).
-    // v118 : « Valider les congés » accordé s'ouvre aussi (droit + périmètre côté serveur).
-    expect(groupe('Ingénieur', cles, 'conges')!.entrees).toEqual(['Mes congés', 'Congés de ma cellule', 'Valider les congés', 'Historique des congés']);
+    expect(groupe('Ingénieur', cles, 'conges')!.entrees).toEqual(['Mes congés', 'Congés de ma cellule', 'Historique des congés']);
     // Admin (joker) : « Mes évaluations » CQ est réservé aux pilotes par le service Qualité.
     expect(groupe('Admin', ['*:Global'], 'controle-qualite')!.entrees).not.toContain('Mes évaluations');
   });

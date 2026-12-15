@@ -23,6 +23,12 @@ public class User
     /// </summary>
     public bool IsSuperAdmin { get; set; }
 
+    /// <summary>
+    /// v131 — Mot de passe commun de première connexion : la personne doit choisir le sien avant d'utiliser
+    /// l'application. Posé par la réinitialisation « première connexion », retiré par « Mon mot de passe ».
+    /// </summary>
+    public bool DoitChangerMotDePasse { get; set; }
+
     /// <summary>Super Admin effectif : marqueur posé ET rôle Admin.</summary>
     public bool EstSuperAdminEffectif =>
         IsSuperAdmin && string.Equals(Role?.Name, "Admin", StringComparison.OrdinalIgnoreCase);

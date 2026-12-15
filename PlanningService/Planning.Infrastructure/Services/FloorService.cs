@@ -135,12 +135,12 @@ public class FloorService : IFloorService
         if (floor == null)
             return false;
 
-        // Vérifier si l'étage a des services
+        // VÃ©rifier si l'Ã©tage a des services
         if (floor.Services.Any())
         {
             throw new InvalidOperationException(
-                "Impossible de supprimer cet étage car il contient des services. " +
-                "Veuillez d'abord supprimer ou déplacer les services.");
+                "Impossible de supprimer cet Ã©tage car il contient des services. " +
+                "Veuillez d'abord supprimer ou dÃ©placer les services.");
         }
 
         _context.Floors.Remove(floor);

@@ -1,13 +1,18 @@
+using Kyntus.Identity.Jwt;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Abstractions;
 using Planning.Application.DTOs;
 using Planning.Application.Users;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
+// v152 — Import / export des employés : réservés à Admin / RH (ou « Utilisateurs » accordé). Ils n'avaient aucun
+// contrôle de rôle : tout compte connecté pouvait exporter tous les employés ou en importer.
 [ApiController]
 [Route("api/Users")]
+[RolesKyntus(KyntusRoleNames.Admin, KyntusRoleNames.Rh)]
 public class UserImportExportController(IMediator mediator) : ControllerBase
 {
     [HttpGet("template")]

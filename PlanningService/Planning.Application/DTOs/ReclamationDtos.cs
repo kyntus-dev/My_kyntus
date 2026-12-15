@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Planning.Application.DTOs
 {
     // ------------------------------------------
-    // RùCLAMATION ù DTOs
+    // RÔøΩCLAMATION ÔøΩ DTOs
     // ------------------------------------------
 
     public class CreateReclamationDto
@@ -85,7 +85,7 @@ namespace Planning.Application.DTOs
     }
 
     // ------------------------------------------
-    // PROPOSITION ù DTOs
+    // PROPOSITION ÔøΩ DTOs
     // ------------------------------------------
 
     public class CreatePropositionDto
@@ -157,7 +157,7 @@ namespace Planning.Application.DTOs
     }
 
     // ------------------------------------------
-    // COMMUN ù DTOs
+    // COMMUN ÔøΩ DTOs
     // ------------------------------------------
 
     public class HistoriqueDto

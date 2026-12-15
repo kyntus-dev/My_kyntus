@@ -82,18 +82,27 @@
       <span>Ce brouillon doit être publié par la RH (ou un Admin). Le superviseur génère ; la publication reste une 2e validation.</span>
     </div>
 
-    <!-- ── Actions RH (Valider / Régénérer) ── -->
+    <!-- ── Actions RH (Enregistrer / Envoyer les plannings / Régénérer) ── -->
     <div class="pv-decision-bar" *ngIf="(canValidate || canGenerer) && (planning.status === 'Draft' || planning.status === 'Published')">
       <div class="pv-decision-copy">
-        <strong *ngIf="planning.status === 'Draft'">Aperçu brouillon</strong>
-        <strong *ngIf="planning.status === 'Published'">Planning publié</strong>
-        <span *ngIf="planning.status === 'Draft'">Contrôlez la grille, puis validez pour publier ou republier les modifications.</span>
-        <span *ngIf="planning.status === 'Published'">Les corrections manuelles restent possibles. Après une modification, validez pour republier.</span>
+        <strong *ngIf="planning.status === 'Draft'">Brouillon</strong>
+        <strong *ngIf="planning.status === 'Published'">Planning validé</strong>
+        <span *ngIf="planning.status === 'Draft'">« Enregistrer » enregistre et valide la grille (comptée dans le prévu, visible dans l’application) sans prévenir personne. « Envoyer les plannings » prévient ensuite les équipes.</span>
+        <span *ngIf="planning.status === 'Published'">Les corrections manuelles restent possibles : « Enregistrer » les valide, « Envoyer les plannings » prévient les équipes.</span>
+        <span class="pv-enregistre-etat" *ngIf="planning.status === 'Draft' && planning.enregistreLe">
+          Modifié depuis la dernière validation ({{ planning.enregistreLe | date:'dd/MM à HH:mm' }}) — « Enregistrer » pour valider les changements.
+        </span>
+        <span class="pv-enregistre-etat" *ngIf="planning.status === 'Published'"
+              [class.pv-enregistre-ok]="etatEnvoi === 'envoye'">
+          <ng-container *ngIf="etatEnvoi === 'jamais'">Validé<ng-container *ngIf="planning.enregistreLe"> le {{ planning.enregistreLe | date:'dd/MM à HH:mm' }}</ng-container> — pas encore envoyé aux équipes.</ng-container>
+          <ng-container *ngIf="etatEnvoi === 'modifie'">Validé le {{ planning.enregistreLe | date:'dd/MM à HH:mm' }} — modifications pas encore envoyées (dernier envoi le {{ planning.envoyeLe | date:'dd/MM à HH:mm' }}).</ng-container>
+          <ng-container *ngIf="etatEnvoi === 'envoye'">✓ Envoyé aux équipes le {{ planning.envoyeLe | date:'dd/MM à HH:mm' }}.</ng-container>
+        </span>
       </div>
       <div class="pv-decision-actions">
         <button type="button"
                 class="btn-regen"
-                [disabled]="regenerating || publishing"
+                [disabled]="regenerating || publishing || enregistrement"
                 (click)="regeneratePlanning()">
           <ng-container *ngIf="!regenerating">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
@@ -105,18 +114,33 @@
           </ng-container>
         </button>
         <button type="button"
-                class="btn-validate-lg"
+                class="btn-save-lg"
                 *ngIf="canValidate && planning.status === 'Draft'"
-                [disabled]="publishing || regenerating || effectifPlanifie === 0"
-                [title]="effectifPlanifie === 0 ? 'Grille vide : régénérez avant de valider.' : 'Publier le planning'"
-                (click)="publishPlanning()">
+                [disabled]="enregistrement || publishing || regenerating || effectifPlanifie === 0"
+                [title]="effectifPlanifie === 0 ? 'Grille vide : régénérez avant d’enregistrer.' : 'Enregistrer et valider la grille, sans prévenir les équipes'"
+                (click)="enregistrerPlanning()">
+          <ng-container *ngIf="!enregistrement">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Enregistrer
+          </ng-container>
+          <ng-container *ngIf="enregistrement">
+            <span class="btn-spinner"></span>
+            Enregistrement…
+          </ng-container>
+        </button>
+        <button type="button"
+                class="btn-validate-lg"
+                *ngIf="canValidate && planning.status === 'Published'"
+                [disabled]="publishing || enregistrement || regenerating"
+                title="Prévenir les équipes : notification et planning par e-mail"
+                (click)="envoyerPlanning()">
           <ng-container *ngIf="!publishing">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            Valider
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            {{ etatEnvoi === 'envoye' ? 'Renvoyer les plannings' : (etatEnvoi === 'modifie' ? 'Envoyer les modifications' : 'Envoyer les plannings') }}
           </ng-container>
           <ng-container *ngIf="publishing">
             <span class="btn-spinner"></span>
-            Validation…
+            Envoi…
           </ng-container>
         </button>
       </div>

@@ -77,6 +77,8 @@ export interface PresenceAgentDto {
    * les journées restent vides (ou « ABS N » les jours planifiés) tant qu'aucun motif n'est saisi.
    */
   pointeuseReliee?: boolean;
+  /** v140 : false = hors du périmètre (consultation seule) dans le tableau étendu d'un chef de projet ou superviseur. */
+  modifiable?: boolean | null;
   /** v61 : superviseur / référent : pôles (ids, noms) et cellules de son placement et des agents qui le désignent. */
   poleIdsEncadres?: string[] | null;
   polesEncadres?: string[] | null;
@@ -102,6 +104,8 @@ export interface PresenceGrilleDto {
   toutesActivites?: boolean;
   /** v62 : listes « Superviseurs » / « Référents techniques » proposées (RH, Admin et portée globale compris). */
   filtreEncadrement?: boolean;
+  /** v140 : chef de projet / superviseur : toute l'entreprise en consultation, saisie dans son périmètre. */
+  consultationEtendue?: boolean;
 }
 
 export interface PresenceSaisieRequest {

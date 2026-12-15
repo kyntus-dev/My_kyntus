@@ -18,6 +18,12 @@ public static class KyntusRoleNames
     public const string Ingenieur = "Ingénieur";
     /// <summary>Cellule IT : saisit ses horaires dans le planning IT.</summary>
     public const string SupportIt = "Support IT";
+    // Lot 2 (v160) : rôles d'administration et transverses, pour ne plus les écrire à la main.
+    public const string Admin = "Admin";
+    public const string Rh = "RH";
+    public const string Audit = "Audit";
+    public const string Formateur = "Formateur";
+    public const string EquipeFormation = "EquipeFormation";
 
     /// <summary>Rôles de la cellule IT (planning IT partagé).</summary>
     public static bool IsEquipeIt(string? role) =>
@@ -47,6 +53,28 @@ public static class KyntusRoleNames
     public static bool IsChefDeProjet(string? role) =>
         string.Equals(role, Rp, StringComparison.OrdinalIgnoreCase)
         || string.Equals(role, ChefDeProjet, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// v139 — Rang hiérarchique, pour le périmètre tiré des fiches : 0 agent (pilote, qualiticien, autres),
+    /// 1 référent technique, 2 superviseur / manager, 3 chef de projet, 4 direction / RH / admin.
+    /// Une fiche n'élargit le périmètre d'un responsable que vers un rang inférieur au sien.
+    /// </summary>
+    public static int RangHierarchique(string? role)
+    {
+        var r = role?.Trim();
+        if (string.IsNullOrEmpty(r)) return 0;
+        if (string.Equals(r, "Admin", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(r, "SuperAdmin", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(r, "RH", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(r, "DRH", StringComparison.OrdinalIgnoreCase)
+            || r.StartsWith("Administrateur", StringComparison.OrdinalIgnoreCase)
+            || r.StartsWith("Direct", StringComparison.OrdinalIgnoreCase))
+            return 4;
+        if (IsChefDeProjet(r)) return 3;
+        if (IsSuperviseur(r) || IsSupportManager(r)) return 2;
+        if (IsReferentTechnique(r)) return 1;
+        return 0;
+    }
 
     public static string NormalizePlanningRole(string? role)
     {

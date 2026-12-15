@@ -1,7 +1,7 @@
 <div class="ky-page-shell">
   <app-kyntus-page-header
     title="Demandes exceptionnelles"
-    subtitle="Validation superviseur puis RH — pin du shift à la génération du planning">
+    subtitle="Validation par le superviseur ou le RP (définitive, sans attendre RH) — le shift est imposé à la génération du planning">
   </app-kyntus-page-header>
 
   <div class="mdc-toast" *ngIf="toast">{{ toast }}</div>
@@ -62,10 +62,11 @@
     <table class="mdc-table" *ngIf="requests.length > 0">
       <thead>
         <tr>
+          <th>Demandée le</th>
           <th>Employé</th>
           <th>Cellule</th>
           <th>Semaine</th>
-          <th>Jour</th>
+          <th>Jour demandé</th>
           <th>Shift</th>
           <th>Motif</th>
           <th>Statut</th>
@@ -74,6 +75,7 @@
       </thead>
       <tbody>
         <tr *ngFor="let r of requests">
+          <td class="mdc-date-demande">{{ dateDemande(r) ? (dateDemande(r) | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
           <td>{{ r.requesterName || r.RequesterName }}</td>
           <td>{{ r.subServiceName || r.SubServiceName }}</td>
           <td>{{ formatWeekLabel(r.weekCode || r.WeekCode) }}</td>

@@ -158,7 +158,7 @@
 
   <div class="mdc-modal" *ngIf="detail || detailLoading">
     <div class="mdc-modal-card mdc-modal-wide" *ngIf="detailLoading"><p>Chargement…</p></div>
-    <div class="mdc-modal-card mdc-modal-wide" *ngIf="!detailLoading && detail as d">
+    <div class="mdc-modal-card mdc-modal-wide mdc-modal-renfort" *ngIf="!detailLoading && detail as d">
       <h3>Renfort — {{ d.saturdayDate | date:'dd/MM/yyyy' }}</h3>
       <p class="mdc-hint">{{ d.subServiceName }} · {{ formatWeekLabel(d.weekCode) }} · {{ d.slotsNeeded }} poste(s)</p>
       <p class="mdc-hint">{{ d.reason }}</p>
@@ -169,47 +169,81 @@
         · {{ compteVolontaires(d, 'Pending') }} sans réponse · {{ compteVolontaires(d, 'Declined') }} ont décliné
       </p>
 
-      <h4>Volontaires</h4>
-      <p class="mdc-hint" *ngIf="volontairesAffiches(d).length === 0">Aucun volontaire pour le moment.</p>
-      <table class="mdc-table" *ngIf="volontairesAffiches(d).length > 0">
-        <thead>
-          <tr>
-            <th *ngIf="d.status === 'Open' && canManage"></th>
-            <th>Agent</th>
-            <th>Heures semaine</th>
-            <th>Heures mois</th>
-            <th>Projeté + renfort</th>
-            <th>Statut</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let v of volontairesAffiches(d)" [class.mdc-row-selected]="selectedUserIds.has(v.userId) || v.status === 'Selected'">
-            <td *ngIf="d.status === 'Open' && canManage">
-              <input
-                *ngIf="v.status === 'Accepted'"
-                type="checkbox"
-                [attr.aria-label]="'Retenir ' + v.fullName"
-                [checked]="selectedUserIds.has(v.userId)"
-                (change)="toggleSelect(v.userId)" />
-            </td>
-            <td>{{ v.fullName }}</td>
-            <td>{{ v.scheduledHoursWeek }} h</td>
-            <td>{{ v.scheduledHoursMonth }} h</td>
-            <td>{{ projectedWeek(v) }} h / {{ projectedMonth(v) }} h</td>
-            <td><span class="mdc-status" [attr.data-status]="v.status">{{ volunteerStatusLabel(v.status) }}</span></td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="mdc-form-grid" *ngIf="d.status === 'Open' && canManage && acceptedVolunteers(d).length > 0">
-        <label>
-          Créneau samedi
-          <select [(ngModel)]="selectedShiftId">
-            <option [ngValue]="null" disabled>Choisir…</option>
-            <option *ngFor="let s of shiftOptions" [ngValue]="s.id">{{ s.label }} — {{ s.workHours }}h</option>
-          </select>
-        </label>
+      <div class="mdc-vol-entete">
+        <h4>Volontaires</h4>
+        <button
+          type="button"
+          class="mdc-link"
+          *ngIf="d.status === 'Open' && canManage && acceptedVolunteers(d).length > 0"
+          (click)="toutRetenir(d)">
+          Tout retenir (jusqu'à {{ d.slotsNeeded }})
+        </button>
       </div>
+      <p class="mdc-hint" *ngIf="volontairesAffiches(d).length === 0">Aucun volontaire pour le moment.</p>
+
+      <!-- v125 : un créneau par agent, à côté de son nom ; tout est validé en une fois. -->
+      <div class="mdc-table-defile" *ngIf="volontairesAffiches(d).length > 0">
+        <table class="mdc-table mdc-table-vol">
+          <thead>
+            <tr>
+              <th *ngIf="d.status === 'Open' && canManage" class="mdc-col-check">Retenir</th>
+              <th>Agent</th>
+              <th>Créneau du samedi</th>
+              <th class="mdc-num">Heures semaine</th>
+              <th class="mdc-num">Heures mois</th>
+              <th class="mdc-num">Avec le renfort (sem. / mois)</th>
+              <th>Statut</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let v of volontairesAffiches(d)" [class.mdc-row-selected]="selectedUserIds.has(v.userId) || v.status === 'Selected'">
+              <td *ngIf="d.status === 'Open' && canManage" class="mdc-col-check">
+                <input
+                  *ngIf="v.status === 'Accepted'"
+                  type="checkbox"
+                  [attr.aria-label]="'Retenir ' + v.fullName"
+                  [checked]="selectedUserIds.has(v.userId)"
+                  (change)="toggleSelect(v.userId)" />
+              </td>
+              <td class="mdc-agent">{{ v.fullName }}</td>
+              <td>
+                <ng-container *ngIf="v.status === 'Selected'">
+                  <b>{{ v.selectedShiftStart ? v.selectedShiftStart + ' · ' : '' }}{{ v.selectedShiftLabel || 'Créneau retenu' }}</b>
+                </ng-container>
+                <ng-container *ngIf="v.status === 'Accepted'">
+                  <select
+                    *ngIf="d.status === 'Open' && canManage"
+                    class="mdc-creneau"
+                    [attr.aria-label]="'Créneau de ' + v.fullName"
+                    [disabled]="!selectedUserIds.has(v.userId)"
+                    [ngModel]="creneauDe(v.userId)"
+                    (ngModelChange)="choisirCreneau(v.userId, $event)">
+                    <option [ngValue]="null" disabled>{{ selectedUserIds.has(v.userId) ? 'Choisir…' : '—' }}</option>
+                    <option *ngFor="let s of shiftOptions" [ngValue]="s.id">{{ s.label }} — {{ s.workHours }} h</option>
+                  </select>
+                  <span *ngIf="!(d.status === 'Open' && canManage)" class="mdc-hint">—</span>
+                </ng-container>
+                <span *ngIf="v.status !== 'Selected' && v.status !== 'Accepted'" class="mdc-hint">—</span>
+              </td>
+              <td class="mdc-num">{{ v.scheduledHoursWeek }} h</td>
+              <td class="mdc-num">{{ v.scheduledHoursMonth }} h</td>
+              <td class="mdc-num">{{ projectedWeek(v) }} h / {{ projectedMonth(v) }} h</td>
+              <td><span class="mdc-status" [attr.data-status]="v.status">{{ volunteerStatusLabel(v.status) }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="mdc-repartition" *ngIf="d.status === 'Open' && canManage && suiviRepartition().length > 0">
+        Répartition :
+        <span
+          *ngFor="let r of suiviRepartition()"
+          class="mdc-rep"
+          [class.mdc-rep-ok]="r.demande != null && r.pris === r.demande"
+          [class.mdc-rep-trop]="r.demande != null && r.pris > r.demande">
+          {{ r.heure }}h : {{ r.pris }}{{ r.demande != null ? '/' + r.demande : '' }}
+        </span>
+      </p>
 
       <div class="mdc-modal-actions">
         <button type="button" class="mdc-btn mdc-btn-ghost" (click)="closeDetail()">Fermer</button>
@@ -217,9 +251,9 @@
           type="button"
           class="mdc-btn"
           *ngIf="d.status === 'Open' && canManage"
-          [disabled]="selecting || selectedUserIds.size === 0 || !selectedShiftId"
+          [disabled]="selecting || selectedUserIds.size === 0 || creneauxManquants() > 0"
           (click)="confirmSelect()">
-          {{ selecting ? 'Validation…' : 'Valider la sélection' }}
+          {{ selecting ? 'Validation…' : (selectedUserIds.size > 0 ? 'Valider les ' + selectedUserIds.size + ' agent(s)' : 'Valider la sélection') }}
         </button>
       </div>
     </div>

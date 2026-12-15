@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Abstractions;
 using Planning.Application.DTOs;
 using Planning.Application.Queries.Roles;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -20,23 +21,23 @@ public class RolesController(IMediator mediator, IRoleService roles) : Controlle
 
     /// <summary>Gestion des rôles (Admin) : nombre de comptes et rôles système protégés.</summary>
     [HttpGet("admin")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public async Task<IActionResult> GetAdmin(CancellationToken ct) =>
         Ok(await roles.GetRolesAdminAsync(ct));
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public Task<IActionResult> Creer([FromBody] RoleSaisieRequest body, CancellationToken ct) =>
         Executer(async () => Ok(await roles.CreerAsync(body, ct)));
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public Task<IActionResult> Modifier(int id, [FromBody] RoleSaisieRequest body, CancellationToken ct) =>
         Executer(async () => Ok(await roles.ModifierAsync(id, body, ct)));
 
     /// <summary>Supprime le rôle après avoir basculé ses comptes vers <paramref name="remplacementId"/>.</summary>
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public Task<IActionResult> Supprimer(int id, [FromQuery] int? remplacementId, CancellationToken ct) =>
         Executer(async () => Ok(await roles.SupprimerAsync(id, remplacementId, ct)));
 

@@ -71,6 +71,17 @@ export function readJwtIsSuperAdmin(token: string): boolean {
   return flag.toLowerCase() === 'true' && readJwtRole(token).toLowerCase() === 'admin';
 }
 
+/** v131 — Claim posée par AuthService : mot de passe commun de première connexion, à changer. */
+export const KYNTUS_DOIT_CHANGER_MDP_CLAIM = 'kyntus_doit_changer_mdp';
+
+/** v131 — Vrai quand la personne doit choisir son propre mot de passe avant d'utiliser l'application. */
+export function readJwtDoitChangerMotDePasse(token: string | null | undefined): boolean {
+  if (!token) return false;
+  const payload = decodeJwtPayload(token);
+  if (!payload) return false;
+  return (claimToStrings(payload[KYNTUS_DOIT_CHANGER_MDP_CLAIM])[0] ?? '').toLowerCase() === 'true';
+}
+
 export function readJwtEmail(token: string): string {
   const payload = decodeJwtPayload(token);
   if (!payload) return '';

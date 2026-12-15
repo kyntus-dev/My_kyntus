@@ -3,6 +3,7 @@ using Kyntus.Identity.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Pointage;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -41,7 +42,8 @@ public sealed class PointageController(
     public async Task<ActionResult<PointageEquipeDto>> Equipe([FromQuery] DateOnly? du, [FromQuery] DateOnly? au, CancellationToken ct)
     {
         var role = User.GetAuthRole();
-        if (!PointageRoles.PeutVoirEquipe(role))
+        // v152 — ou « Pointages de l'équipe » accordé (Accès par rôle / par compte).
+        if (!PointageRoles.PeutVoirEquipe(role) && !await Kyntus.Iam.DroitsAccordes.AccordeAsync(HttpContext, ct))
             return Forbid();
         var (d, a) = Periode(du, au);
         var result = await query.GetEquipeAsync(Viewer(), d, a, ct);
@@ -53,7 +55,8 @@ public sealed class PointageController(
     public async Task<ActionResult<PointageEquipeDetailDto>> EquipeDetail([FromQuery] DateOnly? du, [FromQuery] DateOnly? au, CancellationToken ct)
     {
         var role = User.GetAuthRole();
-        if (!PointageRoles.PeutVoirEquipe(role))
+        // v152 — ou « Pointages de l'équipe » accordé (Accès par rôle / par compte).
+        if (!PointageRoles.PeutVoirEquipe(role) && !await Kyntus.Iam.DroitsAccordes.AccordeAsync(HttpContext, ct))
             return Forbid();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var debutSemaine = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
@@ -102,16 +105,12 @@ public sealed class PointageController(
 
     /// <summary>Synchronisation immédiate (Admin), sans attendre le prochain tour.</summary>
     [HttpPost("synchroniser")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = KyntusRoleNames.Admin)]
     public async Task<IActionResult> Synchroniser(CancellationToken ct)
     {
         try
         {
             return Ok(new { ajoutes = await sync.SynchroniserAsync(ct) });
-        }
-        catch (InvalidOperationException e)
-        {
-            return BadRequest(new { message = e.Message });
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
@@ -185,8 +184,8 @@ public sealed class PointageController(
 public static class PointageRoles
 {
     public static bool PeutVoirEquipe(string? role) =>
-        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase)
+        string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase)
         || Kyntus.Messaging.Contracts.KyntusRoleNames.IsSuperviseur(role)
         || Kyntus.Messaging.Contracts.KyntusRoleNames.IsReferentTechnique(role)
         || Kyntus.Messaging.Contracts.KyntusRoleNames.IsChefDeProjet(role)

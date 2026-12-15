@@ -7,11 +7,13 @@ import type {
   CandidatEncadrementDto,
   HoraireEncadrementDto,
   MembreEncadrementDto,
+  ModeSamedi,
   PoleEncadrementDto,
   ResponsableEncadrementDto,
   SemaineEncadrementDto,
 } from '../../core/models/planning-encadrement.models';
 import { KyntusToastService } from '../../shared/components/ui/kyntus-toast.service';
+import { AuthService } from '../../core/services/auth.service';
 import { libelleSemaine, semaineIso } from '../../shared/utils/semaine-iso';
 import { enteteJour, lundiDe } from '../planning-it/planning-it.util';
 import {
@@ -24,6 +26,8 @@ import {
   groupePourNouveau,
   libelleHoraire,
   libelleRole,
+  libelleSamedi,
+  MODES_SAMEDI,
   repartitionGroupes,
   nomFichierManagerial,
   requeteCase,
@@ -32,6 +36,7 @@ import {
   telechargerPlanningManagerial,
   texteCase,
   valeurCase,
+  messagePublication,
 } from './planning-encadrement.util';
 
 /** v101 — Valeur de la liste d'une case qui ouvre la saisie des heures. */
@@ -71,11 +76,18 @@ const messageErreur = (err: unknown, defaut: string): string =>
 export class PlanningEncadrementComponent implements OnInit {
   private readonly svc = inject(PlanningEncadrementService);
   private readonly toast = inject(KyntusToastService);
+  private readonly auth = inject(AuthService);
+  /** v149 — L'Admin voit toutes les équipes et déplace une personne d'une équipe à l'autre. */
+  readonly estAdmin = computed(() => (this.auth.getRole() || '').trim().toLowerCase() === 'admin');
+  /** v149 — Aucune équipe visible : le RP ou le superviseur crée la sienne. */
+  readonly aucuneEquipe = signal(false);
 
   readonly enteteJour = enteteJour;
   readonly libelleHoraire = libelleHoraire;
   readonly libelleRole = libelleRole;
   readonly valeurCase = valeurCase;
+  readonly libelleSamedi = libelleSamedi;
+  readonly MODES_SAMEDI = MODES_SAMEDI;
   readonly AUTO = AUTO;
   readonly SAISIR_HEURES = SAISIR_HEURES;
 
@@ -86,10 +98,14 @@ export class PlanningEncadrementComponent implements OnInit {
   /** v116 — Droits du planning affiché : générer / publier, configurer (renvoyés avec la semaine). */
   readonly peutGenerer = computed(() => !!this.semaine()?.peutGenerer);
   readonly peutConfigurer = computed(() => !!this.semaine()?.peutConfigurer);
+  /** v149 — « + Nouvelle équipe » : Admin, RP et superviseurs (renommer, supprimer, responsables : peutConfigurer). */
   readonly peutDesignerResponsables = signal(false);
   /** v116 — Toutes les lignes affichées : les effectifs par horaire et les minimums se lisent. */
   readonly complet = computed(() => this.semaine()?.complet !== false);
   readonly estServiceDedie = computed(() => (this.poleId() ?? 0) < 0);
+  /** v147 — Équipe managériale : n° -10, -11… v149 : créée par un RP, un superviseur ou l'Admin, gérée par ses responsables. */
+  readonly estEquipe = computed(() => (this.poleId() ?? 0) <= -10);
+  readonly planningCourant = computed(() => this.poles().find((p) => p.id === this.poleId()) ?? null);
   readonly responsables = signal<ResponsableEncadrementDto[]>([]);
   readonly candidatsResponsables = signal<ResponsableEncadrementDto[]>([]);
   readonly responsablesModifies = signal(false);
@@ -162,8 +178,12 @@ export class PlanningEncadrementComponent implements OnInit {
       this.poles.set(r.poles);
       this.peutModifier.set(r.peutModifier);
       this.peutDesignerResponsables.set(!!r.peutDesignerResponsables);
+      this.aucuneEquipe.set(!r.poles.length);
       if (!r.poles.length) {
-        this.erreur.set('Aucun planning managérial ne relève de votre périmètre.');
+        // v149 : un RP ou un superviseur sans équipe la crée ; les autres n'ont rien à voir.
+        this.poleId.set(null);
+        this.semaine.set(null);
+        if (!r.peutDesignerResponsables) this.erreur.set('Aucun planning managérial ne relève de votre périmètre.');
         return;
       }
       this.poleId.set(r.poles.some((p) => p.id === PLANNING_COMMUN) ? PLANNING_COMMUN : r.poles[0].id);
@@ -250,6 +270,63 @@ export class PlanningEncadrementComponent implements OnInit {
     return p.nom;
   }
 
+  // ───────────── v147 : équipes managériales — v149 : créées par les RP et superviseurs aussi ─────────────
+
+  async creerEquipe(): Promise<void> {
+    const nom = prompt('Nom de la nouvelle équipe (ex. « Équipe Orange ») :')?.trim();
+    if (!nom || this.occupe()) return;
+    this.occupe.set(true);
+    try {
+      const p = await firstValueFrom(this.svc.creerEquipe(nom));
+      this.toast.success(`Équipe « ${p.nom} » créée : ajoutez ses membres (onglet Membres), puis ses horaires.`);
+      this.aucuneEquipe.set(false);
+      const r = await firstValueFrom(this.svc.poles());
+      this.poles.set(r.poles);
+      this.poleId.set(p.id);
+      this.onglet.set('membres');
+      this.semaine.set(null);
+      await this.toutCharger();
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Équipe non créée.'));
+    } finally {
+      this.occupe.set(false);
+    }
+  }
+
+  async renommerEquipe(): Promise<void> {
+    const p = this.planningCourant();
+    if (!p || !this.estEquipe() || this.occupe()) return;
+    const nom = prompt('Nouveau nom de l’équipe :', p.nom)?.trim();
+    if (!nom || nom === p.nom) return;
+    this.occupe.set(true);
+    try {
+      await firstValueFrom(this.svc.renommerEquipe(p.id, nom));
+      this.poles.set(this.poles().map((x) => (x.id === p.id ? { ...x, nom, libelle: `Planning ${nom}` } : x)));
+      this.toast.success('Équipe renommée.');
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Équipe non renommée.'));
+    } finally {
+      this.occupe.set(false);
+    }
+  }
+
+  async supprimerEquipe(): Promise<void> {
+    const p = this.planningCourant();
+    if (!p || !this.estEquipe() || this.occupe()) return;
+    if (!confirm(`Supprimer l’équipe « ${p.nom} » ? Ses membres et responsables sont libérés (à replacer dans un autre planning) ; les semaines déjà générées restent en base.`)) return;
+    this.occupe.set(true);
+    try {
+      await firstValueFrom(this.svc.supprimerEquipe(p.id));
+      this.toast.success('Équipe supprimée.');
+      this.poleId.set(PLANNING_COMMUN);
+      await this.chargerPoles();
+    } catch (err) {
+      this.toast.error(messageErreur(err, 'Équipe non supprimée.'));
+    } finally {
+      this.occupe.set(false);
+    }
+  }
+
   async chargerSemaine(): Promise<void> {
     const pole = this.poleId();
     if (pole == null) return;
@@ -310,8 +387,9 @@ export class PlanningEncadrementComponent implements OnInit {
     if (pole == null || this.occupe()) return;
     this.occupe.set(true);
     try {
-      this.semaine.set(await firstValueFrom(this.svc.publier(pole, this.lundi(), publier)));
-      this.toast.success(publier ? 'Semaine publiée : l’encadrement du pôle la voit.' : 'Semaine repassée en brouillon.');
+      const s = await firstValueFrom(this.svc.publier(pole, this.lundi(), publier));
+      this.semaine.set(s);
+      this.toast.success(publier ? messagePublication(s.emailsEnvoyes, s.lignes.length) : 'Semaine repassée en brouillon.');
     } catch (err) {
       this.toast.error(messageErreur(err, 'Action impossible.'));
     } finally {
@@ -425,7 +503,7 @@ export class PlanningEncadrementComponent implements OnInit {
     const liste = this.horaires();
     const dernier = liste[liste.length - 1];
     this.horaires.set([...liste, {
-      id: null, libelle: '', debut: dernier?.fin ?? '08:00', fin: '17:00', minSemaine: 1, minSamedi: 1, ordre: liste.length,
+      id: null, libelle: '', debut: dernier?.fin ?? '08:00', fin: '17:00', minSemaine: 1, minSamedi: 1, ordre: liste.length, pause: null,
     }]);
     this.configModifiee.set(true);
   }
@@ -433,7 +511,7 @@ export class PlanningEncadrementComponent implements OnInit {
   modifierHoraire(i: number, champ: keyof HoraireEncadrementDto, valeur: string | number): void {
     const liste = this.horaires().map((h) => ({ ...h }));
     (liste[i] as unknown as Record<string, unknown>)[champ] =
-      champ === 'minSemaine' || champ === 'minSamedi' ? Number(valeur) : valeur;
+      champ === 'minSemaine' || champ === 'minSamedi' ? Number(valeur) : champ === 'pause' && !valeur ? null : valeur;
     this.horaires.set(liste);
     this.configModifiee.set(true);
   }
@@ -485,6 +563,31 @@ export class PlanningEncadrementComponent implements OnInit {
     this.configModifiee.set(true);
   }
 
+  /** v147 — Samedi : groupe G1 / G2, tous, à tour de rôle, jamais. */
+  changerModeSamedi(userId: number, mode: ModeSamedi): void {
+    this.membres.set(this.membres().map((m) => (m.userId === userId ? { ...m, modeSamedi: mode } : m)));
+    this.configModifiee.set(true);
+  }
+
+  /** v147 — Alternance des horaires fixes (une semaine sur deux) : le lien est posé des deux côtés. */
+  changerAlterne(userId: number, partenaire: number | null): void {
+    const p = partenaire == null || (partenaire as unknown) === '' ? null : Number(partenaire);
+    const anciens = new Set([userId, ...(p != null ? [p] : [])]);
+    this.membres.set(this.membres().map((m) => {
+      if (m.userId === userId) return { ...m, alterneAvecUserId: p };
+      if (p != null && m.userId === p) return { ...m, alterneAvecUserId: userId };
+      // Les anciens partenaires de l'un ou de l'autre sont libérés.
+      if (m.alterneAvecUserId != null && anciens.has(m.alterneAvecUserId)) return { ...m, alterneAvecUserId: null };
+      return m;
+    }));
+    this.configModifiee.set(true);
+  }
+
+  /** v147 — Partenaires possibles d'alternance : les autres membres qui ont un horaire fixe. */
+  partenairesAlternance(userId: number): MembreEncadrementDto[] {
+    return this.membres().filter((m) => m.userId !== userId && m.horaireFixeId != null);
+  }
+
   changerGroupe(userId: number, groupe: number): void {
     this.membres.set(this.membres().map((m) => (m.userId === userId ? { ...m, groupeSamedi: Number(groupe) } : m)));
     this.configModifiee.set(true);
@@ -516,3 +619,4 @@ export class PlanningEncadrementComponent implements OnInit {
     await this.chargerConfig();
   }
 }
+

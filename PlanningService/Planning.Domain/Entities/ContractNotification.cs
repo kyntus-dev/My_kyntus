@@ -7,11 +7,11 @@ namespace Planning.Domain.Entities
     public enum NotificationType
     {
         MiParcoursCDD,           // Mi-parcours CDD
-        MiParcoursPeriodeEssai,  // Mi-parcours période d'essai CDI
+        MiParcoursPeriodeEssai,  // Mi-parcours pÃ©riode d'essai CDI
         AvantFinCDD,             // X jours avant fin CDD
-        AvantFinPeriodeEssai,    // X jours avant fin période d'essai
+        AvantFinPeriodeEssai,    // X jours avant fin pÃ©riode d'essai
         AvantFinStage,           // X jours avant fin Stage
-        AvantFinInterim          // X jours avant fin Intérim
+        AvantFinInterim          // X jours avant fin IntÃ©rim
     }
 
     public class ContractNotification

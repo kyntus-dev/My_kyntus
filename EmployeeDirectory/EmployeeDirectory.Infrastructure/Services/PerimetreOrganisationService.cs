@@ -23,7 +23,7 @@ public sealed class PerimetreOrganisationService(DirectoryDbContext db) : IPerim
         // (pilote) n'ouvre aucun périmètre.
         var lignes = await db.OrgAssignments.AsNoTracking()
             .Where(a => a.EmployeeId == id && a.EffectiveTo == null && a.Kind != OrgAssignmentKind.Pilote)
-            .Select(a => new { a.NodeId, a.NodeLevel })
+            .Select(a => new { a.NodeId, a.NodeLevel, a.Kind })
             .ToListAsync(ct);
         var poles = lignes.Where(l => l.NodeLevel == OrgNodeLevel.Pole).Select(l => l.NodeId).ToHashSet(StringComparer.Ordinal);
         var cellules = lignes.Where(l => l.NodeLevel == OrgNodeLevel.Cellule).Select(l => l.NodeId).ToHashSet(StringComparer.Ordinal);
@@ -42,6 +42,12 @@ public sealed class PerimetreOrganisationService(DirectoryDbContext db) : IPerim
             poles.UnionWith(await db.OrgPoles.AsNoTracking()
                 .Where(p => p.BusinessDepartmentId != null && contrats.Contains(p.BusinessDepartmentId.Value)).Select(p => p.Id).ToListAsync(ct));
         }
+
+        // v152 — Un chef de projet voit tout le contrat de ses pôles (comme partout ailleurs).
+        poles.UnionWith(await PerimetreActivite.PolesDesContratsDeAsync(
+            db,
+            lignes.Where(l => l.Kind == OrgAssignmentKind.ChefDeProjet && l.NodeLevel == OrgNodeLevel.Pole).Select(l => l.NodeId).ToList(),
+            ct));
 
         var poleDeCellule = await db.OrgCellules.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.PoleId, StringComparer.Ordinal, ct);
         var celluleDeService = await db.OrgServices.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.CelluleId, StringComparer.Ordinal, ct);

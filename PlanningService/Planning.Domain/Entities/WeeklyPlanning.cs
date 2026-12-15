@@ -10,10 +10,10 @@ public class WeeklyPlanning
     public DateOnly WeekStartDate { get; set; }
     public PlanningStatus Status { get; set; } = PlanningStatus.Draft;
 
-    // ? NOUVEAU — effectif total voulu par le manager (Option B)
+    // ? NOUVEAU â€” effectif total voulu par le manager (Option B)
     public int TotalEffectif { get; set; } = 0;
 
-    // ? NOUVEAU — groupe samedi actif cette semaine (1 ou 2)
+    // ? NOUVEAU â€” groupe samedi actif cette semaine (1 ou 2)
     public int SaturdayGroupId { get; set; } = 1;
 
     public int? ValidatedBy { get; set; }
@@ -27,6 +27,20 @@ public class WeeklyPlanning
     /// </summary>
     public string? GenerationErreur { get; set; }
     public DateTime? GenerationErreurLe { get; set; }
+
+    /// <summary>
+    /// v125 : planning enregistre (bouton Enregistrer) - ses shifts comptent comme prevu dans le
+    /// tableau de presence meme tant qu'il n'est pas envoye aux equipes. Un planning deja envoye puis
+    /// corrige (repasse en brouillon) reste enregistre : ses corrections comptent aussitot.
+    /// </summary>
+    public DateTime? EnregistreLe { get; set; }
+    public int? EnregistrePar { get; set; }
+
+    /// <summary>
+    /// v125 : dernier envoi aux equipes (bouton Envoyer les plannings : notifications + e-mails).
+    /// Enregistrer valide le planning sans prevenir personne ; Envoyer previent seulement.
+    /// </summary>
+    public DateTime? EnvoyeLe { get; set; }
 
     public ICollection<ShiftAssignment> ShiftAssignments { get; set; }
     public ICollection<WeeklyShiftConfig> WeeklyShiftConfigs { get; set; }

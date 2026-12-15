@@ -9,8 +9,11 @@ export class PresenceService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/planning/presences';
 
-  grille(du: string, au: string): Observable<PresenceGrilleDto> {
-    return this.http.get<PresenceGrilleDto>(this.base, { params: new HttpParams().set('du', du).set('au', au) });
+  /** v140 : vue « tableau » = écran Tableau des présences (consultation étendue des chefs de projet et superviseurs). */
+  grille(du: string, au: string, vue?: 'tableau'): Observable<PresenceGrilleDto> {
+    let params = new HttpParams().set('du', du).set('au', au);
+    if (vue) params = params.set('vue', vue);
+    return this.http.get<PresenceGrilleDto>(this.base, { params });
   }
 
   /** Enregistre une journée (ou une période) et renvoie la ligne de l'agent recalculée. */

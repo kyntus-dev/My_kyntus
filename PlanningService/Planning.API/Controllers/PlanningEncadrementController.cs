@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Planning.Infrastructure.Persistence;
 using Planning.Infrastructure.Services.Encadrement;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -28,7 +29,8 @@ public sealed class PlanningEncadrementController(
     /// <summary>
     /// v116 — Plannings visibles (Encadrement, Formation, Qualité). <see cref="PeutModifier"/> /
     /// <see cref="PeutConfigurer"/> : vrais si le lecteur gère au moins un de ces plannings (le détail par
-    /// planning et par ligne vient avec la semaine). <see cref="PeutDesignerResponsables"/> : Admin.
+    /// planning et par ligne vient avec la semaine). <see cref="PeutDesignerResponsables"/> : peut créer une équipe
+    /// (v149 : Admin, RP, superviseur ; renommer / supprimer / responsables : selon l'équipe, PeutConfigurer de la semaine).
     /// </summary>
     public sealed record PolesReponse(IReadOnlyList<PoleEncadrementDto> Poles, bool PeutModifier, bool PeutConfigurer, bool PeutDesignerResponsables = false);
 
@@ -42,12 +44,39 @@ public sealed class PlanningEncadrementController(
         var d = await DroitsAsync(ct);
         if (!d.Voir) return Forbid();
         var l = await LecteurAsync(ct);
-        var plannings = PlanningEncadrementService.PlanningsVisibles(l);
+        var plannings = await service.PlanningsVisiblesAsync(l, ct);
         return Ok(new PolesReponse(
             plannings,
             plannings.Any(p => DroitsManagerial.Genere(l, p.Id)),
             plannings.Any(p => DroitsManagerial.Configure(l, p.Id)),
-            DroitsManagerial.EstAdmin(l)));
+            // v149 : « + Nouvelle équipe » : Admin, RP et superviseurs.
+            DroitsManagerial.CreeEquipe(l)));
+    }
+
+    // ───────────── v147 : équipes managériales (Admin) ─────────────
+
+    [HttpPost("equipes")]
+    public async Task<IActionResult> CreerEquipe([FromBody] EquipeEncadrementRequest body, CancellationToken ct)
+    {
+        var d = await DroitsAsync(ct);
+        if (!d.Voir) return Forbid();
+        return await Essayer(async () => Ok(await service.CreerEquipeAsync(body?.Nom, await LecteurAsync(ct), await MeAsync(ct), ct)));
+    }
+
+    [HttpPut("equipes/{numero:int}")]
+    public async Task<IActionResult> RenommerEquipe(int numero, [FromBody] EquipeEncadrementRequest body, CancellationToken ct)
+    {
+        var d = await DroitsAsync(ct);
+        if (!d.Voir || !DroitsManagerial.EstEquipe(numero)) return Forbid();
+        return await Essayer(async () => { await service.RenommerEquipeAsync(numero, body?.Nom, await LecteurAsync(ct), ct); return NoContent(); });
+    }
+
+    [HttpDelete("equipes/{numero:int}")]
+    public async Task<IActionResult> SupprimerEquipe(int numero, CancellationToken ct)
+    {
+        var d = await DroitsAsync(ct);
+        if (!d.Voir || !DroitsManagerial.EstEquipe(numero)) return Forbid();
+        return await Essayer(async () => { await service.SupprimerEquipeAsync(numero, await LecteurAsync(ct), ct); return NoContent(); });
     }
 
     [HttpGet("semaine")]
@@ -143,8 +172,9 @@ public sealed class PlanningEncadrementController(
         return await Essayer(async () =>
         {
             var l = await LecteurAsync(ct);
-            await service.PublierAsync(body.PoleId, Lundi(body.Lundi), publier, l, await MeAsync(ct), ct);
-            return Ok(await service.SemaineAsync(body.PoleId, Lundi(body.Lundi), l, ct));
+            var envoyes = await service.PublierAsync(body.PoleId, Lundi(body.Lundi), publier, l, await MeAsync(ct), ct);
+            var semaine = await service.SemaineAsync(body.PoleId, Lundi(body.Lundi), l, ct);
+            return Ok(publier ? semaine with { EmailsEnvoyes = envoyes } : semaine);
         });
     }
 
@@ -169,7 +199,7 @@ public sealed class PlanningEncadrementController(
             ? EncadrementRegles.LundiDe(d)
             : throw new EncadrementException("Semaine au format aaaa-mm-jj.");
 
-    private string Role => User.GetAuthRole() ?? "Employee";
+    private string Role => User.GetAuthRole() ?? KyntusRoleNames.Employee;
 
     /// <summary>
     /// v102 — Seul le planning commun était ouvert ; v116 : les plannings Encadrement, Formation et Qualité
@@ -178,7 +208,7 @@ public sealed class PlanningEncadrementController(
     private static bool PoleVisible(int pole) => DroitsManagerial.EstPlanning(pole);
 
     /// <summary>Rôles qui voient tous les plannings managériaux et toutes leurs lignes.</summary>
-    private static readonly string[] RolesGlobaux = ["Admin", "RH", "Audit"];
+    private static readonly string[] RolesGlobaux = [KyntusRoleNames.Admin, KyntusRoleNames.Rh, KyntusRoleNames.Audit];
 
     private DroitsManagerial.Lecteur? _lecteur;
 

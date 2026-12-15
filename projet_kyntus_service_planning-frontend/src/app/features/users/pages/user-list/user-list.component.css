@@ -445,3 +445,6 @@
 .type-counts{color:var(--text-muted);font-weight:500}
 .type-employe-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:color-mix(in srgb,var(--primary,#2563eb) 10%,transparent);color:var(--primary,#2563eb)}
 .type-employe-badge[data-type="SOUS_TRAITANT"]{background:color-mix(in srgb,#d97706 14%,transparent);color:var(--kyd-amber, #b45309)}
+
+/* v131 — Mot de passe commun de première connexion */
+.group-reset-commun { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 6px; font-size: 13px; }

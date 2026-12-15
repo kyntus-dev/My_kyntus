@@ -82,6 +82,8 @@ export class PlanningViewComponent implements OnInit {
   shifts:       ShiftSimple[] = [];
   loading       = false;
   publishing    = false;
+  /** v125 : « Enregistrer » en cours. */
+  enregistrement = false;
   regenerating  = false;
   exporting     = false;
   exportingPdf  = false;
@@ -353,55 +355,88 @@ selectedHolidayShiftId      = 0;
   }
 
   // ── Validation ────────────────────────────────────
-  async publishPlanning(): Promise<void> {
-    if (!this.planning || !this.canValidate) return;
 
-    const under = this.planning.coverageReport?.hasUnderstaffing;
+
+  /**
+   * v125 — « Enregistrer » : enregistre et VALIDE le planning (compté dans le prévu, visible dans
+   * l'application), sans notification ni e-mail. « Envoyer les plannings » prévient ensuite.
+   */
+  async enregistrerPlanning(): Promise<void> {
+    if (!this.planning || !this.canValidate || this.enregistrement) return;
+
+    const under = this.planning.status === 'Draft' && this.planning.coverageReport?.hasUnderstaffing;
     if (under) {
       const details = (this.planning.coverageReport?.warnings ?? [])
         .filter(w => !w.includes('débutant'))
         .slice(0, 5)
         .join('\n');
       const ok = await this.confirmService.confirm({
-        title: 'Valider le planning',
+        title: 'Enregistrer et valider le planning',
         message: `Points de couverture à vérifier.\n\n${details}\n\nValider quand même ?`,
         confirmLabel: 'Valider quand même',
       });
       if (!ok) return;
     }
 
+    this.enregistrement = true;
+    this.error = '';
+    this.planningService.enregistrerPlanning(this.planning.id).subscribe({
+      next: data => {
+        this.planning = data;
+        this.hasConsulted = true;
+        this.enregistrement = false;
+        this.canEdit = this.canEditPublishedOrDraft(data.status);
+        this.successMsg = 'Planning enregistré et validé — compté dans le prévu. Personne n’a été prévenu : « Envoyer les plannings » pour l’envoyer aux équipes.';
+        this.cdr.detectChanges();
+        setTimeout(() => { this.successMsg = ''; this.cdr.detectChanges(); }, 6000);
+      },
+      error: err => {
+        this.error = err.error?.message || 'Erreur lors de l’enregistrement du planning';
+        this.enregistrement = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  /** v125 — État de l'envoi d'un planning validé. */
+  get etatEnvoi(): 'jamais' | 'modifie' | 'envoye' {
+    const p = this.planning;
+    if (!p?.envoyeLe) return 'jamais';
+    if (p.enregistreLe && new Date(p.enregistreLe).getTime() > new Date(p.envoyeLe).getTime()) return 'modifie';
+    return 'envoye';
+  }
+
+  /** v125 — « Envoyer les plannings » : prévient seulement les équipes (notification + e-mail). */
+  async envoyerPlanning(): Promise<void> {
+    if (!this.planning || !this.canValidate || this.publishing || this.planning.status !== 'Published') return;
+    const agents = new Set((this.planning.assignments ?? []).map(a => a.userId)).size;
+    const ok = await this.confirmService.confirm({
+      title: 'Envoyer les plannings',
+      message: this.etatEnvoi === 'envoye'
+        ? `Ce planning a déjà été envoyé. Le renvoyer aux ${agents} agent(s) ?\nIls recevront de nouveau une notification et un e-mail.`
+        : `Envoyer le planning ${this.planning.weekCode} aux ${agents} agent(s) ?\nChacun reçoit une notification et son planning par e-mail.`,
+      confirmLabel: this.etatEnvoi === 'envoye' ? 'Renvoyer' : 'Envoyer',
+    });
+    if (!ok) return;
+
     this.publishing = true;
     this.error = '';
-
-    if (!this.planningUserId) {
-      this.error = 'Session expirée — veuillez vous reconnecter.';
-      this.publishing = false;
-      this.cdr.detectChanges();
-      return;
-    }
-
-    const userId = this.planningUserId;
-    const planningId = this.planning.id;
-
-    // Garantit la consultation API avant publish (ouverture de l’écran = consultation)
-    this.planningService.consultPlanning(planningId, userId).pipe(
-      switchMap(() => this.planningService.publish(planningId, userId)),
-    ).subscribe({
+    this.planningService.envoyerPlanning(this.planning.id).subscribe({
       next: data => {
-        this.planning   = data;
-        this.hasConsulted = true;
+        this.planning = data;
         this.publishing = false;
-        this.canEdit = this.canEditPublishedOrDraft(data.status);
-        this.successMsg = 'Planning validé — les équipes sont notifiées.';
+        this.successMsg = 'Plannings envoyés — les équipes sont prévenues (notification et e-mail).';
         this.cdr.detectChanges();
+        setTimeout(() => { this.successMsg = ''; this.cdr.detectChanges(); }, 6000);
       },
-      error: (err) => {
-        this.error = err.error?.message || 'Erreur validation';
+      error: err => {
+        this.error = err.error?.message || 'Erreur lors de l’envoi des plannings';
         this.publishing = false;
         this.cdr.detectChanges();
       }
     });
   }
+
 
   /** Régénère le brouillon (semaine entière) ou un Published (jours restants → Draft à revalider). */
   async regeneratePlanning(): Promise<void> {
@@ -1259,7 +1294,11 @@ selectedHolidayShiftId      = 0;
   }
 
   private afterManualOverride(message: string): void {
-    this.successMsg = message;
+    // v125 : un planning déjà envoyé ou enregistré compte aussitôt dans le prévu ; sinon il faut
+    // « Enregistrer ». « Envoyer les plannings » prévient les équipes.
+    this.successMsg = message.replace(
+      'validez pour republier.',
+      '« Enregistrer » pour valider le changement, puis « Envoyer les plannings » pour prévenir les équipes.');
     if (this.planning) this.loadPlanning(this.planning.id);
     this.cdr.detectChanges();
     setTimeout(() => { this.successMsg = ''; this.cdr.detectChanges(); }, 4000);

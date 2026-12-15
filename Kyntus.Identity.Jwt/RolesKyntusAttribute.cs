@@ -1,5 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Kyntus.Identity.Jwt;
 
@@ -10,11 +13,11 @@ namespace Kyntus.Identity.Jwt;
 /// La connexion reste exigée par le filtre global de chaque service.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false)]
-public sealed class RolesKyntusAttribute(params string[] roles) : Attribute, IAuthorizationFilter
+public sealed class RolesKyntusAttribute(params string[] roles) : Attribute, IAsyncAuthorizationFilter
 {
     public IReadOnlyList<string> Roles { get; } = roles;
 
-    public void OnAuthorization(AuthorizationFilterContext context)
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var user = context.HttpContext.User;
         if (user?.Identity?.IsAuthenticated != true)
@@ -24,6 +27,13 @@ public sealed class RolesKyntusAttribute(params string[] roles) : Attribute, IAu
         }
 
         if (EstAutorise(user.GetAuthRole(), Roles))
+            return;
+
+        // v152 — Rôle hors liste : la rubrique de cette API accordée dans « Accès par rôle » / « Accès par
+        // compte » suffit (gestionnaire Kyntus.Iam des exigences de rôle ; rien de plus si absent).
+        var auth = context.HttpContext.RequestServices.GetService<IAuthorizationService>();
+        if (auth is not null
+            && (await auth.AuthorizeAsync(user, context.HttpContext, [new RolesAuthorizationRequirement(Roles)])).Succeeded)
             return;
 
         context.Result = new ObjectResult(new

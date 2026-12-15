@@ -12,6 +12,19 @@ public class SelectReinforcementVolunteersDto
 {
     public List<int> UserIds { get; set; } = new();
     public int ShiftConfigId { get; set; }
+
+    /// <summary>
+    /// v125 — Un créneau par agent, validés en une fois. Si la liste est remplie, elle remplace
+    /// <see cref="UserIds"/> / <see cref="ShiftConfigId"/> (gardés pour les anciens écrans).
+    /// </summary>
+    public List<ReinforcementAffectationDto>? Affectations { get; set; }
+}
+
+/// <summary>v125 — Un volontaire retenu et son créneau du samedi.</summary>
+public class ReinforcementAffectationDto
+{
+    public int UserId { get; set; }
+    public int ShiftConfigId { get; set; }
 }
 
 public class PlanningReinforcementVolunteerDto
@@ -24,6 +37,9 @@ public class PlanningReinforcementVolunteerDto
     public DateTime? SelectedAt { get; set; }
     public int? SelectedShiftConfigId { get; set; }
     public string? SelectedShiftLabel { get; set; }
+
+    /// <summary>v125 — Heure de début du créneau retenu (« 08:00 »).</summary>
+    public string? SelectedShiftStart { get; set; }
 
     /// <summary>Heures programmées (semaine du samedi ciblé).</summary>
     public decimal ScheduledHoursWeek { get; set; }

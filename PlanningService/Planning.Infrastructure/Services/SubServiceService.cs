@@ -117,18 +117,18 @@ public class SubServiceService : ISubServiceService
 
     public async Task<SubServiceDto> CreateSubServiceAsync(CreateSubServiceDto dto)
     {
-        // VÈrifier que le service existe
+        // V√©rifier que le service existe
         var serviceExists = await _context.Services.AnyAsync(s => s.Id == dto.ServiceId);
         if (!serviceExists)
         {
             throw new InvalidOperationException($"Le service avec l'ID {dto.ServiceId} n'existe pas.");
         }
 
-        // VÈrifier l'unicitÈ du code
+        // V√©rifier l'unicit√© du code
         var codeExists = await _context.SubServices.AnyAsync(ss => ss.Code == dto.Code);
         if (codeExists)
         {
-            throw new InvalidOperationException($"Le code '{dto.Code}' est dÈj‡ utilisÈ par un autre sous-service.");
+            throw new InvalidOperationException($"Le code '{dto.Code}' est d√©j√† utilis√© par un autre sous-service.");
         }
 
         var subService = new SubService
@@ -142,8 +142,8 @@ public class SubServiceService : ISubServiceService
         if (string.IsNullOrWhiteSpace(subService.PrimeServiceId))
         {
             throw new InvalidOperationException(
-                "Un sous-service doit Ítre liÈ ‡ l'Organisation RH (PrimeServiceId requis). " +
-                "CrÈez le service via Organisation RH ou exÈcutez la synchronisation org.");
+                "Un sous-service doit √™tre li√© √† l'Organisation RH (PrimeServiceId requis). " +
+                "Cr√©ez le service via Organisation RH ou ex√©cutez la synchronisation org.");
         }
 
         _context.SubServices.Add(subService);
@@ -174,19 +174,19 @@ public class SubServiceService : ISubServiceService
         if (subService == null)
             return null;
 
-        // VÈrifier que le nouveau service existe
+        // V√©rifier que le nouveau service existe
         var serviceExists = await _context.Services.AnyAsync(s => s.Id == dto.ServiceId);
         if (!serviceExists)
         {
             throw new InvalidOperationException($"Le service avec l'ID {dto.ServiceId} n'existe pas.");
         }
 
-        // VÈrifier l'unicitÈ du code (sauf pour le sous-service actuel)
+        // V√©rifier l'unicit√© du code (sauf pour le sous-service actuel)
         var codeExists = await _context.SubServices
             .AnyAsync(ss => ss.Code == dto.Code && ss.Id != id);
         if (codeExists)
         {
-            throw new InvalidOperationException($"Le code '{dto.Code}' est dÈj‡ utilisÈ par un autre sous-service.");
+            throw new InvalidOperationException($"Le code '{dto.Code}' est d√©j√† utilis√© par un autre sous-service.");
         }
 
         subService.ServiceId = dto.ServiceId;
@@ -217,19 +217,19 @@ public class SubServiceService : ISubServiceService
         if (subService == null)
             return false;
 
-        // VÈrifier si le sous-service a des employÈs
+        // V√©rifier si le sous-service a des employ√©s
         if (subService.Users.Any())
         {
             throw new InvalidOperationException(
-                "Impossible de supprimer ce sous-service car il contient des employÈs. " +
-                "Veuillez d'abord dÈplacer ou supprimer les employÈs.");
+                "Impossible de supprimer ce sous-service car il contient des employ√©s. " +
+                "Veuillez d'abord d√©placer ou supprimer les employ√©s.");
         }
 
-        // VÈrifier si le sous-service a des plannings
+        // V√©rifier si le sous-service a des plannings
         if (subService.WeeklyPlannings.Any())
         {
             throw new InvalidOperationException(
-                "Impossible de supprimer ce sous-service car il a des plannings associÈs. " +
+                "Impossible de supprimer ce sous-service car il a des plannings associ√©s. " +
                 "Veuillez d'abord supprimer les plannings.");
         }
 

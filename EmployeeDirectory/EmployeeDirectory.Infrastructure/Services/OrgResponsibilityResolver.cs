@@ -94,12 +94,34 @@ public sealed class OrgResponsibilityResolver(DirectoryDbContext db) : IOrgRespo
             .Where(e => ResponsablesSupplementaires.Lire(e.ResponsablesSupplementaires).Contient(actorId))
             .Select(e => e.Id)
             .ToHashSet();
+        // v138 : et ceux dont la fiche le désigne comme responsable principal (liste des collaborateurs) : chacun
+        // voit tous les agents que le fichier lui confie, même hors de ses pôles / cellules / unités inscrits.
+        // v139 : jamais vers le haut ni entre égaux (une fiche de chef de projet qui nomme son superviseur ne donne
+        // pas à ce superviseur la main sur son chef de projet). Le v126 (responsables ajoutés) reste inchangé.
+        var rangActeur = global::Kyntus.Messaging.Contracts.KyntusRoleNames.RangHierarchique(await db.Employees.AsNoTracking()
+            .Where(e => e.Id == actorId)
+            .Select(e => e.Role)
+            .FirstOrDefaultAsync(ct));
+        if (rangActeur > 0)
+            set.UnionWith((await db.Employees.AsNoTracking()
+                    .Where(e => e.IsActive && (e.ChefDeProjetId == actorId || e.SuperviseurId == actorId || e.ReferentTechniqueId == actorId))
+                    .Select(e => new { e.Id, e.Role })
+                    .ToListAsync(ct))
+                .Where(e => global::Kyntus.Messaging.Contracts.KyntusRoleNames.RangHierarchique(e.Role) < rangActeur)
+                .Select(e => e.Id));
 
         if (assignments.Count == 0)
         {
             set.Remove(actorId);
             return set.ToList();
         }
+
+        // v152 — Agents couverts par les pôles / cellules / unités : jamais vers le haut ni entre égaux (un
+        // superviseur ne « gère » pas un autre superviseur ni le RP placés dans sa cellule). Rang inconnu de
+        // l'acteur : comportement inchangé.
+        var parNoeuds = new HashSet<Guid>();
+        var fiches = set;
+        set = parNoeuds;
 
         foreach (var a in assignments)
         {
@@ -153,8 +175,21 @@ public sealed class OrgResponsibilityResolver(DirectoryDbContext db) : IOrgRespo
             }
         }
 
-        set.Remove(actorId);
-        return set.ToList();
+        if (rangActeur > 0 && parNoeuds.Count > 0)
+        {
+            var ids = parNoeuds.ToList();
+            var roles = await db.Employees.AsNoTracking()
+                .Where(e => ids.Contains(e.Id))
+                .Select(e => new { e.Id, e.Role })
+                .ToListAsync(ct);
+            parNoeuds.ExceptWith(roles
+                .Where(e => global::Kyntus.Messaging.Contracts.KyntusRoleNames.RangHierarchique(e.Role) >= rangActeur)
+                .Select(e => e.Id));
+        }
+
+        fiches.UnionWith(parNoeuds);
+        fiches.Remove(actorId);
+        return fiches.ToList();
     }
 
     public async Task<bool> CanActOnAsync(

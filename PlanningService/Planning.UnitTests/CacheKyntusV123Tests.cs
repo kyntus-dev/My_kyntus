@@ -97,7 +97,8 @@ public class CacheKyntusV123Tests
         Assert.Equal(1, cache.ClesMemoireSuivies);
 
         memoire.Compact(1.0); // expulse tout, comme une expiration
-        await Task.Delay(100); // rappels d'expulsion asynchrones
+        // Rappels d'expulsion asynchrones : jusqu'à 5 s sur un serveur occupé (100 ms fixes ne suffisaient pas toujours).
+        for (var i = 0; i < 100 && cache.ClesMemoireSuivies > 0; i++) await Task.Delay(50);
         Assert.Equal(0, cache.ClesMemoireSuivies);
     }
 

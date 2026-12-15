@@ -5,6 +5,7 @@ using Kyntus.Identity.Jwt;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.DTOs;
 using Planning.Application.Abstractions;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers
 {
@@ -35,10 +36,10 @@ namespace Planning.API.Controllers
         private Lecteur? _lecteur;
 
         private async Task<bool> AutoriseAsync(string action, CancellationToken ct) =>
-            (await _policy.EvaluateAsync(new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, User.GetAuthRole() ?? "Employee", action, "platform"), ct)).Allowed;
+            (await _policy.EvaluateAsync(new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, User.GetAuthRole() ?? KyntusRoleNames.Employee, action, "platform"), ct)).Allowed;
 
         private static bool EstAdminRh(string? role) =>
-            string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase) || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase);
+            string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase) || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
         private async Task<Lecteur> LecteurAsync(CancellationToken ct)
         {

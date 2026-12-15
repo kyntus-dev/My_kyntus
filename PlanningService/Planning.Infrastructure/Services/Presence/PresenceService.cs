@@ -56,7 +56,7 @@ public sealed class PresenceService(
     /// <summary>Période affichée au plus (une période de paie du 24 au 23 tient dans 31 jours).</summary>
     public const int PeriodeMaxJours = 31;
 
-    public async Task<PresenceGrilleDto?> GetGrilleAsync(PresenceViewer viewer, DateOnly du, DateOnly au, bool peutModifier, CancellationToken ct = default)
+    public async Task<PresenceGrilleDto?> GetGrilleAsync(PresenceViewer viewer, DateOnly du, DateOnly au, bool peutModifier, CancellationToken ct = default, bool vueTableau = false)
     {
         (du, au) = Borner(du, au);
         var me = await FindViewerAsync(viewer, ct);
@@ -65,8 +65,44 @@ public sealed class PresenceService(
 
         // v37 : la grille (et donc l'export paie) montre aussi au responsable ses agents en formation,
         // en lecture : la saisie de leurs présences reste à l'équipe formation.
-        var (ids, libelle) = await AgentsVisiblesAsync(me, viewer, ct, inclureFormation: true);
+        // v156 : les agents désactivés restent visibles pour les périodes où ils étaient encore là (sortie ≥ début).
+        var (ids, libelle) = await AgentsVisiblesAsync(me, viewer, ct, inclureFormation: true, sortisDepuis: du);
+        // v140 : tableau des présences d'un chef de projet ou d'un superviseur : tous les agents en consultation,
+        // saisie seulement dans son périmètre (SaisirAsync le vérifie aussi). Retards et export paie inchangés.
+        HashSet<int>? modifiables = null;
+        if (vueTableau && me is not null && ConsulteTout(viewer))
+        {
+            // v148 : un RP ou un superviseur doté d'une portée globale garde, dans ce tableau, son propre périmètre.
+            var perimetre = viewer.Global
+                ? (await AgentsVisiblesAsync(me, viewer with { Global = false }, ct, inclureFormation: true, sortisDepuis: du)).Ids
+                : ids;
+            modifiables = perimetre.ToHashSet();
+            // v148 : encadrement du périmètre en consultation : placé dans ses services ou désigné sur la fiche
+            // de ses agents (un superviseur voit ainsi tous ses référents, même sans le droit « Encadrement »).
+            var dansPerimetre = perimetre.ToHashSet();
+            if (perimetre.Count > 0)
+            {
+                var scope = await perimeter.GetManagedSubServiceIdsAsync(me.Id, ct);
+                dansPerimetre.UnionWith(await EncadrementAsync(me, perimetre, scope, ct));
+            }
+            var (tous, _) = await AgentsVisiblesAsync(me, viewer with { Global = true }, ct, inclureFormation: true, sortisDepuis: du);
+            // v146 : la vue commune montre tous les pilotes de l'entreprise.
+            // v148 : hors pilotes, strictement : superviseur → ses référents ; RP → ses superviseurs et référents.
+            var candidats = tous.Union(dansPerimetre).ToList();
+            var roles = await db.Users.AsNoTracking()
+                .Where(u => candidats.Contains(u.Id))
+                .Select(u => new { u.Id, Role = u.Role != null ? u.Role.Name : null })
+                .ToDictionaryAsync(u => u.Id, u => u.Role, ct);
+            ids = candidats
+                .Where(id => id != me.Id
+                             && VueCommunePresences.Garder(viewer.Role, roles.GetValueOrDefault(id), dansPerimetre.Contains(id)))
+                .ToList();
+            modifiables.IntersectWith(ids);
+            libelle = $"Tous les pilotes de l'entreprise en consultation — votre périmètre : {modifiables.Count} personne(s), seules modifiables";
+        }
         var agents = await ConstruireAsync(ids, du, au, ct);
+        if (modifiables is not null)
+            agents = agents.Select(a => modifiables.Contains(a.UserId) ? a : a with { Modifiable = false }).ToList();
         return new PresenceGrilleDto(
             libelle,
             du,
@@ -80,8 +116,15 @@ public sealed class PresenceService(
             VoitEncadrement(viewer),
             peutModifier && (viewer.Global ? viewer.EncadrementAgir ?? true : SaisitEncadrement(viewer)),
             viewer.Global,
-            viewer.Global ? viewer.EncadrementVoir ?? true : VoitEncadrement(viewer));
+            viewer.Global ? viewer.EncadrementVoir ?? true : VoitEncadrement(viewer),
+            modifiables is not null);
     }
+
+    /// <summary>
+    /// v140 : chefs de projet (RP) et superviseurs consultent tout le tableau des présences.
+    /// v148 : y compris s'ils ont une portée globale (sinon ils voyaient tout l'encadrement de l'entreprise).
+    /// </summary>
+    internal static bool ConsulteTout(PresenceViewer viewer) => VueCommunePresences.ConcerneVueCommune(viewer.Role);
 
     /// <summary>v46 : superviseurs et référents techniques n'autorisent ni retard ni dépassement de pause.</summary>
     internal static bool PeutAutoriserRetard(string? role) =>
@@ -118,7 +161,8 @@ public sealed class PresenceService(
         {
             if (me is null)
                 throw new PresenceRefusException("Compte introuvable dans le Planning.", horsPerimetre: true);
-            var (ids, _) = await AgentsVisiblesAsync(me, viewer, ct);
+            // v156 : jusqu'à sa date de sortie, un agent désactivé reste saisissable (au-delà : hors contrat, refusé).
+            var (ids, _) = await AgentsVisiblesAsync(me, viewer, ct, sortisDepuis: request.Jour);
             if (!ids.Contains(request.UserId))
                 throw new PresenceRefusException("Cet agent n'est pas dans votre périmètre.", horsPerimetre: true);
             // v61 : superviseurs et référents : saisie selon la rubrique dédiée (consultation seule sinon).
@@ -494,8 +538,8 @@ public sealed class PresenceService(
     internal static bool EstFormateur(string? role)
     {
         var r = (role ?? string.Empty).Replace("_", string.Empty).Replace(" ", string.Empty);
-        return string.Equals(r, "Formateur", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(r, "EquipeFormation", StringComparison.OrdinalIgnoreCase);
+        return string.Equals(r, KyntusRoleNames.Formateur, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(r, KyntusRoleNames.EquipeFormation, StringComparison.OrdinalIgnoreCase);
     }
 
     // ── Périmètre ───────────────────────────────────────────────────────────────
@@ -509,8 +553,16 @@ public sealed class PresenceService(
     ///   (dans leur périmètre, ou fiche « chef de projet / superviseur » à leur nom), en lecture seule.
     /// </summary>
     private async Task<(List<int> Ids, string Libelle)> AgentsVisiblesAsync(
-        User? me, PresenceViewer viewer, CancellationToken ct, bool inclureFormation = false)
+        User? me, PresenceViewer viewer, CancellationToken ct, bool inclureFormation = false, DateOnly? sortisDepuis = null)
     {
+        // v156 — Agents désactivés sortis le <paramref name="sortisDepuis"/> ou après : ils restent dans le tableau et
+        // l'export paie de cette période (« Sortie »), sans présence ni paie après leur date de sortie (hors contrat).
+        var sortis = sortisDepuis is DateOnly depuis
+            ? await db.UserHrProfiles.AsNoTracking()
+                .Where(p => !p.User.IsActive && p.DateSortie != null && p.DateSortie >= depuis)
+                .Select(p => p.UserId)
+                .ToListAsync(ct)
+            : new List<int>();
         var enFormation = await db.UserHrProfiles.AsNoTracking()
             .Where(p => p.EnFormation && p.User.IsActive)
             .Select(p => p.UserId)
@@ -518,7 +570,7 @@ public sealed class PresenceService(
         if (viewer.Global)
         {
             var tous = await db.Users.AsNoTracking()
-                .Where(u => u.IsActive && u.SubServiceId != null)
+                .Where(u => (u.IsActive || sortis.Contains(u.Id)) && u.SubServiceId != null)
                 .Select(u => u.Id).ToListAsync(ct);
             // v62 : superviseurs et référents sans cellule (rattachés par l'organisation) : proposés dans
             // leurs tableaux dédiés. Le tableau principal et l'export paie des RH n'en changent pas.
@@ -526,14 +578,23 @@ public sealed class PresenceService(
             if (viewer.EncadrementVoir != false)
             {
                 encadrementNonPlace = (await db.Users.AsNoTracking()
-                        .Where(u => u.IsActive && u.SubServiceId == null && u.Role != null)
+                        .Where(u => (u.IsActive || sortis.Contains(u.Id)) && u.SubServiceId == null && u.Role != null)
                         .Select(u => new { u.Id, Role = u.Role!.Name })
                         .ToListAsync(ct))
-                    .Where(u => EstEncadrement(u.Role))
+                    // v158 : RP sans cellule aussi (choisis par le filtre « Rôle » du tableau et de l'export paie).
+                    .Where(u => EstEncadrement(u.Role) || KyntusRoleNames.IsChefDeProjet(u.Role))
                     .Select(u => u.Id)
                     .ToList();
             }
-            return (tous.Union(enFormation).Union(encadrementNonPlace).ToList(), "Toute l'entreprise");
+            // v150 : qualiticiens et formateurs sans cellule : visibles aussi (choisis par le filtre « Rôle »).
+            var qualiteNonPlace = (await db.Users.AsNoTracking()
+                    .Where(u => (u.IsActive || sortis.Contains(u.Id)) && u.SubServiceId == null && u.Role != null)
+                    .Select(u => new { u.Id, Role = u.Role!.Name })
+                    .ToListAsync(ct))
+                .Where(u => VueCommunePresences.EstQualiteOuFormation(u.Role))
+                .Select(u => u.Id)
+                .ToList();
+            return (tous.Union(enFormation).Union(encadrementNonPlace).Union(qualiteNonPlace).ToList(), "Toute l'entreprise");
         }
         if (EstFormateur(viewer.Role))
         {
@@ -545,7 +606,7 @@ public sealed class PresenceService(
         if (scope.Count > 0)
         {
             ids = await db.Users.AsNoTracking()
-                .Where(u => u.IsActive && u.Id != me.Id && u.SubServiceId != null && scope.Contains(u.SubServiceId.Value))
+                .Where(u => (u.IsActive || sortis.Contains(u.Id)) && u.Id != me.Id && u.SubServiceId != null && scope.Contains(u.SubServiceId.Value))
                 .Select(u => u.Id).ToListAsync(ct);
         }
         var horsFormation = ids.Except(enFormation).ToList();
@@ -570,8 +631,12 @@ public sealed class PresenceService(
             horsFormation = horsFormation.Where(id => !encadrants.Contains(id)).ToList();
         }
         // v126 : agents dont la fiche le désigne comme chef de projet, superviseur ou référent ajouté.
-        var ajoutes = await AgentsResponsableAjouteAsync(me, ct);
+        var ajoutes = await AgentsResponsableAjouteAsync(me, ct, sortis);
         horsFormation = horsFormation.Union(ajoutes.Except(enFormation)).ToList();
+        // v150 : agents dont la fiche le désigne comme chef de projet, superviseur ou référent (même sans cellule),
+        // de rang inférieur au sien — ex. qualiticiens et formateurs de leur superviseur désigné (v145).
+        var designes = await AgentsDesignesSurFicheAsync(me, viewer.Role, ct, sortis);
+        horsFormation = horsFormation.Union(designes.Except(enFormation)).ToList();
         if (!inclureFormation)
         {
             if (scope.Count == 0 && horsFormation.Count == 0)
@@ -596,14 +661,36 @@ public sealed class PresenceService(
             : $"Votre périmètre ({visibles.Count} agent(s), dont {formation.Count} en formation)");
     }
 
-    /// <summary>v126 — Agents actifs dont la fiche désigne <paramref name="me"/> comme responsable ajouté.</summary>
-    private async Task<List<int>> AgentsResponsableAjouteAsync(User me, CancellationToken ct)
+    /// <summary>
+    /// v150 — Agents actifs dont la fiche désigne <paramref name="me"/> comme chef de projet, superviseur ou référent
+    /// technique, de rang inférieur au sien (jamais vers le haut ni entre égaux, comme le périmètre v139).
+    /// </summary>
+    private async Task<List<int>> AgentsDesignesSurFicheAsync(User me, string? roleLecteur, CancellationToken ct, List<int>? sortis = null)
     {
+        sortis ??= new List<int>();
+        if (me.Guid == Guid.Empty) return new List<int>();
+        var rang = KyntusRoleNames.RangHierarchique(roleLecteur);
+        if (rang == 0) return new List<int>();
+        var moi = me.Guid;
+        return (await db.UserHrProfiles.AsNoTracking()
+                .Where(p => (p.User.IsActive || sortis.Contains(p.UserId)) && p.UserId != me.Id
+                            && (p.ChefDeProjetId == moi || p.SuperviseurId == moi || p.ReferentTechniqueId == moi))
+                .Select(p => new { p.UserId, Role = p.User.Role != null ? p.User.Role.Name : null })
+                .ToListAsync(ct))
+            .Where(p => KyntusRoleNames.RangHierarchique(p.Role) < rang)
+            .Select(p => p.UserId)
+            .ToList();
+    }
+
+    /// <summary>v126 — Agents actifs dont la fiche désigne <paramref name="me"/> comme responsable ajouté.</summary>
+    private async Task<List<int>> AgentsResponsableAjouteAsync(User me, CancellationToken ct, List<int>? sortis = null)
+    {
+        sortis ??= new List<int>();
         if (me.Guid == Guid.Empty) return new List<int>();
         var cle = me.Guid.ToString();
         return (await db.UserHrProfiles.AsNoTracking()
                 .Where(p => p.ResponsablesSupplementaires != null && p.ResponsablesSupplementaires.Contains(cle)
-                            && p.User.IsActive && p.UserId != me.Id)
+                            && (p.User.IsActive || sortis.Contains(p.UserId)) && p.UserId != me.Id)
                 .Select(p => new { p.UserId, p.ResponsablesSupplementaires })
                 .ToListAsync(ct))
             .Where(p => ResponsablesSupplementaires.Lire(p.ResponsablesSupplementaires).Contient(me.Guid))

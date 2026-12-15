@@ -19,7 +19,7 @@ namespace Planning.Application.Abstractions
         Task<bool> ScheduleCampaignAsync(int campaignId, DateTime scheduledAt);
         Task<bool> CancelCampaignAsync(int campaignId);
 
-        // -- Côté Employee / Manager : newsletters reçues ----------------------
+        // -- CÃ´tÃ© Employee / Manager : newsletters reÃ§ues ----------------------
         Task<IEnumerable<EmployeeNewsletterDto>> GetNewslettersForEmployeeAsync(string userId, string? email = null);
         Task<bool> MarkAsReadAsync(int analyticsId, string userId, string? email = null);
 
@@ -29,7 +29,7 @@ namespace Planning.Application.Abstractions
         // -- Analytics ---------------------------------------------------------
         Task<CampaignAnalyticsDto?> GetCampaignAnalyticsAsync(int campaignId);
 
-        /// <summary>Formulaire unique : crée contenu + campagne (+ publie ou planifie).</summary>
+        /// <summary>Formulaire unique : crÃ©e contenu + campagne (+ publie ou planifie).</summary>
         Task<PublicationResponseDto> CreatePublicationAsync(CreatePublicationDto dto, string userId);
     }
 }

@@ -26,8 +26,8 @@ const groupe = (id: string, labels: string[], badges: number[] = []): Microservi
 });
 
 describe('v68 — bleu de marque (logo Kyntus)', () => {
-  const css = readFileSync(resolve(__dirname, '../../styles.css'), 'utf8');
-  const tw = readFileSync(resolve(__dirname, '../../../tailwind.config.cjs'), 'utf8');
+  const css = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
+  const tw = readFileSync(resolve(process.cwd(), 'tailwind.config.cjs'), 'utf8');
 
   it('le bleu principal est celui du logo (#0D2E5B)', () => {
     expect(css).toMatch(/--ky-blue:\s*#0d2e5b/i);

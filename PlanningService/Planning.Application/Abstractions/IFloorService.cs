@@ -5,37 +5,37 @@ namespace Planning.Application.Abstractions;
 public interface IFloorService
 {
     /// <summary>
-    /// Récupérer tous les étages
+    /// RÃ©cupÃ©rer tous les Ã©tages
     /// </summary>
     Task<List<FloorDto>> GetAllFloorsAsync();
 
     /// <summary>
-    /// Récupérer un étage par ID
+    /// RÃ©cupÃ©rer un Ã©tage par ID
     /// </summary>
     Task<FloorDto?> GetFloorByIdAsync(int id);
 
     /// <summary>
-    /// Récupérer un étage avec ses services
+    /// RÃ©cupÃ©rer un Ã©tage avec ses services
     /// </summary>
     Task<FloorDetailDto?> GetFloorWithServicesAsync(int id);
 
     /// <summary>
-    /// Créer un nouvel étage
+    /// CrÃ©er un nouvel Ã©tage
     /// </summary>
     Task<FloorDto> CreateFloorAsync(CreateFloorDto dto);
 
     /// <summary>
-    /// Mettre à jour un étage
+    /// Mettre Ã  jour un Ã©tage
     /// </summary>
     Task<FloorDto?> UpdateFloorAsync(int id, UpdateFloorDto dto);
 
     /// <summary>
-    /// Supprimer un étage
+    /// Supprimer un Ã©tage
     /// </summary>
     Task<bool> DeleteFloorAsync(int id);
 
     /// <summary>
-    /// Vérifier si un étage existe
+    /// VÃ©rifier si un Ã©tage existe
     /// </summary>
     Task<bool> FloorExistsAsync(int id);
 }

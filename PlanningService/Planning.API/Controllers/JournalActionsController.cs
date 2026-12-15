@@ -3,6 +3,7 @@ using Kyntus.Identity.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Abstractions;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -26,7 +27,7 @@ public sealed class JournalActionsController(IJournalActionsService journal, IPo
 
     private async Task<IActionResult?> RefusAsync(CancellationToken ct)
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         var decision = await policy.EvaluateAsync(
             new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, role, CapConsulter, "platform"), ct);
         return decision.Allowed

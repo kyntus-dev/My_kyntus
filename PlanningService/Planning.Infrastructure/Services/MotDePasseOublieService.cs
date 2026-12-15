@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -31,17 +30,19 @@ public sealed class MotDePasseOublieService(
     IPlanningEmailSender emailSender,
     ILogger<MotDePasseOublieService> logger) : IMotDePasseOublieService
 {
-    /// <summary>Une demande par adresse toutes les 5 minutes, 20 demandes par heure et par poste.</summary>
-    private static readonly TimeSpan DelaiEntreDeuxDemandes = TimeSpan.FromMinutes(5);
-    private static readonly ConcurrentDictionary<string, DateTimeOffset> DernieresDemandes = new();
-
     public async Task<bool> DemanderAsync(string? email, string? adresseIp, CancellationToken ct = default)
     {
         var adresse = (email ?? string.Empty).Trim();
         if (adresse.Length == 0 || !adresse.Contains('@', StringComparison.Ordinal))
             return false;
 
-        if (!emailSender.IsConfigured)
+        // v142 : même règle que l'envoi réel — clé API (Brevo / SendGrid) ou SMTP saisis à l'écran
+        // (Auto-génération › e-mails), sinon SMTP du .env. Avant, seul le .env était regardé : une
+        // installation dont l'e-mail est réglé à l'écran refusait « Mot de passe oublié ».
+        var pret = emailSender is IPlanningEmailReadiness readiness
+            ? await readiness.IsReadyAsync(ct)
+            : emailSender.IsConfigured;
+        if (!pret)
         {
             logger.LogWarning("Mot de passe oublié : aucun serveur d'e-mail configuré, demande refusée.");
             throw new InvalidOperationException(
@@ -49,7 +50,8 @@ public sealed class MotDePasseOublieService(
                 + "pour la réinitialisation de votre mot de passe.");
         }
 
-        if (!Autorise(adresse, adresseIp))
+        // Limite : 1 demande / 5 min par adresse, 10 / 15 min par poste réel (voir LimiteDemandesMotDePasse).
+        if (!LimiteDemandesMotDePasse.Partagee.Autoriser(adresse, adresseIp, DateTimeOffset.UtcNow))
         {
             logger.LogInformation("Mot de passe oublié : demande trop rapprochée pour {Email}.", Masquer(adresse));
             return false;
@@ -57,7 +59,8 @@ public sealed class MotDePasseOublieService(
 
         var user = await db.Users
             .AsNoTracking()
-            .Where(u => u.IsActive && u.Email.ToLower() == adresse.ToLower())
+            // Comme la connexion : espaces autour de l'adresse enregistrée ignorés.
+            .Where(u => u.IsActive && u.Email.Trim().ToLower() == adresse.ToLower())
             .Select(u => new { u.Id, u.Email, u.FirstName })
             .FirstOrDefaultAsync(ct);
 
@@ -68,7 +71,8 @@ public sealed class MotDePasseOublieService(
             return false;
         }
 
-        var resultat = await users.ResetPasswordAsync(user.Id, ct)
+        // v135 : le mot de passe envoyé par e-mail est provisoire — il faut choisir le sien dès la connexion.
+        var resultat = await users.ReinitialiserAvecChangementImposeAsync(user.Id, ct)
             ?? throw new InvalidOperationException("Compte introuvable.");
 
         try
@@ -93,22 +97,6 @@ public sealed class MotDePasseOublieService(
         return true;
     }
 
-    private static bool Autorise(string email, string? ip)
-    {
-        var maintenant = DateTimeOffset.UtcNow;
-        if (DernieresDemandes.Count > 5000) DernieresDemandes.Clear();
-
-        var cles = new[] { "mail:" + email.ToLowerInvariant(), "ip:" + (ip ?? "?") };
-        foreach (var cle in cles)
-        {
-            if (DernieresDemandes.TryGetValue(cle, out var derniere)
-                && maintenant - derniere < DelaiEntreDeuxDemandes)
-                return false;
-        }
-        foreach (var cle in cles) DernieresDemandes[cle] = maintenant;
-        return true;
-    }
-
     private static string Masquer(string email)
     {
         var at = email.IndexOf('@', StringComparison.Ordinal);
@@ -119,8 +107,8 @@ public sealed class MotDePasseOublieService(
         <p>Bonjour {WebUtility.HtmlEncode(prenom)},</p>
         <p>Voici votre nouveau mot de passe de connexion à My Kyntus :</p>
         <p style="font-size:18px;font-weight:bold;letter-spacing:1px">{WebUtility.HtmlEncode(motDePasse)}</p>
-        <p>Connectez-vous avec ce mot de passe, puis changez-le depuis
-        <strong>Mon espace › Changer mon mot de passe</strong>.</p>
+        <p>Connectez-vous avec ce mot de passe provisoire : l'application vous demandera aussitôt de choisir
+        votre propre mot de passe (12 caractères au minimum).</p>
         <p>Si vous n'êtes pas à l'origine de cette demande, prévenez les RH : votre ancien mot de
         passe ne fonctionne plus.</p>
         <p>— My Kyntus</p>

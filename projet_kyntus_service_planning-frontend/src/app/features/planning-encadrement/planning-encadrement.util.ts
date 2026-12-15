@@ -4,6 +4,7 @@ import type {
   CaseEncadrementRequest,
   HoraireEncadrementDto,
   MembreEncadrementDto,
+  ModeSamedi,
   SemaineEncadrementDto,
 } from '../../core/models/planning-encadrement.models';
 
@@ -23,6 +24,8 @@ export function texteCase(c: CaseEncadrementDto, horaires: ReadonlyMap<number, H
     case 'Travail': {
       if (c.debut && c.fin) return `${c.debut}–${c.fin}`;
       const h = c.horaireId != null ? horaires.get(c.horaireId) : undefined;
+      // v147 : arrivée et début de pause, comme dans le fichier Excel des équipes.
+      if (h?.pause) return `${h.debut} · pause ${h.pause}`;
       return h ? `${h.debut}–${h.fin}` : 'Présent';
     }
     case 'Repos': return 'Repos';
@@ -100,11 +103,34 @@ export function erreurHoraires(horaires: readonly HoraireEncadrementDto[]): stri
     if (!nom || nom.length > 60) return 'Chaque horaire a un libellé (60 caractères au plus).';
     if (!HEURE.test(h.debut) || !HEURE.test(h.fin)) return `« ${nom} » : heures au format HH:mm.`;
     if (h.fin <= h.debut) return `« ${nom} » : la fin doit suivre le début.`;
+    // v147 : début de pause facultatif, entre l'arrivée et la fin.
+    if (h.pause) {
+      if (!HEURE.test(h.pause)) return `« ${nom} » : début de pause au format HH:mm.`;
+      if (h.pause <= h.debut || h.pause >= h.fin) return `« ${nom} » : la pause doit être entre l’arrivée et la fin.`;
+    }
     for (const m of [h.minSemaine, h.minSamedi]) {
       if (!Number.isInteger(m) || m < 0 || m > 50) return `« ${nom} » : minimum entre 0 et 50.`;
     }
   }
   return null;
+}
+
+/** v147 — Modes du samedi proposés dans l'onglet Membres. */
+export const MODES_SAMEDI: readonly { valeur: ModeSamedi; libelle: string }[] = [
+  { valeur: 'Groupe', libelle: 'Un samedi sur deux (groupe)' },
+  { valeur: 'Tous', libelle: 'Tous les samedis' },
+  { valeur: 'TourDeRole', libelle: 'À tour de rôle (un par samedi)' },
+  { valeur: 'Jamais', libelle: 'Jamais (repos)' },
+];
+
+/** v147 — Samedi d'une personne, en clair : « samedi G1 », « tous les samedis », « samedi à tour de rôle », « pas de samedi ». */
+export function libelleSamedi(mode: ModeSamedi | null | undefined, groupe: number): string {
+  switch (mode) {
+    case 'Tous': return 'tous les samedis';
+    case 'TourDeRole': return 'samedi à tour de rôle';
+    case 'Jamais': return 'pas de samedi';
+    default: return `samedi G${groupe}`;
+  }
 }
 
 /** Rôle affiché sous le nom (« Référent technique », « Formateur »…). */
@@ -175,7 +201,7 @@ export function tableauManagerial(s: SemaineEncadrementDto, poleLibelle: string,
       { texte: l.nom, fond: couleurs.get(act) ?? null, gras: true },
       { texte: libelleRole(l.role), fond: null },
       { texte: act, fond: couleurs.get(act) ?? null },
-      { texte: `G${l.groupeSamedi}`, fond: null },
+      { texte: libelleSamedi(l.modeSamedi, l.groupeSamedi), fond: null },
       // v102 : case travaillée à la couleur de l'activité ; (O) ouverture, (F) fin de service.
       ...l.cases.map((c): CelluleExport => {
         const ouv = c.statut === 'Travail' && c.horaireId != null && c.horaireId === s.ouvertureId;
@@ -284,4 +310,16 @@ export async function telechargerPlanningManagerial(t: TableauManagerial, fichie
   a.download = fichier;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/**
+ * v151 — Message après « Publier » : la semaine part par e-mail à chaque membre (adresse professionnelle).
+ */
+export function messagePublication(emails: number | null | undefined, membres: number): string {
+  if (emails == null) return 'Semaine publiée.';
+  if (emails === 0)
+    return 'Semaine publiée. Aucun e-mail envoyé : adresses professionnelles manquantes ou envoi des e-mails non configuré.';
+  const reste = membres - emails;
+  return `Semaine publiée et envoyée par e-mail à ${emails} personne${emails > 1 ? 's' : ''}`
+    + (reste > 0 ? ` (${reste} sans adresse professionnelle valide).` : '.');
 }

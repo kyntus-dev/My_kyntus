@@ -17,6 +17,7 @@ import { AccueilHistoriqueService } from '../../core/dashboard/accueil-historiqu
 import { appliquerCompteurs, filBarreHaut, pageCourante } from '../../core/dashboard/accueil-historique.util';
 import { NavigationMenuService } from '../../core/navigation/navigation-menu.service';
 import { HeureSortieAccessService } from '../../core/services/heure-sortie-access.service';
+import { PlanningManuelAccessService } from '../../core/services/planning-manuel.service';
 import { WorkspaceHatService } from '../../core/navigation/workspace-hat.service';
 import {
   landingForHat,
@@ -109,6 +110,8 @@ export class ShellLayoutComponent implements OnInit, OnDestroy {
 
   private readonly menuService = inject(NavigationMenuService);
   private readonly heureSortieAccess = inject(HeureSortieAccessService);
+  /** v131 — Entrée « Planning Facturation » : visible si une équipe à planning manuel est ouverte. */
+  private readonly planningManuelAccess = inject(PlanningManuelAccessService);
 
   private readonly deptContext = inject(DepartmentContextService);
 
@@ -371,6 +374,7 @@ export class ShellLayoutComponent implements OnInit, OnDestroy {
     void this.deptContext.load().finally(() => this.refreshGroups());
     void this.platformAccess.ensureLoaded().finally(() => this.refreshGroups());
     void this.heureSortieAccess.charger().then(() => this.refreshGroups());
+    void this.planningManuelAccess.charger().then(() => this.refreshGroups());
 
     this.updateModuleClass(this.router.url);
     this.urlCourante.set(this.router.url);

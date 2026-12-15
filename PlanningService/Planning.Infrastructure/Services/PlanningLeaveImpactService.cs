@@ -99,6 +99,17 @@ public sealed class PlanningLeaveImpactService(
         else
             await ApplySurgicalRestoreAsync(planning, userId, start, end, ct, onlyBefore: regenerateFrom);
 
+        // v131 — Planning saisi à la main (Facturation) : jamais régénéré ; l'absence est posée (ou retirée)
+        // sur toutes les journées concernées, la journée prévue reste notée.
+        if (await Planning.Infrastructure.Services.PlanningManuel.PlanningManuelEquipes.EstManuelAsync(db, planning.SubServiceId, ct))
+        {
+            if (!absenceRemoved)
+                await ApplySurgicalLeaveAsync(planning, userId, start, end, ct, onlyBefore: null);
+            else
+                await ApplySurgicalRestoreAsync(planning, userId, start, end, ct, onlyBefore: null);
+            return;
+        }
+
         // Recharger assignments après chirurgical (tracking)
         await db.Entry(planning).Collection(p => p.ShiftAssignments).LoadAsync(ct);
 

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Planning.Domain.Entities;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.Infrastructure.Persistence.JournalActions;
 
@@ -54,7 +55,7 @@ public sealed record JournalActeur(Guid? Guid, string? Email, string? Role, stri
         if (string.IsNullOrWhiteSpace(role)) return null;
         var r = role.Trim();
         var compact = r.Replace(" ", "").Replace("_", "").Replace("-", "");
-        return compact.Contains("superadmin", StringComparison.OrdinalIgnoreCase) ? "Admin" : r;
+        return compact.Contains("superadmin", StringComparison.OrdinalIgnoreCase) ? KyntusRoleNames.Admin : r;
     }
 }
 

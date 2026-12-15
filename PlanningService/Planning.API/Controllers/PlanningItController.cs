@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Planning.Application.PlanningIt;
 using Planning.Infrastructure.Persistence;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -69,7 +70,7 @@ public sealed class PlanningItController(
 
     private async Task<PlanningItDroits> DroitsAsync(CancellationToken ct)
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         var subject = User.GetSubjectId() ?? Guid.Empty;
         async Task<bool> A(string verbe) =>
             (await policy.EvaluateAsync(new PolicyRequest(subject, role, $"planning-it.{verbe}", "platform"), ct)).Allowed;

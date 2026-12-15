@@ -259,7 +259,10 @@ public sealed record PresenceAgentDto(
     IReadOnlyList<string>? CellulesEncadrees = null,
     // v63.3 : aucun identifiant de pointeuse relié à ce compte (ses journées restent vides tant
     // qu'aucun motif n'est saisi) — liaison à faire dans Utilisateurs › Liaisons HTEL.
-    bool PointeuseReliee = true);
+    bool PointeuseReliee = true,
+    // v140 : false = ligne en consultation seule (agent hors du périmètre d'un chef de projet ou d'un
+    // superviseur qui consulte tout le tableau). null = règle habituelle.
+    bool? Modifiable = null);
 
 public sealed record PresenceGrilleDto(
     string Perimetre,
@@ -279,7 +282,10 @@ public sealed record PresenceGrilleDto(
     bool ToutesActivites = false,
     // v62 : listes « Superviseurs » et « Référents techniques » proposées (RH, Admin et portée globale
     // compris), selon « Présences des superviseurs et référents › Consulter ».
-    bool FiltreEncadrement = false);
+    bool FiltreEncadrement = false,
+    // v140 : tableau des présences d'un chef de projet ou d'un superviseur : toute l'entreprise en
+    // consultation, saisie limitée à son périmètre (lignes Modifiable = false hors périmètre).
+    bool ConsultationEtendue = false);
 
 /// <summary>Saisie sur une journée (ou une période si <see cref="Au"/> est renseigné).</summary>
 public sealed record PresenceSaisieRequest(
@@ -308,7 +314,9 @@ public sealed record PresenceAuteur(int? UserId, string? Nom, IReadOnlySet<int>?
 public interface IPresenceService
 {
     /// <summary>Tableau des présences du périmètre du responsable (tous pour RH / Admin).</summary>
-    Task<PresenceGrilleDto?> GetGrilleAsync(PresenceViewer viewer, DateOnly du, DateOnly au, bool peutModifier, CancellationToken ct = default);
+    /// <param name="vueTableau">v140 : écran « Tableau des présences » (consultation étendue des chefs de projet et
+    /// superviseurs). Les autres écrans (retards, export paie) restent au périmètre.</param>
+    Task<PresenceGrilleDto?> GetGrilleAsync(PresenceViewer viewer, DateOnly du, DateOnly au, bool peutModifier, CancellationToken ct = default, bool vueTableau = false);
 
     /// <summary>Enregistre une saisie ; renvoie la ligne de l'agent recalculée sur la période affichée.</summary>
     Task<PresenceAgentDto> SaisirAsync(PresenceViewer viewer, PresenceSaisieRequest request, DateOnly grilleDu, DateOnly grilleAu, CancellationToken ct = default);

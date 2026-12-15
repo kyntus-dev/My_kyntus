@@ -71,7 +71,9 @@ async function deniedFor(subjectId, rawToken) {
  * @param {string} rawToken « Bearer … »
  */
 async function adminRestriction(req, claims, rawToken) {
-  if (String(claims?.role || "").toLowerCase() !== "admin") return null;
+  // v152 — Comme les services .NET (v66) : tout compte, pas seulement l'administrateur. Pour les autres
+  // rôles, l'annuaire renvoie les droits décochés dans « Accès par rôle » / retirés dans « Accès par compte ».
+  const admin = String(claims?.role || "").toLowerCase() === "admin";
   if (String(claims?.raw?.kyntus_super_admin || "").toLowerCase() === "true") return null;
   if (!claims.subjectId || !rawToken) return null;
   const method = String(req.method || "GET").toUpperCase();
@@ -86,9 +88,15 @@ async function adminRestriction(req, claims, rawToken) {
 
   const denied = await deniedFor(claims.subjectId, rawToken);
   if (denied.size === 0) return null;
-  const verb = verbFor(method, segments);
+  const brut = verbFor(method, segments);
+  // Rôles : Supprimer suit Modifier, Exporter suit Consulter (AdminRestrictionRules.VerbePourRole).
+  const verb = admin ? brut : brut === "Delete" ? "Act" : brut === "Export" ? "View" : brut;
   const permis = screens.some((s) => !denied.has(`${s}.View`) && !denied.has(`${s}.${verb}`));
   return permis ? null : `${screens[0]}.${verb}`;
 }
 
-module.exports = { adminRestriction, screensFor, verbFor };
+function estAdmin(claims) {
+  return String(claims?.role || "").toLowerCase() === "admin";
+}
+
+module.exports = { adminRestriction, screensFor, verbFor, estAdmin };

@@ -6,6 +6,7 @@ using Planning.Application.DTOs.Planning;
 using Planning.Application.Abstractions;
 using Planning.Application.Exceptions;
 using Planning.Application.PilotPlanning;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -77,14 +78,14 @@ public class PlanningController(
     private async Task<bool> VoitTousLesPerimetresAsync(CancellationToken ct = default)
     {
         var decision = await _policyEvaluator.EvaluateAsync(
-            new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, User.GetAuthRole() ?? "Employee",
+            new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, User.GetAuthRole() ?? KyntusRoleNames.Employee,
                 "perimetre.global.View", "platform", null), ct);
         return decision.Allowed;
     }
 
     private async Task<bool> PorteeGlobaleAsync(string action, CancellationToken ct = default)
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         var decision = await _policyEvaluator.EvaluateAsync(
             new PolicyRequest(User.GetSubjectId() ?? Guid.Empty, role, action, "platform", "toute-l-entreprise"), ct);
         return decision.Allowed;
@@ -116,7 +117,7 @@ public class PlanningController(
 
     /// <summary>Rôles de l'encadrement du planning (anciens noms compris).</summary>
     private static readonly string[] RolesEncadrement =
-        ["Admin", "RH", "Superviseur", "Manager", "Référent technique", "Referent technique", "Coach", "RP", "Chef de projet", "ChefDeProjet"];
+        [KyntusRoleNames.Admin, KyntusRoleNames.Rh, KyntusRoleNames.Superviseur, KyntusRoleNames.Manager, KyntusRoleNames.ReferentTechnique, "Referent technique", KyntusRoleNames.Coach, KyntusRoleNames.Rp, KyntusRoleNames.ChefDeProjet, "ChefDeProjet"];
 
     /// <summary>
     /// v115 — Écritures sur la grille et les réglages du samedi (corrections, commentaires, groupes,
@@ -154,7 +155,7 @@ public class PlanningController(
 
     private async Task<IActionResult?> ForbidUnlessAsync(string action, CancellationToken ct = default)
     {
-        var role = User.GetAuthRole() ?? "Employee";
+        var role = User.GetAuthRole() ?? KyntusRoleNames.Employee;
         var subjectId = User.GetSubjectId() ?? Guid.Empty;
         var decision = await _policyEvaluator.EvaluateAsync(
             new PolicyRequest(subjectId, role, action, "platform"), ct);
@@ -193,7 +194,7 @@ public class PlanningController(
     }
 
     /// <summary>Rôles qui lisent les plannings de toutes les cellules (agents en formation, contrôle).</summary>
-    private static readonly string[] LecteursToutesCellules = ["Admin", "RH", "Audit", "Formateur", "Equipe_Formation", "Equipe formation"];
+    private static readonly string[] LecteursToutesCellules = [KyntusRoleNames.Admin, KyntusRoleNames.Rh, KyntusRoleNames.Audit, KyntusRoleNames.Formateur, "Equipe_Formation", "Equipe formation"];
 
     /// <summary>
     /// v115 — Lecture d'un planning de cellule : périmètre du lecteur (responsabilités inscrites dans
@@ -295,8 +296,8 @@ public class PlanningController(
         // v58 : chacun ne configure que son périmètre, comme dans « Valider les plannings ».
         // RH, Admin et un droit accordé « Toute l'entreprise » voient toutes les cellules.
         var role = User.GetAuthRole();
-        var voitTout = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase)
+        var voitTout = string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase)
             || await PorteeGlobaleAsync(CapShiftConfigure, ct)
             || await VoitTousLesPerimetresAsync(ct);
         var viewerId = voitTout ? null : await ResolvePlanningUserIdAsync();
@@ -375,22 +376,22 @@ public class PlanningController(
         // RH/Admin voient toutes les cellules, indépendamment d'un rôle Planning
         // local éventuellement désynchronisé. Les autres rôles restent filtrés.
         var role = User.GetAuthRole();
-        var seesAll = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase);
+        var seesAll = string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
         var authenticatedViewer = seesAll ? null : await ResolvePlanningUserAsync();
 
         PlanningWeekListDto result;
         if (!seesAll
             && authenticatedViewer is { } supervisor
-            && (string.Equals(role, "Superviseur", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase)))
+            && (string.Equals(role, KyntusRoleNames.Superviseur, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(role, KyntusRoleNames.Manager, StringComparison.OrdinalIgnoreCase)))
         {
             IReadOnlyList<string> cells;
             try
             {
                 cells = await _rebacClient.GetManagedNodeIdsAsync(
                     supervisor.Guid,
-                    "Superviseur");
+                    KyntusRoleNames.Superviseur);
             }
             catch
             {
@@ -659,6 +660,65 @@ public class PlanningController(
         {
             return BadRequest(new { message = ex.Message });
         }
+    }
+
+    // POST api/planning/5/enregistrer
+    // v125 : « Enregistrer » — enregistre et valide le planning, sans prévenir les équipes.
+    [HttpPost("{id:int}/enregistrer")]
+    [Authorize]
+    public async Task<IActionResult> Enregistrer(int id)
+    {
+        var (refus, userId) = await AutoriserValidationAsync(id);
+        if (refus is not null) return refus;
+        try
+        {
+            return Ok(await _planningService.EnregistrerPlanningAsync(id, userId));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    // POST api/planning/5/envoyer
+    // v125 : « Envoyer les plannings » — prévient seulement les équipes d'un planning validé.
+    [HttpPost("{id:int}/envoyer")]
+    [Authorize]
+    public async Task<IActionResult> Envoyer(int id)
+    {
+        var (refus, userId) = await AutoriserValidationAsync(id);
+        if (refus is not null) return refus;
+        try
+        {
+            return Ok(await _planningService.EnvoyerPlanningAsync(id, userId));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// v125 — Mêmes droits que la publication : Admin / RH (« Publier un planning ») partout,
+    /// superviseur (« Valider les plannings ») sur son périmètre.
+    /// </summary>
+    private async Task<(IActionResult? Refus, int UserId)> AutoriserValidationAsync(int planningId)
+    {
+        var sousService = await SousServiceDuPlanningAsync(planningId);
+        if (sousService is null) return (NotFound(new { message = "Planning introuvable." }), 0);
+        var viewerId = await ResolvePlanningUserIdAsync();
+        if (viewerId is not > 0) return (Forbid(), 0);
+        if (await ForbidUnlessAsync(CapPublish) is null) return (null, viewerId.Value);
+        if (await ForbidUnlessAsync(CapValidateSuperviseur) is { } denied) return (denied, 0);
+        try
+        {
+            await _planningService.EnsureViewerCanManageSubServiceAsync(viewerId.Value, sousService.Value);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return (StatusCode(StatusCodes.Status403Forbidden, new { message = "Ce planning n'est pas dans votre périmètre." }), 0);
+        }
+        return (null, viewerId.Value);
     }
 
     // PUT api/planning/override

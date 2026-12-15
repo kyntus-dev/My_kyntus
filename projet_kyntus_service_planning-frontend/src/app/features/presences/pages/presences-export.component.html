@@ -103,30 +103,17 @@
     <div class="pz-filtres pz-filtres--grille">
       <input class="ku-input pz-search" type="search" placeholder="Rechercher un pilote ou une affectation…"
              [ngModel]="recherche()" (ngModelChange)="recherche.set($event)" />
-      <select class="ku-input" [ngModel]="activite()" (ngModelChange)="choisirActivite($event)" aria-label="Activité">
-        <option value="">Toutes les activités</option>
-        @for (o of options().activites; track o) { <option [value]="o">{{ o }}</option> }
-      </select>
-      <select class="ku-input" [ngModel]="pole()" (ngModelChange)="choisirPole($event)" aria-label="Pôle">
-        <option value="">Tous les pôles</option>
-        @for (o of options().poles; track o) { <option [value]="o">{{ o }}</option> }
-      </select>
-      <select class="ku-input" [ngModel]="cellule()" (ngModelChange)="cellule.set($event)" aria-label="Cellule">
-        <option value="">Toutes les cellules</option>
-        @for (o of options().cellules; track o) { <option [value]="o">{{ o }}</option> }
-      </select>
-      <select class="ku-input" [ngModel]="roleFiltre()" (ngModelChange)="roleFiltre.set($event)" aria-label="Rôle">
-        <option value="pilote">Pilotes</option>
-        <option value="rp">RP</option>
-        <option value="superviseur">Superviseurs</option>
-        <option value="referent">Référents techniques</option>
-        <option value="">Tous les rôles</option>
-      </select>
-      <select class="ku-input" [ngModel]="contrat()" (ngModelChange)="contrat.set($event)" aria-label="Contrat">
-        <option value="">Tous les contrats</option>
-        <option value="Salarié">Salarié</option>
-        <option value="Sous-Traitant">Sous-Traitant</option>
-      </select>
+      <!-- v155 / v157 : chaque filtre accepte plusieurs choix ; seules les lignes cochées sont affichées et exportées. -->
+      <app-choix-multiple titre="Activités" tous="Toutes les activités" pluriel="activités"
+                          [options]="choix().activites" [valeurs]="activitesChoisies()" (valeursChange)="choisirActivites($event)" />
+      <app-choix-multiple titre="Pôles" tous="Tous les pôles" pluriel="pôles"
+                          [options]="choix().poles" [valeurs]="poles()" (valeursChange)="choisirPoles($event)" />
+      <app-choix-multiple titre="Cellules" tous="Toutes les cellules" pluriel="cellules"
+                          [options]="choix().cellules" [valeurs]="cellules()" (valeursChange)="cellules.set($event)" />
+      <app-choix-multiple titre="Rôles" tous="Tous les rôles" pluriel="rôles"
+                          [options]="rolesProposes" [valeurs]="roles()" (valeursChange)="choisirRoles($event)" />
+      <app-choix-multiple titre="Contrats" tous="Tous les contrats" pluriel="contrats"
+                          [options]="contratsProposes" [valeurs]="contrats()" (valeursChange)="contrats.set($event)" />
       <select class="ku-input" [ngModel]="tri()" (ngModelChange)="tri.set($event)" aria-label="Tri">
         <option value="affectation">Tri : affectation</option>
         <option value="pilote">Tri : pilote</option>
@@ -134,15 +121,8 @@
         <option value="retards">Tri : retards</option>
         <option value="evp">Tri : EVP</option>
       </select>
-      <select class="ku-input" [ngModel]="formation()" (ngModelChange)="formation.set($event)" aria-label="Formation">
-        <option value="">Formation : tous</option>
-        <option value="formation">En formation ou intégrés ({{ synthese().horsPaieFormation + synthese().integres }})</option>
-        <option value="en-formation">En formation – hors paie</option>
-        <option value="integre">Formation terminée (prorata)</option>
-        <option value="contractuel">Formation contractuelle</option>
-        <option value="non-contractuel">Formation non contractuelle</option>
-        <option value="production">Production seulement</option>
-      </select>
+      <app-choix-multiple titre="Formation" tous="Formation : tous" prefixe="Formation :" pluriel="choix"
+                          [options]="choix().formations" [valeurs]="formations()" (valeursChange)="choisirFormations($event)" />
       <label class="ku-check"><input type="checkbox" [ngModel]="alertesSeulement()" (ngModelChange)="alertesSeulement.set($event)" /> À vérifier seulement</label>
       <label class="ku-check"><input type="checkbox" [ngModel]="voirJours()" (ngModelChange)="voirJours.set($event)" /> Afficher les jours</label>
       <button type="button" class="ku-btn ku-btn--ghost ku-btn--sm" (click)="reinitialiser()">Réinitialiser</button>
@@ -214,6 +194,7 @@
                   <b>{{ l.pilote }}</b>
                   @if (l.etatFormation === 'en-formation') { <span class="pze-badge pze-badge--formation">{{ l.typeFormation || 'En formation' }}</span> }
                   @if (l.etatFormation === 'integre') { <span class="pze-badge pze-badge--integre">Fin de formation{{ l.typeFormation ? ' · ' + l.typeFormation : '' }}</span> }
+                  @if (l.sortie) { <span class="pze-badge pze-badge--sortie" [title]="l.sortie">Sortie</span> }
                   <small>{{ l.affectation || '—' }} · {{ l.type }}</small>
                 </th>
                 @if (voirJours()) {

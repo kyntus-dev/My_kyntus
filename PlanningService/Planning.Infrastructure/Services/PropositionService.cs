@@ -30,7 +30,7 @@ namespace Planning.Infrastructure.Services
         }
 
         // ------------------------------------------
-        // Soumettre (tous les rùles)
+        // Soumettre (tous les rÔøΩles)
         // ------------------------------------------
         public async Task<PropositionDto> SoumettreAsync(
             CreatePropositionDto dto, string auteurId, string auteurNom, string auteurRole)
@@ -64,7 +64,7 @@ namespace Planning.Infrastructure.Services
         }
 
         // ------------------------------------------
-        // Mes demandes (tous les rùles)
+        // Mes demandes (tous les rÔøΩles)
         // ------------------------------------------
         public async Task<PaginatedResult<PropositionDto>> GetMesDemandesAsync(
             string auteurId, int page = 1, int pageSize = 20)
@@ -77,7 +77,7 @@ namespace Planning.Infrastructure.Services
         }
 
         // ------------------------------------------
-        // Dùtail
+        // DÔøΩtail
         // ------------------------------------------
         public async Task<PropositionDetailDto?> GetByIdAsync(int id, string userId)
         {
@@ -105,7 +105,7 @@ namespace Planning.Infrastructure.Services
         }
 
         // ------------------------------------------
-        // ùvaluer (RH, Manager, RP, Admin)
+        // ÔøΩvaluer (RH, Manager, RP, Admin)
         // ------------------------------------------
         public async Task EvaluerAsync(
             int id, UpdatePropositionStatusDto dto, string evaluateurId, string evaluateurNom)
@@ -128,7 +128,7 @@ namespace Planning.Infrastructure.Services
                 prop.ImplementeeAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
-            await AddHistoriqueAsync(id, "Statut changù",
+            await AddHistoriqueAsync(id, "Statut changÔøΩ",
                 $"{ancienStatut} ? {dto.Status}", evaluateurId, evaluateurNom);
 
             // ? Notifier l'auteur
@@ -154,7 +154,7 @@ namespace Planning.Infrastructure.Services
             prop.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
-            await AddHistoriqueAsync(id, "Assignù ù", dto.AssigneeNom, assigneurId, assigneurNom);
+            await AddHistoriqueAsync(id, "AssignÔøΩ ÔøΩ", dto.AssigneeNom, assigneurId, assigneurNom);
 
             // ? Notifier l'auteur
             await _notif.NotifyAuteurAsync(
@@ -177,7 +177,7 @@ namespace Planning.Infrastructure.Services
             prop.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
-            await AddHistoriqueAsync(id, "Prioritù changùe",
+            await AddHistoriqueAsync(id, "PrioritÔøΩ changÔøΩe",
                 $"{ancienne} ? {dto.Priorite}", userId, userNom);
 
             // ? Notifier l'auteur
@@ -262,19 +262,19 @@ namespace Planning.Infrastructure.Services
                 prop.Status != PropositionStatus.Approuvee &&
                 prop.Status != PropositionStatus.Rejetee)
                 throw new InvalidOperationException(
-                    "La proposition doit ùtre ùvaluùe ou implùmentùe pour noter la satisfaction.");
+                    "La proposition doit ÔøΩtre ÔøΩvaluÔøΩe ou implÔøΩmentÔøΩe pour noter la satisfaction.");
 
             prop.SatisfactionNote = dto.Note;
             prop.SatisfactionCommentaire = dto.Commentaire;
             prop.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
-            await AddHistoriqueAsync(id, "Satisfaction notùe",
+            await AddHistoriqueAsync(id, "Satisfaction notÔøΩe",
                 $"{dto.Note}/5", auteurId, prop.AuteurNom);
         }
 
         // ------------------------------------------
-        // Helpers privùs
+        // Helpers privÔøΩs
         // ------------------------------------------
         private async Task<Proposition> GetOrThrowAsync(int id)
         {

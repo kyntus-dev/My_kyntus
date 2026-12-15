@@ -12,6 +12,7 @@ import {
   estAnomalie,
   formatDuree,
   formatEcart,
+  regimeAffiche,
   jourLabel,
   joursEntre,
   lignesExportJours,
@@ -41,6 +42,7 @@ export class PointagePrevuRealiseComponent implements OnInit {
   readonly statutClass = statutClass;
   readonly formatDuree = formatDuree;
   readonly formatEcart = formatEcart;
+  readonly regimeAffiche = regimeAffiche;
   readonly formatHeuresMinutes = formatHeuresMinutes;
   readonly jourLabel = jourLabel;
   readonly estAnomalie = estAnomalie;
@@ -127,7 +129,7 @@ export class PointagePrevuRealiseComponent implements OnInit {
   infobulle(j: PointageJourDto): string {
     const parts = [
       STATUT_LABELS[j.statut],
-      j.planning ? `Prévu ${j.planning}${j.source === 'Regime' ? ' (régime)' : j.source === 'PlanningIT' ? ' (planning IT)' : ''}` : 'Sans planning',
+      j.planning ? `Prévu ${j.planning}${j.source === 'Regime' ? ' (régime)' : j.source === 'PlanningIT' ? ' (planning IT)' : j.source === 'PlanningManagerial' ? ' (planning managérial)' : ''}` : 'Sans planning',
       j.pointages.length ? `Pointages : ${j.pointages.join(' · ')}` : 'Aucun pointage',
       j.pauseMinutes ? `Pause ${formatDuree(j.pauseMinutes)} / ${formatDuree(j.pauseAutoriseeMinutes)}` : '',
       j.retardTotalMinutes ? `Retard ${formatDuree(j.retardTotalMinutes)}` : '',

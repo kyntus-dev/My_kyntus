@@ -11,17 +11,17 @@ namespace Planning.Domain.Entities
         CDD,
         Stage,
         ANAPEC,
-        // v104 : contrat de service d'un auto-entrepreneur (sous-traitant). Pas de période d'essai,
-        // date de fin facultative. Valeur ajoutée en fin d'énumération (stockée en entier).
+        // v104 : contrat de service d'un auto-entrepreneur (sous-traitant). Pas de pÃ©riode d'essai,
+        // date de fin facultative. Valeur ajoutÃ©e en fin d'Ã©numÃ©ration (stockÃ©e en entier).
         ContratService
     }
 
     public enum ContractStatus
     {
-        EnPeriodeEssai,  // CDI : période d'essai en cours
-        Actif,           // Contrat actif / confirmé
-        Expire,          // Contrat terminé
-        Resilie          // Résilié avant terme
+        EnPeriodeEssai,  // CDI : pÃ©riode d'essai en cours
+        Actif,           // Contrat actif / confirmÃ©
+        Expire,          // Contrat terminÃ©
+        Resilie          // RÃ©siliÃ© avant terme
     }
 
     public class Contract
@@ -44,16 +44,16 @@ namespace Planning.Domain.Entities
         [Required]
         public DateTime StartDate { get; set; }
 
-        // Obligatoire pour CDD, Stage, Intérim — null pour CDI
+        // Obligatoire pour CDD, Stage, IntÃ©rim â€” null pour CDI
         public DateTime? EndDate { get; set; }
 
-        // Durée période d'essai en jours (CDI = 90j, CDD = selon durée)
+        // DurÃ©e pÃ©riode d'essai en jours (CDI = 90j, CDD = selon durÃ©e)
         public int? ProbationDays { get; set; }
 
-        // Date de fin de période d'essai (calculée à la création)
+        // Date de fin de pÃ©riode d'essai (calculÃ©e Ã  la crÃ©ation)
         public DateTime? ProbationEndDate { get; set; }
 
-        // Seuil alerte en jours (défaut = 15)
+        // Seuil alerte en jours (dÃ©faut = 15)
         public int AlertThresholdDays { get; set; } = 15;
 
         public string? Notes { get; set; }

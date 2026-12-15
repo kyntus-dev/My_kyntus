@@ -29,7 +29,7 @@ public static class GenerateurEncadrement
     public sealed record Horaire(int Id, TimeOnly Debut, TimeOnly Fin, int MinSemaine, int MinSamedi, int Ordre);
 
     /// <summary>v116 — <see cref="HoraireFixe"/> : horaire tenu chaque jour travaillé, sans rotation (superviseurs).</summary>
-    public sealed record Membre(int UserId, int GroupeSamedi, int? HoraireFixe = null);
+    public sealed record Membre(int UserId, int GroupeSamedi, int? HoraireFixe = null, string ModeSamedi = EncadrementSamedi.Groupe);
 
     /// <summary>Case corrigée à la main, conservée par la génération.</summary>
     public sealed record CaseFigee(int UserId, DateOnly Jour, int? HoraireId, string Statut);
@@ -70,7 +70,8 @@ public static class GenerateurEncadrement
         IReadOnlyList<Horaire> horaires,
         IReadOnlySet<(int UserId, DateOnly Jour)> conges,
         IReadOnlyList<CaseFigee> figees,
-        IReadOnlyList<Historique> historique)
+        IReadOnlyList<Historique> historique,
+        int? tourSamediUserId = null)
     {
         var jours = Jours(lundi);
         var tous = membres.OrderBy(m => m.UserId).ToList();
@@ -117,7 +118,7 @@ public static class GenerateurEncadrement
                     cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Ferie, false));
                 else if (conges.Contains((m.UserId, jour)))
                     cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Conge, false));
-                else if (samedi && m.GroupeSamedi != groupeDuJour)
+                else if (samedi && !TravailleLeSamedi(m, groupeDuJour, tourSamediUserId))
                     cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Repos, false));
                 else if (actifs.Count == 0)
                     cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Travail, false));
@@ -236,6 +237,57 @@ public static class GenerateurEncadrement
             if (horaireId == finDeService) fins[userId] = fins.GetValueOrDefault(userId) + 1;
             if (horaireId == ouverture) ouvertures[userId] = ouvertures.GetValueOrDefault(userId) + 1;
         }
+    }
+
+    /// <summary>
+    /// v147 — Le membre travaille-t-il ce samedi ? Groupe : un samedi sur deux (G1 / G2) ; Tous ; Jamais ;
+    /// À tour de rôle : seulement si c'est son tour (<paramref name="tourSamediUserId"/>).
+    /// </summary>
+    public static bool TravailleLeSamedi(Membre m, int groupeDuJour, int? tourSamediUserId) =>
+        EncadrementSamedi.Normaliser(m.ModeSamedi) switch
+        {
+            EncadrementSamedi.Tous => true,
+            EncadrementSamedi.Jamais => false,
+            EncadrementSamedi.TourDeRole => tourSamediUserId == m.UserId,
+            _ => m.GroupeSamedi == groupeDuJour,
+        };
+
+    /// <summary>Numéro de la semaine (continu, lundi à lundi) : sert aux tours de rôle et à l'alternance.</summary>
+    public static int NumeroSemaine(DateOnly lundi) => (int)Math.Floor(lundi.DayNumber / 7.0);
+
+    /// <summary>
+    /// v147 — Personne de garde ce samedi parmi les membres « à tour de rôle » (tous plannings confondus) :
+    /// une par samedi, chacun son tour dans l'ordre des identifiants ; la liste vide donne null.
+    /// </summary>
+    public static int? TourDuSamedi(IEnumerable<int> candidats, DateOnly lundi)
+    {
+        var liste = candidats.Distinct().OrderBy(x => x).ToList();
+        if (liste.Count == 0) return null;
+        var n = NumeroSemaine(lundi) % liste.Count;
+        return liste[n < 0 ? n + liste.Count : n];
+    }
+
+    /// <summary>
+    /// v147 — Horaires fixes de la semaine avec l'alternance : deux membres liés (« alterne avec ») qui ont chacun
+    /// un horaire fixe échangent leurs horaires une semaine sur deux. Un lien vers une personne absente du
+    /// planning, ou sans horaire fixe, est ignoré.
+    /// </summary>
+    public static Dictionary<int, int?> HorairesFixesDeLaSemaine(
+        IReadOnlyList<(int UserId, int? HoraireFixe, int? AlterneAvec)> membres, DateOnly lundi)
+    {
+        var res = membres.ToDictionary(m => m.UserId, m => m.HoraireFixe);
+        if (NumeroSemaine(lundi) % 2 == 0) return res;
+        var faits = new HashSet<int>();
+        foreach (var m in membres.OrderBy(x => x.UserId))
+        {
+            if (m.AlterneAvec is not int p || p == m.UserId || faits.Contains(m.UserId) || faits.Contains(p)) continue;
+            if (!res.TryGetValue(p, out var hp) || hp is null || m.HoraireFixe is null) continue;
+            res[m.UserId] = hp;
+            res[p] = m.HoraireFixe;
+            faits.Add(m.UserId);
+            faits.Add(p);
+        }
+        return res;
     }
 
     /// <summary>

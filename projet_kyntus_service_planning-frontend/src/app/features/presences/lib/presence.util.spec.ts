@@ -15,6 +15,7 @@ import {
   optionsPerimetre,
   periodePaie,
   structureDeLActivite,
+  mentionSortie,
 } from './presence.util';
 
 const jour = (p: Partial<PresenceJourDto>): PresenceJourDto => ({
@@ -278,7 +279,7 @@ describe('cases vides du tableau (v63.3)', () => {
     expect(raisonCaseVide(j({ statut: 'AVenir' }))?.marque).toBe('');
     const sansPointeuse = raisonCaseVide(j({ statut: 'Repos' }), false);
     expect(sansPointeuse?.marque).toBe('?');
-    expect(sansPointeuse?.raison).toContain('Liaisons HTEL');
+    expect(sansPointeuse?.raison).toContain('Correspondance pointeuses');
   });
 
   it('signale un pointage sans planning publié', () => {
@@ -301,5 +302,16 @@ describe('jour hors contrat (v64)', () => {
     // Une saisie existante (historique) reste affichée et n'est pas grisée.
     expect(estHorsContrat(jour({ code: 'AM', auto: false }))).toBe(false);
     expect(estHorsContrat(jour({ statut: 'Repos' }))).toBe(false);
+  });
+});
+
+describe('mentionSortie (v156)', () => {
+  it('sortie avant ou pendant la période : mentionnée', () => {
+    expect(mentionSortie('2026-12-10', '2026-12-23')).toBe('Sortie le 10/12/2026');
+    expect(mentionSortie('2026-11-30T00:00:00', '2026-12-23')).toBe('Sortie le 30/11/2026');
+  });
+  it('sortie après la période, ou aucune : rien', () => {
+    expect(mentionSortie('2027-01-05', '2026-12-23')).toBeNull();
+    expect(mentionSortie(null, '2026-12-23')).toBeNull();
   });
 });

@@ -89,7 +89,7 @@ public static class DependencyInjection
 
         // Pointages ZKBio Time (lecture seule) : désactivé tant que Pointage__Enabled n'est pas à true.
         services.Configure<PointageOptions>(configuration.GetSection(PointageOptions.SectionName));
-        services.AddHttpClient(BioTimeClient.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(120))
+        services.AddHttpClient(BioTimeClient.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(60))
             .ConfigurePrimaryHttpMessageHandler(sp =>
                 BioTimeClient.CreateHandler(sp.GetRequiredService<IOptions<PointageOptions>>().Value));
         services.AddSingleton<BioTimeClient>();
@@ -97,6 +97,8 @@ public static class DependencyInjection
         services.AddScoped<IPointageQueryService, PointageQueryService>();
         services.AddScoped<IRegimeHoraireService, RegimeHoraireService>();
         services.AddScoped<Planning.Application.PlanningIt.IPlanningItService, Planning.Infrastructure.Services.PlanningIt.PlanningItService>();
+        // v131 — Planning saisi à la main (Facturation).
+        services.AddScoped<Planning.Application.PlanningManuel.IPlanningManuelService, Planning.Infrastructure.Services.PlanningManuel.PlanningManuelService>();
         // v100 : planning de l'encadrement (RP, superviseurs, référents techniques, formation, qualité), un par pôle.
         services.AddScoped<Planning.Infrastructure.Services.Encadrement.PlanningEncadrementService>();
         services.AddMemoryCache();
@@ -200,6 +202,7 @@ public static class DependencyInjection
         services.AddSingleton<FichesReferenceSuivi>();
 
         services.AddScoped<IReclamationService, ReclamationService>();
+        services.AddScoped<IReclamationPerimetre, ReclamationPerimetre>(); // v152
         services.AddScoped<IPropositionService, PropositionService>();
         services.AddScoped<IReclamationNotificationService, ReclamationNotificationService>();
         services.AddScoped<INewsletterService, NewsletterService>();

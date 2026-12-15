@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Planning.Application.DTOs;
 using Planning.Application.Abstractions;
 using Planning.Application.Abstractions.EmployeeImport;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.API.Controllers;
 
@@ -14,8 +15,8 @@ namespace Planning.API.Controllers;
 public class EmployeeImportController(IEmployeeImportService importService, IEmployeeImportConfigService configService) : ControllerBase
 {
     private static bool IsHrOrAdmin(string role) =>
-        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase);
+        string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
     private ActionResult? DenyUnlessHrOrAdmin()
     {
@@ -37,7 +38,7 @@ public class EmployeeImportController(IEmployeeImportService importService, IEmp
         CancellationToken ct)
     {
         var role = GetClaimValue("role", ClaimTypes.Role) ?? string.Empty;
-        if (!string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase))
             return Forbid();
 
         try

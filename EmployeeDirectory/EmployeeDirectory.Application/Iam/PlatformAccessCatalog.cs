@@ -43,6 +43,8 @@ public static class PlatformAccessCatalog
         ["Admin", "RH", "Audit", "RP", "Superviseur", "Référent technique", "Formateur", "Equipe_Formation", "Qualiticien"];
     /// <summary>v116 — Planning managérial : corriger les lignes (Admin : tout ; CP et superviseurs : référents).</summary>
     private static readonly string[] PlanningEncadrementModifier = ["Admin", "RP", "Superviseur"];
+    /// <summary>v152 — Planning Facturation : qui le modifie aujourd'hui (sur son équipe).</summary>
+    private static readonly string[] PlanningFacturationModifier = ["Admin", "RH", "Superviseur", "Référent technique", "RP"];
     private static readonly string[] TeamLead =
     [
         "Admin", "RH", "Manager", "Superviseur", "Coach", "Référent technique", "RP"
@@ -114,6 +116,8 @@ public static class PlatformAccessCatalog
         // v35 : gestion des rôles (création, suppression) — l'API est réservée à l'Admin.
         S("admin.roles", "Rôles (création, suppression)", "Administration", View: Admin, Act: Admin),
         S("admin.users", "Utilisateurs", "Administration", View: AdminRh, Act: AdminRh),
+        // v152 — Guides de l'application (Aide) : les lire sert à tous ; les lister, créer, modifier = Admin / RH.
+        S("aide.guides", "Guides de l'application (créer, modifier)", "Administration", View: AdminRh, Configure: AdminRh),
         // v21 : changement de service d'un agent (de A vers B). Modifier = réaffecter.
         // v117 — Contrats de travail : Consulter = ceux de son périmètre (Admin, RH : tous) ; Modifier = créer,
         // modifier, supprimer, confirmer la période d'essai (Admin, RH, Superviseur — comme l'écran jusque-là).
@@ -166,6 +170,9 @@ public static class PlatformAccessCatalog
         // Dashboard GLPI (lecture seule sur GLPI) : réservé à l'Admin par défaut ; à accorder ensuite à un rôle
         // (« Accès par rôle ») ou à un compte (« Accès par compte »). v93d — Configurer = régler les alertes mail
         // (destinataires, mots-clés) ; rien n'est jamais écrit dans GLPI.
+        // v152 — Planning Facturation (saisi à la main) : chacun le consulte selon son équipe ; le modifier reste
+        // limité à l'encadrement de l'équipe (référent, superviseur, RP) et à Admin / RH, sauf droit accordé.
+        S("planning.facturation", "Planning Facturation (saisi à la main)", "Planification", View: Self, Act: PlanningFacturationModifier),
         S("glpi.dashboard", "Dashboard GLPI", "Support IT", View: Admin, Configure: Admin),
 
         S("pointage.self", "Mon suivi de pointage", "Pointage", View: Self),
@@ -335,7 +342,9 @@ public static class PlatformAccessCatalog
          "perimetre.global",
          // v100 : planning de l'encadrement (Voir pour l'encadrement, formation et qualité ; Agir et
          // Configurer pour l'Admin, les RH et les RP).
-         "planning-encadrement"];
+         "planning-encadrement",
+         // v152 : Planning Facturation et Guides de l'application (droits par défaut = comportement actuel).
+         "planning.facturation", "aide.guides"];
 
     /// <summary>
     /// v67 — Rubriques retirées du catalogue : leurs lignes (« Accès par rôle », « Accès par compte »,

@@ -72,6 +72,9 @@ namespace Auth.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsSuperAdmin")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("DoitChangerMotDePasse")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LockoutEnd")
                         .HasColumnType("timestamp with time zone");
 

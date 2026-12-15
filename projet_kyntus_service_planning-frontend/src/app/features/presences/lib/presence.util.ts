@@ -84,9 +84,9 @@ export function raisonCaseVide(
   }
   // « Repos » = ni planning publié, ni pointage, ni congé : la cause la plus fréquente d'une case vide.
   const raison = pointeuseReliee
-    ? 'Repos : aucun planning publié ce jour et aucun pointage. Cliquez pour saisir un motif.'
+    ? 'Repos : aucun planning envoyé ou enregistré ce jour et aucun pointage. Cliquez pour saisir un motif.'
     : 'Aucun identifiant de pointeuse relié à ce compte : aucun pointage ne remonte. '
-      + 'Reliez-le dans Utilisateurs › Liaisons HTEL, ou saisissez le motif à la main.';
+      + 'Reliez-le dans Pointage › Correspondance pointeuses, ou saisissez le motif à la main.';
   return { marque: pointeuseReliee ? '–' : '?', raison };
 }
 
@@ -120,13 +120,15 @@ export interface FiltresPresence {
 }
 
 /** v101 — Rôles du filtre du tableau des présences (mêmes choix que l'export de paie). */
-export type RolePresence = '' | 'pilote' | 'rp' | 'superviseur' | 'referent';
+export type RolePresence = '' | 'pilote' | 'rp' | 'superviseur' | 'referent' | 'qualiticien' | 'formateur';
 
 export const ROLES_PRESENCE: readonly { valeur: RolePresence; libelle: string }[] = [
   { valeur: 'pilote', libelle: 'Pilotes' },
   { valeur: 'rp', libelle: 'RP' },
   { valeur: 'superviseur', libelle: 'Superviseurs' },
   { valeur: 'referent', libelle: 'Référents techniques' },
+  { valeur: 'qualiticien', libelle: 'Qualiticiens' },
+  { valeur: 'formateur', libelle: 'Formateurs' },
   { valeur: '', libelle: 'Tous les rôles' },
 ];
 
@@ -180,6 +182,13 @@ export const estPilote = (role?: string | null) => {
   const r = sansAccent(role ?? '').replace(/[_\s]/g, '');
   return r === 'pilote' || r === 'employee';
 };
+/** v150 : qualiticien. */
+export const estQualiticien = (role?: string | null) => sansAccent(role ?? '').replace(/[_\s]/g, '') === 'qualiticien';
+/** v150 : formateur ou équipe formation. */
+export const estFormateurPresence = (role?: string | null) => {
+  const r = sansAccent(role ?? '').replace(/[_\s]/g, '');
+  return r === 'formateur' || r === 'equipeformation';
+};
 /** v101 — Le rôle d'une personne correspond-il au filtre « Rôle » du tableau ('' = tous) ? */
 export function correspondRolePresence(filtre: RolePresence, role?: string | null): boolean {
   switch (filtre) {
@@ -187,6 +196,8 @@ export function correspondRolePresence(filtre: RolePresence, role?: string | nul
     case 'rp': return estRp(role);
     case 'superviseur': return estSuperviseur(role);
     case 'referent': return estReferentTechnique(role);
+    case 'qualiticien': return estQualiticien(role);
+    case 'formateur': return estFormateurPresence(role);
     default: return true;
   }
 }
@@ -194,6 +205,14 @@ export function correspondRolePresence(filtre: RolePresence, role?: string | nul
 /** v62 : superviseur ou référent sans cellule (vu uniquement dans les tableaux dédiés). */
 export const estEncadrementNonPlace = (a: Pick<PresenceAgentDto, 'role' | 'cellule' | 'celluleId'>) =>
   estEncadrement(a.role) && !a.cellule && !a.celluleId;
+
+/**
+ * v148 — Tableau des présences : le filtre « Rôle » décide seul. Les superviseurs et référents sans cellule
+ * (la plupart des superviseurs) s'affichent dès qu'on choisit leur rôle ou « Tous les rôles » : l'Admin et les
+ * RH voient tout ; un RP ou un superviseur, ce que le serveur lui envoie (son périmètre). Par défaut, le
+ * tableau montre les pilotes, comme avant. L'export de paie garde sa propre règle.
+ */
+export const TABLEAU_MASQUE_ENCADREMENT_NON_PLACE = false;
 
 /**
  * v48 — Le filtre « Formation » : tous, en formation (tous types), hors formation, ou l'un des
@@ -450,4 +469,15 @@ export function structureDeLActivite(
       .filter((p) => !pole || memeNom(p.name, pole))
       .flatMap((p) => p.cellules.map((c) => c.name))),
   };
+}
+
+/**
+ * v156 — Mention « Sortie » d'un agent dont la date de sortie tombe au plus tard à la fin de la période affichée
+ * (compte désactivé compris) : il reste dans le tableau jusqu'à sa sortie, hors présence et hors paie ensuite.
+ */
+export function mentionSortie(dateSortie: string | null | undefined, finPeriode: string | null | undefined): string | null {
+  const s = (dateSortie ?? '').slice(0, 10);
+  const fin = (finPeriode ?? '').slice(0, 10);
+  if (!s || (fin && s > fin)) return null;
+  return `Sortie le ${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 }

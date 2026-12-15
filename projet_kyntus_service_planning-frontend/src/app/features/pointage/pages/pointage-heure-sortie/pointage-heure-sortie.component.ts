@@ -6,6 +6,7 @@ import { catchError, forkJoin, of } from 'rxjs';
 import { PointageService } from '../../../../core/services/pointage.service';
 import type { PointageAujourdhuiDto } from '../../../../core/models/pointage.models';
 import { KyntusToastService } from '../../../../shared/components/ui/kyntus-toast.service';
+import { regimeAffiche } from '../../lib/pointage.util';
 import {
   CHOIX_PRODUCTION,
   type ChoixProduction,
@@ -99,7 +100,12 @@ export class PointageHeureSortieComponent implements OnInit {
     if (j.planifie === false) return 'Journée hors planning — heures supplémentaires';
     if (j.source === 'Planning') return 'Planning publié du jour';
     if (j.source === 'PlanningIT') return 'Planning IT du jour';
-    if (j.source === 'Regime' || j.regime) return `Régime « ${j.regime} »`;
+    if (j.source === 'PlanningManagerial') return 'Planning managérial du jour';
+    // v154 : le régime par défaut (« Standard 8h40 / vendredi 7h40 ») n'est pas nommé.
+    if (j.source === 'Regime' || j.regime) {
+      const nom = regimeAffiche(j.regime);
+      return nom ? `Régime « ${nom} »` : 'Régime horaire';
+    }
     return 'Valeurs de l’Excel (aucun régime horaire)';
   });
 

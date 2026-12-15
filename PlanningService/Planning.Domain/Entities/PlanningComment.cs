@@ -8,7 +8,7 @@ public class PlanningComment
     public int WeeklyPlanningId { get; set; }
     public WeeklyPlanning WeeklyPlanning { get; set; } = null!;
 
-    public int UserId { get; set; }          // l'employé concerné
+    public int UserId { get; set; }          // l'employÃ© concernÃ©
     public User User { get; set; } = null!;
 
     public string Comment { get; set; } = string.Empty;

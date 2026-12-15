@@ -19,6 +19,12 @@ public class ResetPasswordsByGroupRequest
     public string NodeId { get; set; } = string.Empty;
     /// <summary>GUIDs Directory des employés du groupe (aperçu UI). Union avec le miroir Planning.</summary>
     public List<string>? EmployeeGuids { get; set; }
+
+    /// <summary>
+    /// v131 — Première connexion : même mot de passe pour tout le groupe (saisi par Admin / RH, jamais renvoyé),
+    /// et chaque personne devra choisir le sien à la connexion. Vide : un mot de passe différent par personne.
+    /// </summary>
+    public string? MotDePasseCommun { get; set; }
 }
 
 public class ResetPasswordsByGroupResultDto

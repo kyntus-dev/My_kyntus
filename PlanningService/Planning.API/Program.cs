@@ -65,6 +65,8 @@ builder.Services
 
 builder.Services.AddAuthorization();
 builder.Services.AddHttpContextAccessor();
+// v152 — accès aux réclamations (périmètre de l'encadrant, pièces jointes, commentaires).
+builder.Services.AddScoped<Planning.API.Securite.ReclamationAcces>();
 builder.Services.AddSignalR();
 builder.Services.AddControllers(options =>
     {

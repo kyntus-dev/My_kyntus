@@ -27,7 +27,8 @@ public sealed class PointageQueryService(
     public async Task<PointageSuiviDto?> GetMonSuiviAsync(PointageViewer viewer, DateOnly du, DateOnly au, CancellationToken ct = default)
     {
         var me = await FindViewerAsync(viewer, ct);
-        return me is null ? null : (await CalculerAsync([me], du, au, ct)).Single();
+        // v125 : l'agent ne voit que les plannings envoyés (pas ceux seulement enregistrés).
+        return me is null ? null : (await CalculerAsync([me], du, au, ct, inclureEnregistres: false)).Single();
     }
 
     public async Task<PointageSuiviDto?> GetSuiviCollaborateurAsync(PointageViewer viewer, int userId, DateOnly du, DateOnly au, CancellationToken ct = default)
@@ -41,8 +42,12 @@ public sealed class PointageQueryService(
             var scope = await perimeter.GetManagedSubServiceIdsAsync(me.Id, ct);
             if (cible.SubServiceId is not int sid || !scope.Contains(sid))
                 return null;
+            // v152 — Jamais vers le haut ni entre égaux (un superviseur ne suit pas un autre superviseur).
+            var rang = await RangAsync(me.RoleId, viewer.Role, ct);
+            if (rang > 0 && await RangAsync(cible.RoleId, null, ct) >= rang)
+                return null;
         }
-        return (await CalculerAsync([cible], du, au, ct)).Single();
+        return (await CalculerAsync([cible], du, au, ct, inclureEnregistres: me.Id != cible.Id)).Single();
     }
 
     public async Task<PointageEquipeDto?> GetEquipeAsync(PointageViewer viewer, DateOnly du, DateOnly au, CancellationToken ct = default)
@@ -108,7 +113,7 @@ public sealed class PointageQueryService(
         if (me is null)
             return null;
         var today = Aujourdhui();
-        var suivi = (await CalculerAsync([me], today, today, ct)).Single();
+        var suivi = (await CalculerAsync([me], today, today, ct, inclureEnregistres: false)).Single();
         var jour = suivi.Jours.Single();
         var regime = (await regimes.ResoudreAsync([me.Id], ct)).GetValueOrDefault(me.Id);
 
@@ -280,11 +285,35 @@ public sealed class PointageQueryService(
         var membres = await db.Users.AsNoTracking().Include(u => u.SubService)
             .Where(u => u.IsActive && u.Id != me.Id && u.SubServiceId != null && scope.Contains(u.SubServiceId.Value))
             .ToListAsync(ct);
+        // v152 — Seulement les collaborateurs de rang inférieur : un superviseur voit ses référents et ses pilotes,
+        // pas les autres superviseurs ni le RP placés dans ses unités ; le RP voit superviseurs, référents et pilotes.
+        var rang = await RangAsync(me.RoleId, viewer.Role, ct);
+        if (rang > 0 && membres.Count > 0)
+        {
+            var roleIds = membres.Select(m => m.RoleId).Distinct().ToList();
+            var noms = await db.Roles.AsNoTracking()
+                .Where(r => roleIds.Contains(r.Id))
+                .ToDictionaryAsync(r => r.Id, r => r.Name, ct);
+            membres = membres
+                .Where(m => KyntusRoleNames.RangHierarchique(noms.GetValueOrDefault(m.RoleId)) < rang)
+                .ToList();
+        }
         return (membres, $"Votre équipe ({membres.Count} collaborateur(s))");
     }
 
+    /// <summary>v152 — Rang hiérarchique d'un rôle Planning (repli : rôle du jeton).</summary>
+    private async Task<int> RangAsync(int roleId, string? roleJeton, CancellationToken ct)
+    {
+        var nom = await db.Roles.AsNoTracking().Where(r => r.Id == roleId).Select(r => r.Name).FirstOrDefaultAsync(ct);
+        return KyntusRoleNames.RangHierarchique(nom ?? roleJeton);
+    }
+
     /// <summary>Calcule les journées de plusieurs collaborateurs en trois requêtes (pointages, plannings, congés).</summary>
-    private async Task<IReadOnlyList<PointageSuiviDto>> CalculerAsync(IReadOnlyList<User> users, DateOnly du, DateOnly au, CancellationToken ct)
+    /// <param name="inclureEnregistres">
+    /// v125 : vues de l'encadrement (tableau de présence, équipe) — le prévu inclut les plannings
+    /// enregistrés non envoyés. Vues de l'agent lui-même : plannings envoyés seulement, comme avant.
+    /// </param>
+    private async Task<IReadOnlyList<PointageSuiviDto>> CalculerAsync(IReadOnlyList<User> users, DateOnly du, DateOnly au, CancellationToken ct, bool inclureEnregistres = true)
     {
         if (au < du) (du, au) = (au, du);
         if (au.DayNumber - du.DayNumber >= O.PeriodeMaxJours)
@@ -321,7 +350,11 @@ public sealed class PointageQueryService(
             .Include(a => a.Shift)
             .Where(a => userIds.Contains(a.UserId)
                         && a.AssignedDate >= du && a.AssignedDate <= au
-                        && a.WeeklyPlanning.Status == PlanningStatus.Published)
+                        // v125 : prévu = planning envoyé OU enregistré (bouton « Enregistrer »).
+                        && (a.WeeklyPlanning.Status == PlanningStatus.Published
+                            || (inclureEnregistres
+                                && a.WeeklyPlanning.EnregistreLe != null
+                                && a.WeeklyPlanning.Status != PlanningStatus.Archived)))
             .ToListAsync(ct);
         var regimeParUser = await regimes.ResoudreAsync(userIds, ct);
         // Planning IT : horaires saisis par les membres IT, référence prioritaire.
@@ -330,6 +363,31 @@ public sealed class PointageQueryService(
             .Select(h => new { h.UserId, h.Jour, h.Statut, h.Arrivee })
             .ToListAsync(ct);
         var itParJour = horairesIt.ToDictionary(h => (h.UserId, h.Jour), h => (h.Statut, h.Arrivee));
+        // v151 : planning managérial publié (encadrement, formation, qualité) : référence après le planning IT,
+        // avant le planning des pilotes et le régime. Une équipe l'emporte sur un ancien planning automatique.
+        var managerial = await (
+                from a in db.EncadrementAffectations.AsNoTracking()
+                join p in db.EncadrementPlannings.AsNoTracking() on a.PlanningId equals p.Id
+                where userIds.Contains(a.UserId) && a.Jour >= du && a.Jour <= au && p.Statut == EncadrementPlanningStatuts.Publie
+                select new { a.UserId, a.Jour, a.Statut, a.HoraireId, a.Debut, p.FloorId })
+            .ToListAsync(ct);
+        var horairesManagerial = managerial.Where(m => m.HoraireId is not null).Select(m => m.HoraireId!.Value).Distinct().ToList();
+        var debutsManagerial = horairesManagerial.Count == 0
+            ? new Dictionary<int, TimeOnly>()
+            : await db.EncadrementHoraires.AsNoTracking()
+                .Where(h => horairesManagerial.Contains(h.Id))
+                .ToDictionaryAsync(h => h.Id, h => h.Debut, ct);
+        var managerialParJour = managerial
+            .Where(m => StatutManagerial(m.Statut) is not null)
+            .GroupBy(m => (m.UserId, m.Jour))
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                {
+                    var m = g.OrderBy(x => x.FloorId).First();
+                    TimeOnly? arrivee = m.Debut ?? (m.HoraireId is int h && debutsManagerial.TryGetValue(h, out var d) ? d : null);
+                    return (Statut: StatutManagerial(m.Statut)!, Arrivee: arrivee);
+                });
         // v31 : membres IT (planning IT) — un jour férié français sans saisie est un jour férié.
         var rolesParUser = await db.Users.AsNoTracking()
             .Where(u => userIds.Contains(u.Id) && u.Role != null)
@@ -375,6 +433,9 @@ public sealed class PointageQueryService(
                 if (itParJour.TryGetValue((user.Id, jour), out var it))
                     planning = RegimeResolver.PlanningDuJourIt(it.Statut, it.Arrivee, regime, jour,
                         O.PauseSelonShift ? O.PauseParDefautMinutes : O.PauseAutoriseeMinutes);
+                else if (managerialParJour.TryGetValue((user.Id, jour), out var man))
+                    planning = RegimeResolver.PlanningDuJourManagerial(man.Statut, man.Arrivee, regime, jour,
+                        O.PauseSelonShift ? O.PauseParDefautMinutes : O.PauseAutoriseeMinutes);
                 else if (!planningParJour.ContainsKey((user.Id, jour)) && JoursFeries.Nom(jour) is { } nomFerie)
                     // v45 : jour férié (même calendrier que la génération des plannings) sans planning publié :
                     // férié pour tous, jamais compté comme absence ni comme heures manquantes.
@@ -387,7 +448,8 @@ public sealed class PointageQueryService(
                 // propre planning, quel que soit son service ou son département : planning publié,
                 // planning IT « Travail », ou jour travaillé de son régime horaire. Le planning IT
                 // n'est plus une référence commune : il ne vaut que pour les agents qui en ont un.
-                string? statutIt = itParJour.TryGetValue((user.Id, jour), out var itDuJour) ? itDuJour.Statut : null;
+                string? statutIt = itParJour.TryGetValue((user.Id, jour), out var itDuJour) ? itDuJour.Statut
+                    : managerialParJour.TryGetValue((user.Id, jour), out var manDuJour) ? manDuJour.Statut : null;
                 var planifieJour = planningParJour.ContainsKey((user.Id, jour))
                                    || (statutIt is not null && statutIt != PlanningItStatuts.Repos)
                                    || RegimeResolver.JourTravailleDuRegime(regime, jour);
@@ -474,6 +536,15 @@ public sealed class PointageQueryService(
     /// (ou la pause du shift si <c>Pointage__PauseSelonShift=true</c>, comportement v10).
     /// Production prévue : heures de travail du shift (WorkHours).
     /// </summary>
+    /// <summary>v151 — Statut d'une case du planning managérial → statut « planning IT » (le férié suit le calendrier).</summary>
+    public static string? StatutManagerial(string? statut) => statut switch
+    {
+        EncadrementStatuts.Travail => PlanningItStatuts.Travail,
+        EncadrementStatuts.Repos => PlanningItStatuts.Repos,
+        EncadrementStatuts.Conge => PlanningItStatuts.Conge,
+        _ => null,
+    };
+
     private PlanningJour ToPlanningJour(ShiftAssignment a, RegimeEffectif? regime) =>
         new(
             // v120 — horaires saisis à la main (samedi) : début réel et production = amplitude − pause de l'horaire.
@@ -600,7 +671,6 @@ public sealed class PointageQueryService(
         return new PointageEtatDto(
             O.Enabled,
             O.BaseUrl,
-            state?.DernierEssai,
             state?.DerniereSynchro,
             state?.DerniereRelectureComplete,
             state?.DerniersPointagesRecus ?? 0,
@@ -668,8 +738,8 @@ public sealed class PointageQueryService(
     }
 
     internal static bool IsAdminOrRh(string? role) =>
-        string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(role, "RH", StringComparison.OrdinalIgnoreCase);
+        string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Responsables qui voient les pointages de leur périmètre.</summary>
     internal static bool IsResponsable(string? role) =>

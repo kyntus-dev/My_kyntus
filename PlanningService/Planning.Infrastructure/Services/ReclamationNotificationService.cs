@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Planning.Infrastructure.Hubs;
 using Planning.Application.Abstractions;
 using Planning.Application.NotificationEmail;
+using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
 namespace Planning.Infrastructure.Services
 {
@@ -14,7 +15,7 @@ namespace Planning.Infrastructure.Services
     public class ReclamationNotificationService : IReclamationNotificationService
     {
         /// <summary>Rôles qui traitent les réclamations et propositions (cf. ReclamationController).</summary>
-        private static readonly string[] ManagerRoles = ["RH", "Manager", "RP", "Admin"];
+        private static readonly string[] ManagerRoles = [KyntusRoleNames.Rh, KyntusRoleNames.Manager, KyntusRoleNames.Rp, KyntusRoleNames.Admin];
 
         private readonly IHubContext<ReclamationHub> _hubContext;
         private readonly INotificationEmailQueue _emails;

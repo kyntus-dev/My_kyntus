@@ -28,6 +28,8 @@ export interface ResetPasswordsByGroupRequest {
   scope: OrgGroupScope;
   nodeId: string;
   employeeGuids?: string[];
+  /** v131 — Mot de passe commun de première connexion : chacun devra choisir le sien (jamais renvoyé). */
+  motDePasseCommun?: string;
 }
 
 export interface ResetPasswordsByGroupResult {

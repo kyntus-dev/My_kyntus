@@ -49,6 +49,9 @@ public class JwtService : IJwtService
         // v60 — Super Admin : rôle « Admin » inchangé (toute la plateforme le reconnaît) + marqueur signé.
         if (user.EstSuperAdminEffectif)
             claims.Add(new Claim("kyntus_super_admin", "true"));
+        // v131 — Mot de passe commun de première connexion : l'interface impose « Mon mot de passe ».
+        if (user.DoitChangerMotDePasse)
+            claims.Add(new Claim("kyntus_doit_changer_mdp", "true"));
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_secretKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
