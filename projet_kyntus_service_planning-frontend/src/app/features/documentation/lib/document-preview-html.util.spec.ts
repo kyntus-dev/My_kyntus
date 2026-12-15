@@ -33,10 +33,10 @@ describe('sanitizeDocumentPreviewHtml (v122)', () => {
   });
 
   it('refuse les data: actives mais accepte les images', () => {
-    expect(urlDangereuse('data:text/html;base64,PHNjcmlwdD4=')).toBeTrue();
-    expect(urlDangereuse('data:image/svg+xml;base64,PHN2Zz4=')).toBeTrue();
-    expect(urlDangereuse('data:image/jpeg;base64,/9j/')).toBeFalse();
-    expect(urlDangereuse('https://exemple.fr/doc.pdf')).toBeFalse();
+    expect(urlDangereuse('data:text/html;base64,PHNjcmlwdD4=')).toBe(true);
+    expect(urlDangereuse('data:image/svg+xml;base64,PHN2Zz4=')).toBe(true);
+    expect(urlDangereuse('data:image/jpeg;base64,/9j/')).toBe(false);
+    expect(urlDangereuse('https://exemple.fr/doc.pdf')).toBe(false);
   });
 
   it('vide ou nul → chaîne vide', () => {

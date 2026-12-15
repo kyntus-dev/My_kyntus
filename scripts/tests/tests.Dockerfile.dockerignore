@@ -1,0 +1,13 @@
+# Contexte des tests : le code seulement.
+**/node_modules/
+**/.angular/
+**/dist/
+**/bin/
+**/obj/
+**/.git/
+**/.vs/
+**/.idea/
+**/.cursor/
+*.zip
+*.tgz
+*.log

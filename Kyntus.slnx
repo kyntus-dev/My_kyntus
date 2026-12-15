@@ -152,6 +152,8 @@
 
     <Project Path="tests/Kyntus.Characterization.Common/Kyntus.Characterization.Common.csproj" />
 
+    <Project Path="tests/Kyntus.Iam.Tests/Kyntus.Iam.Tests.csproj" />
+
   </Folder>
 
   <Project Path="Kyntus.Iam/Kyntus.Iam.csproj" />
