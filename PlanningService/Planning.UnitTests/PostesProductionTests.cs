@@ -8,7 +8,7 @@ public class PostesProductionTests
     [Theory]
     [InlineData("Pilote", false)]
     [InlineData("Employee", false)]
-    [InlineData("Référent technique", false)]
+    [InlineData("Référent technique", true)]   // v33 : il encadre les pilotes, il ne figure pas dans leur planning
     [InlineData("EquipeFormation", true)]
     [InlineData("Equipe_Formation", true)]
     [InlineData("Formateur", true)]

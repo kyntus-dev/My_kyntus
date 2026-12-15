@@ -18,6 +18,8 @@ WORKDIR /app
 COPY projet_kyntus_service_planning-frontend/package*.json ./
 RUN npm ci
 COPY projet_kyntus_service_planning-frontend/ ./
+# Les tests de parité avec le serveur lisent « ../PlanningService/… » (depuis /app : /PlanningService/…).
+COPY PlanningService/Planning.Infrastructure/Services/PostesProduction.cs /PlanningService/Planning.Infrastructure/Services/PostesProduction.cs
 RUN mkdir -p /resultats && (npx ng test --watch=false > /resultats/front.txt 2>&1; echo $? > /resultats/front.code)
 
 # ── Export des résultats seulement ───────────────────────────────────────────────────────────────
