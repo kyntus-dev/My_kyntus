@@ -4,7 +4,8 @@ type UserGuidSource = Pick<User, 'guid'> & { Guid?: string };
 
 export function resolveUserGuid(user: UserGuidSource | null | undefined): string {
   if (!user) return '';
-  return String(user.guid ?? user.Guid ?? '').trim();
+  // v164 : un « guid » vide ne masque plus un « Guid » renseigné (réponses en camelCase ou PascalCase).
+  return [user.guid, user.Guid].map((v) => String(v ?? '').trim()).find((v) => v.length > 0) ?? '';
 }
 
 type StoredUser = {

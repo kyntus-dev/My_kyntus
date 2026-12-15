@@ -112,6 +112,8 @@ export function resolvePrimeLazyViewKey(effectiveView: string): string {
   const remapped = remapPrimeShellPath(effectiveView);
   if (VALIDATION_HUB_VIEWS.has(remapped)) return '/prime-validation-hub';
   if (PILOTAGE_VIEWS.has(remapped)) return '/prime-pilotage';
+  // v164 : « /prime-saisie » ouvre la liste des saisies, comme le fait déjà l'écran principal Prime (prime-layout).
+  if (remapped === '/prime-saisie') return '/prime-saisie-list';
   const key = remapped === '/' ? '/dashboard' : remapped;
   return PRIME_VIEW_LOADERS[key] ? key : '/dashboard';
 }
