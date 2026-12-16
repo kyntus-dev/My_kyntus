@@ -52,6 +52,10 @@ export interface PointageJourDto {
    * elles ne comptent ni dans la production, ni dans l'écart, ni dans le cumul depuis le 24.
    */
   productionPointeeMinutes?: number | null;
+  /** v167 — Planning envoyé à l'agent après ce jour (ou jamais) : retard d'arrivée non compté. */
+  retardArriveeNonCompte?: boolean;
+  /** v167 — Date d'envoi de ce planning à l'agent (heure locale, ISO), quand elle est connue. */
+  planningEnvoyeLe?: string | null;
 }
 
 export interface PointageTotauxDto {

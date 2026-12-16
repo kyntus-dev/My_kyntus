@@ -36,6 +36,8 @@ public partial class PlanningService
         // ? TOUJOURS remettre IsHoliday � false lors d'un override
         assignment.IsHoliday = false;
         assignment.IsManagerOverride = true;
+        // v167 : corrigée dans la grille, la journée n'est plus celle du planning diffusé hors de l'application.
+        assignment.CommuniqueHorsApplication = false;
 
         if (dto.NewSubServiceShiftConfigId > 0)
         {

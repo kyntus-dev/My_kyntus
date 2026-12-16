@@ -25,6 +25,7 @@ import {
   regimeAffiche,
   libellePointage,
   lignesExportJours,
+  messageEnvoiTardif,
   pausesNonPointees,
   segmentsJour,
   type FiltreJours,
@@ -194,6 +195,11 @@ export class PointageSuiviComponent implements OnInit {
 
   barreHauteur(minutes: number): number {
     return Math.max(6, Math.round((minutes / this.barreMax()) * 40));
+  }
+
+  /** v167 — Pourquoi le retard d'arrivée ne compte pas ce jour-là. */
+  envoiTardif(j: PointageJourDto): string {
+    return messageEnvoiTardif(j.planningEnvoyeLe);
   }
 
   pauseTexte(j: PointageJourDto): string {

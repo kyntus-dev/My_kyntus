@@ -19,6 +19,16 @@ const routes: Routes = [
         .then(m => m.PlanningGenerateComponent)
   },
   {
+    // v167 — Planning fait hors de l'application (Excel de l'équipe) : remplace les semaines passées.
+    // Le serveur limite à l'équipe du périmètre (Admin / RH : toute l'entreprise).
+    path: 'import-excel',
+    canActivate: [AuthGuard],
+    data: { roles: ['Admin', 'RH', 'Superviseur', 'RP'], capability: 'planning.validation' },
+    loadComponent: () =>
+      import('./pages/planning-import/planning-import.component')
+        .then(m => m.PlanningImportComponent),
+  },
+  {
     path: 'validation',
     canActivate: [AuthGuard],
     data: { roles: ['Admin', 'RH', 'Superviseur'], capability: 'planning.validation' },

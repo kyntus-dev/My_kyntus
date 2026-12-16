@@ -49,6 +49,13 @@ public class ShiftAssignment
     /// <inheritdoc cref="HeureDebutManuelle"/>
     public TimeOnly? HeureFinManuelle { get; set; }
 
+    /// <summary>
+    /// v167 — Journée importée du planning diffusé hors de l'application (fichier Excel de l'équipe) : ce planning
+    /// avait été communiqué à l'agent, ses retards comptent même si le planning n'a jamais été « envoyé » ici.
+    /// Remis à faux dès que la case est corrigée dans la grille.
+    /// </summary>
+    public bool CommuniqueHorsApplication { get; set; }
+
     /// <summary>v120 — Vrai quand des horaires ont été saisis à la main pour cette journée.</summary>
     public bool HorairesManuels => HeureDebutManuelle.HasValue && HeureFinManuelle.HasValue;
 }

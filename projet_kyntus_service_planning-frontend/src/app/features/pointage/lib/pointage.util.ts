@@ -307,6 +307,15 @@ export function segmentsJour(pointages: readonly string[], debutHeure = 6, finHe
   return out;
 }
 
+/**
+ * v167 — Retard d'arrivée non compté : planning envoyé à l'agent après le jour (date connue), ou jamais envoyé.
+ * « 2026-11-25T13:56:01 » → « planning envoyé le 25/11 à 13h56 ».
+ */
+export function messageEnvoiTardif(envoyeLe: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(envoyeLe ?? '');
+  return m ? `planning envoyé le ${m[3]}/${m[2]} à ${m[4]}h${m[5]}` : 'planning jamais envoyé';
+}
+
 /** Libellé d'un pointage selon sa place dans la journée. */
 export function libellePointage(index: number, total: number): 'Arrivée' | 'Départ' | 'Sortie pause' | 'Retour pause' | 'Pointage' {
   if (index === 0) return 'Arrivée';
