@@ -16,6 +16,7 @@ import { KyntusConfirmService } from '../../../../shared/components/kyntus-confi
 import { PlatformAccessService } from '../../../../core/platform-access/platform-access.service';
 import type { EquipeMembreDto } from '../../../../core/models/conge.models';
 import { SANS_CELLULE, buildCelluleOptions, type CelluleOption } from '../../lib/conge-equipe.util';
+import { estAValider, etapeValidation, profilValidation, type ProfilValidation } from '../../lib/conge-validation.util';
 import type { CongeDisponibiliteMoisDto } from '../../../../core/models/conge.models';
 import { KyntusDensiteService } from '../../../../core/theme/kyntus-densite.service';
 import { from, of, type Observable } from 'rxjs';
@@ -67,8 +68,10 @@ export class CongeManagerComponent implements OnInit {
   demandesFiltrees: DemandeCongeDto[] = [];
   loading           = false;
   managerId         = '';
-  /** RH / Admin → file EnAttenteRh ; sinon file EnAttente (superviseur). */
+  /** RH → file EnAttenteRh ; responsable → file EnAttente. v166 : l'Admin a son propre profil (toutes les étapes). */
   isRhFlow          = false;
+  /** v166 — Qui agit sur quoi : Admin (tout), RH (en attente RH), responsable (en attente, son périmètre). */
+  profil: ProfilValidation = 'responsable';
 
   showRefusModal   = false;
   demandeSelectee: DemandeCongeDto | null = null;
@@ -99,11 +102,13 @@ export class CongeManagerComponent implements OnInit {
   }
 
   get pageTitle(): string {
+    if (this.isAdmin) return 'Validation des congés (Admin)';
     if (!this.isRhFlow) return 'Validation superviseur des congés';
     return this.etapeRhRequise ? 'Validation RH des congés' : 'Suivi des congés (RH)';
   }
 
   get pageSubtitle(): string {
+    if (this.isAdmin) return 'Toutes les demandes de l’entreprise, à chaque étape : vous pouvez valider ou refuser chacune';
     if (!this.isRhFlow) {
       return this.etapeRhRequise
         ? 'Validez ou refusez les demandes de votre équipe (ensuite RH)'
@@ -116,14 +121,28 @@ export class CongeManagerComponent implements OnInit {
 
   /** Demandes adressées au service RH : congé d'un responsable, cellule sans superviseur actif. */
   get rhExplication(): string {
+    if (this.isAdmin) {
+      return this.etapeRhRequise
+        ? 'Circuit à deux étapes : une demande en attente du superviseur que vous validez passe en attente RH ; vous pouvez ensuite la valider à cette étape aussi.'
+        : 'Circuit à une étape : votre validation est définitive, à la place du superviseur de la cellule.';
+    }
     return this.etapeRhRequise
       ? 'Circuit à deux étapes : chaque demande validée par un superviseur attend votre validation.'
       : 'Vous pouvez valider uniquement les demandes qui vous sont adressées : congé d’un superviseur ou d’un chef de projet, et cellule sans superviseur actif. Les autres sont décidées par le superviseur de la cellule.';
   }
 
   get nbActionnable(): number {
-    const target = this.isRhFlow ? StatutDemande.EnAttenteRh : StatutDemande.EnAttente;
-    return this.demandes.filter(d => normalizeStatutDemande(d.statut) === target).length;
+    return this.demandes.filter(d => estAValider(this.profil, d.statut)).length;
+  }
+
+  /** v166 — Libellé du compteur « à décider ». */
+  get libelleCompteur(): string {
+    return this.isAdmin ? 'À valider' : this.isRhFlow ? 'En attente RH' : 'En attente';
+  }
+
+  /** v166 — Étape décidée par « Valider » sur cette demande (RH ou superviseur). */
+  etape(d: DemandeCongeDto): 'rh' | 'superviseur' {
+    return etapeValidation(d.statut);
   }
 
   constructor(
@@ -135,16 +154,18 @@ export class CongeManagerComponent implements OnInit {
 
   ngOnInit(): void {
     const role = (this.authSvc.getRole() || '').toLowerCase();
-    this.isRhFlow = role === 'rh' || role === 'admin';
-    this.isAdmin = role === 'admin';
-    this.filtreStatut = this.isRhFlow ? StatutDemande.EnAttenteRh : StatutDemande.EnAttente;
+    this.profil = profilValidation(role);
+    this.isRhFlow = this.profil === 'rh';
+    this.isAdmin = this.profil === 'admin';
+    // v166 : l'Admin voit d'emblée tout ce qui est à décider (en attente superviseur et en attente RH).
+    this.filtreStatut = this.isAdmin ? '' : this.isRhFlow ? StatutDemande.EnAttenteRh : StatutDemande.EnAttente;
     this.loadWorkflow();
 
     this.userSvc.getCurrentUser().subscribe({
       next: (user) => {
         this.managerId = user.guid;
         void this.access.ensureLoaded().finally(() => {
-          if (this.isRhFlow && !this.canValidateLeaves()) {
+          if ((this.isRhFlow || this.isAdmin) && !this.canValidateLeaves()) {
             this.filtreStatut = StatutDemande.Validee;
             this.filtreRapide = 'validee';
           }
@@ -231,6 +252,9 @@ export class CongeManagerComponent implements OnInit {
     let result = [...this.demandes];
     if (this.filtreStatut !== '') {
       result = result.filter(d => normalizeStatutDemande(d.statut) === +this.filtreStatut);
+    } else if (this.filtreRapide === 'attente' || this.filtreRapide === 'conflit') {
+      // v166 : « À valider » de l'Admin = toutes les étapes à décider.
+      result = result.filter(d => estAValider(this.profil, d.statut));
     }
     // v85 — « Conflits » : demandes à décider dont la période sature la cellule.
     if (this.filtreRapide === 'conflit') {
@@ -260,8 +284,7 @@ export class CongeManagerComponent implements OnInit {
 
   canAct(d: DemandeCongeDto): boolean {
     if (!this.canValidateLeaves()) return false;
-    const s = normalizeStatutDemande(d.statut);
-    return this.isRhFlow ? s === StatutDemande.EnAttenteRh : s === StatutDemande.EnAttente;
+    return estAValider(this.profil, d.statut);
   }
 
   canValidateLeaves(): boolean {
@@ -276,7 +299,8 @@ export class CongeManagerComponent implements OnInit {
       this.showToast('La validation des congés n’est pas autorisée pour votre rôle.', 'error');
       return;
     }
-    const label = this.isRhFlow
+    const rh = this.etape(d) === 'rh';
+    const label = rh
       ? 'validation RH'
       : (this.etapeRhRequise ? 'validation superviseur' : 'validation définitive');
     const ok = await this.confirmService.confirm({
@@ -286,14 +310,14 @@ export class CongeManagerComponent implements OnInit {
     });
     if (!ok) return;
     const req: ValiderCongeRequest = { commentaire: null };
-    const call$ = this.isRhFlow
+    const call$ = rh
       ? this.svc.validerCongeRh(d.id, req)
       : this.svc.validerCongeSuperviseur(d.id, req);
     call$.subscribe({
       next: () => {
         this.loadDemandes();
         this.showToast(
-          this.isRhFlow
+          rh
             ? 'Congé validé (RH).'
             : (this.etapeRhRequise ? 'Transmis à la RH.' : 'Congé validé.'),
           'success');
@@ -360,10 +384,11 @@ export class CongeManagerComponent implements OnInit {
     const n = (s: StatutDemande) => this.demandes.filter((d) => normalizeStatutDemande(d.statut) === s).length;
     const autre = this.isRhFlow ? StatutDemande.EnAttente : StatutDemande.EnAttenteRh;
     const out: { id: FiltreRapide; label: string; n: number }[] = [
-      { id: 'attente', label: this.isRhFlow ? 'En attente RH' : 'En attente', n: this.nbActionnable },
+      { id: 'attente', label: this.libelleCompteur, n: this.nbActionnable },
       { id: 'conflit', label: 'Conflits', n: this.nbConflits },
     ];
-    if (n(autre)) out.push({ id: 'autre-attente', label: this.isRhFlow ? 'En attente superviseur' : 'En attente RH', n: n(autre) });
+    // v166 : pour l'Admin, les deux étapes sont déjà dans « À valider ».
+    if (!this.isAdmin && n(autre)) out.push({ id: 'autre-attente', label: this.isRhFlow ? 'En attente superviseur' : 'En attente RH', n: n(autre) });
     out.push({ id: 'validee', label: 'Validées', n: n(StatutDemande.Validee) });
     out.push({ id: 'refusee', label: 'Refusées', n: n(StatutDemande.Refusee) });
     if (n(StatutDemande.Annulee)) out.push({ id: 'annulee', label: 'Annulées', n: n(StatutDemande.Annulee) });
@@ -375,7 +400,7 @@ export class CongeManagerComponent implements OnInit {
     this.filtreRapide = id;
     const autre = this.isRhFlow ? StatutDemande.EnAttente : StatutDemande.EnAttenteRh;
     const statut: Record<FiltreRapide, StatutDemande | ''> = {
-      attente: this.statutCible, conflit: this.statutCible, 'autre-attente': autre,
+      attente: this.isAdmin ? '' : this.statutCible, conflit: this.isAdmin ? '' : this.statutCible, 'autre-attente': autre,
       validee: StatutDemande.Validee, refusee: StatutDemande.Refusee, annulee: StatutDemande.Annulee, tout: '',
     };
     this.filtreStatut = statut[id];
@@ -383,7 +408,7 @@ export class CongeManagerComponent implements OnInit {
   }
 
   get nbConflits(): number {
-    return this.demandes.filter((d) => normalizeStatutDemande(d.statut) === this.statutCible && this.effectifs.get(d.id)?.ton === 'conflit').length;
+    return this.demandes.filter((d) => estAValider(this.profil, d.statut) && this.effectifs.get(d.id)?.ton === 'conflit').length;
   }
 
   get nbValideesMois(): number {
@@ -487,8 +512,12 @@ export class CongeManagerComponent implements OnInit {
       confirmLabel: 'Valider',
     });
     if (!ok) return;
-    this.executerLot(cibles, (d) => (this.isRhFlow ? this.svc.validerCongeRh(d.id, { commentaire: null }) : this.svc.validerCongeSuperviseur(d.id, { commentaire: null })),
-      !this.isRhFlow && this.etapeRhRequise ? 'transmise à la RH' : 'validée');
+    // v166 : chaque demande est validée à son étape (RH ou superviseur) ; l'Admin peut mélanger les deux.
+    const versRh = cibles.filter((d) => this.etape(d) === 'superviseur').length;
+    const verbe = !this.etapeRhRequise || versRh === 0 ? 'validée'
+      : versRh === cibles.length ? 'transmise à la RH' : 'validée ou transmise à la RH';
+    this.executerLot(cibles, (d) => (this.etape(d) === 'rh' ? this.svc.validerCongeRh(d.id, { commentaire: null }) : this.svc.validerCongeSuperviseur(d.id, { commentaire: null })),
+      verbe);
   }
 
   /** Refus groupé : un motif (obligatoire) pour toutes les demandes cochées. */
