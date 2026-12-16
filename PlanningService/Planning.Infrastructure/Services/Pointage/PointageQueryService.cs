@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Planning.Application.Pointage;
 using Planning.Domain.Entities;
+using Planning.Application.Presence;
 using Planning.Domain.Enums;
 using Planning.Infrastructure.Persistence;
 
@@ -404,7 +405,7 @@ public sealed class PointageQueryService(
 
         var conges = await db.Conges.AsNoTracking()
             .Where(c => userIds.Contains(c.UserId) && c.Status == CongeStatus.Approved && c.StartDate <= au && c.EndDate >= du)
-            .Select(c => new { c.UserId, c.StartDate, c.EndDate })
+            .Select(c => new { c.UserId, c.StartDate, c.EndDate, c.AbsenceType })
             .ToListAsync(ct);
 
         var congesParUser = conges.GroupBy(c => c.UserId).ToDictionary(g => g.Key, g => g.ToList());
@@ -494,7 +495,10 @@ public sealed class PointageQueryService(
                                        ?? ChoixProductionSortie.ProductionMinutes(baseParUser.GetValueOrDefault(user.Id), jour)
                                        ?? planning.RecupMinutes,
                     };
-                if (congesParUser.TryGetValue(user.Id, out var siens) && siens.Any(c => c.StartDate <= jour && c.EndDate >= jour))
+                // v168 — Congé payé : ni le dimanche, ni un férié, ni un samedi où l'agent n'était pas planifié.
+                if (congesParUser.TryGetValue(user.Id, out var siens)
+                    && siens.Any(c => c.StartDate <= jour && c.EndDate >= jour
+                                      && CongeJours.Compte(c.AbsenceType, jour, planning is { Planifie: true }, JoursFeries.Nom(jour) is not null)))
                     planning = (planning ?? new PlanningJour(null, 0, false, false, null)) with { Conge = true };
                 pointagesParJour.TryGetValue((user.Id, jour), out var bruts);
                 // v65 : le délai de double badgeage est plafonné par la pause minimale — un retour de
