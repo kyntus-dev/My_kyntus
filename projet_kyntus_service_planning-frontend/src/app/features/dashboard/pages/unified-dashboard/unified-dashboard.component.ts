@@ -19,6 +19,8 @@ import { KyntusToastService } from '@/shared/components/ui/kyntus-toast.service'
 import { KyntusPaletteService } from '../../../../core/navigation/kyntus-palette.service';
 import { AccueilHistoriqueService } from '../../../../core/dashboard/accueil-historique.service';
 import { VoirCommeComponent } from './voir-comme.component';
+import { AccueilEssentielComponent } from './accueil-essentiel.component';
+import { afficheEssentiel } from './accueil-essentiel.util';
 import {
   cleIndicateur,
   serie,
@@ -79,7 +81,7 @@ const FLECHE_ACTION =
 @Component({
   selector: 'app-unified-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule, PointageJourWidgetComponent, VoirCommeComponent],
+  imports: [CommonModule, RouterModule, PointageJourWidgetComponent, VoirCommeComponent, AccueilEssentielComponent],
   templateUrl: './unified-dashboard.component.html',
   styleUrls: ['./unified-dashboard.component.css'],
   encapsulation: ViewEncapsulation.None,
@@ -111,6 +113,14 @@ export class UnifiedDashboardComponent implements OnInit, OnDestroy {
   readonly voirComme = signal(false);
   readonly estSuperAdmin = computed(() => this.access.superAdmin());
   /** v171 — Carte « Ma journée » : pas sur l'accueil de l'Admin (demande métier). */
+  /** v173 — « L'essentiel pour vous » : rôles sans accueil de pilotage (tous sauf Admin, RH, Superviseur, CP, Référent). */
+  readonly afficherEssentiel = computed(() => afficheEssentiel(this.role(), this.access.superAdmin()));
+  /** Pages du menu du compte : chaque bloc de « L'essentiel » n'apparaît que si sa page y figure. */
+  readonly routesMenu = computed<ReadonlySet<string>>(
+    () => new Set(this.pagesPerso().map((p) => (p.item.route ?? '').split('?')[0]).filter(Boolean)),
+  );
+  /** Pages personnelles du menu (casquette « Mon espace »), mêmes droits que le menu latéral. */
+  readonly pagesPerso = signal<PageMenu[]>([]);
   readonly afficherJournee = computed(() => this.role().toLowerCase() !== 'admin' && !this.access.superAdmin());
 
   choisirPeriode(p: PeriodeAccueil): void {
@@ -385,6 +395,13 @@ export class UnifiedDashboardComponent implements OnInit, OnDestroy {
       this.pages.set(pagesDuMenu(this.menu.buildVisibleGroups(this.role())));
     } catch {
       this.pages.set([]);
+    }
+    if (this.afficherEssentiel()) {
+      try {
+        this.pagesPerso.set(pagesDuMenu(this.menu.buildVisibleGroups(this.role(), 'self')));
+      } catch {
+        this.pagesPerso.set([]);
+      }
     }
   }
 

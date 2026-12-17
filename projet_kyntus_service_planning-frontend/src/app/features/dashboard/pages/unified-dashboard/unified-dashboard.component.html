@@ -100,6 +100,11 @@
     }
   </section>
 
+  <!-- L'essentiel pour vous : congés, pointage, planning, formations (données personnelles du compte) -->
+  @if (afficherEssentiel() && !loadingKpis()) {
+    <app-accueil-essentiel [routes]="routesMenu()" />
+  }
+
   <!-- Alertes (contrats, anomalies…) : seulement s'il y en a -->
   @if (!loadingKpis() && alerts().length) {
     <section class="acc-alertes" aria-label="Alertes">

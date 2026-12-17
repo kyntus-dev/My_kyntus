@@ -1,0 +1,139 @@
+<!-- v173 — « L'essentiel pour vous » : données personnelles du compte, selon les pages de son menu. -->
+@if (!rien()) {
+  <section class="ae" aria-labelledby="ae-titre">
+    <div class="ae-tete">
+      <h2 id="ae-titre" class="ae-h2">L’essentiel pour vous</h2>
+      <span class="kh-discret">Vos congés, votre pointage, votre planning et vos formations</span>
+    </div>
+
+    <div class="ae-grille">
+      <!-- Congés -->
+      @if (solde() || demandes()) {
+        <article class="kh-carte ae-carte">
+          <div class="kh-carte-tete">
+            <h3 class="kh-carte-titre">Mes congés</h3>
+            <a routerLink="/mes-conges" class="kh-lien">Nouvelle demande →</a>
+          </div>
+          @if (solde(); as s) {
+            <div class="ae-solde">
+              <svg class="kh-anneau ae-anneau" viewBox="0 0 100 100" aria-hidden="true">
+                <circle class="kh-anneau-fond" cx="50" cy="50" r="40" />
+                <circle class="kh-anneau-arc" cx="50" cy="50" r="40" transform="rotate(-90 50 50)"
+                        [attr.stroke-dasharray]="(soldePct() * 2.513).toFixed(1) + ' 251.3'" />
+              </svg>
+              <div>
+                <span class="ae-grand">{{ s.soldeRestant }}<small> j</small></span>
+                <span class="kh-discret">restants sur {{ s.soldeInitial }} {{ s.cumule ? 'acquis' : 'en ' + s.annee }}</span>
+              </div>
+            </div>
+          }
+          @if (resume().prochain; as p) {
+            <p class="ae-ligne-forte">Prochain congé : <b>{{ plage(p) }}</b>
+              <span class="kh-discret">· {{ joursAvant(p.dateDebut) === 0 ? 'en cours' : 'dans ' + joursAvant(p.dateDebut) + ' j' }}</span></p>
+          }
+          @if (resume().aSuivre.length) {
+            <ul class="ae-liste">
+              @for (d of resume().aSuivre; track d.id) {
+                <li>
+                  <span class="ae-pile"><b>{{ plage(d) }}</b><small class="kh-discret">{{ typeLabels[d.typeConge] }} · {{ d.nombreJours }} j</small></span>
+                  <span class="ky-badge" [ngClass]="badgeConge(d.statut)">{{ statutLabels[d.statut] }}</span>
+                </li>
+              }
+            </ul>
+          } @else if (demandes()) {
+            <p class="kh-discret ae-vide">Aucune demande en cours.</p>
+          }
+        </article>
+      }
+
+      <!-- Pointage (période de paie en cours) -->
+      @if (suivi(); as p) {
+        <article class="kh-carte ae-carte">
+          <div class="kh-carte-tete">
+            <h3 class="kh-carte-titre">Mon pointage</h3>
+            <a routerLink="/pointage/mon-suivi" class="kh-lien">Mon suivi →</a>
+          </div>
+          <p class="kh-discret ae-sous">Période de paie du {{ p.du | date: 'dd/MM' }} au {{ p.au | date: 'dd/MM' }}</p>
+          <div class="ae-chiffres">
+            <div><span class="ae-grand ae-ok">{{ p.totaux.joursAHeure }}<small>/{{ p.totaux.joursPointes }}</small></span><span class="kh-discret">à l’heure</span></div>
+            <div><span class="ae-grand" [class.ae-alerte]="p.totaux.retardTotalMinutes">{{ formatDuree(p.totaux.retardTotalMinutes) }}</span><span class="kh-discret">de retard</span></div>
+            <div><span class="ae-grand" [class.ae-attention]="p.totaux.joursPointageManquant.length">{{ p.totaux.joursPointageManquant.length }}</span><span class="kh-discret">pointage(s) manquant(s)</span></div>
+          </div>
+          @if (p.totaux.productionPrevueMinutes) {
+            <div class="ae-barre" role="img" [attr.aria-label]="'Production ' + formatDuree(p.totaux.productionMinutes ?? 0)">
+              <span [style.width.%]="((p.totaux.productionMinutes ?? 0) / p.totaux.productionPrevueMinutes) * 100"></span>
+            </div>
+            <p class="kh-discret ae-sous">Production {{ formatDuree(p.totaux.productionMinutes ?? 0) }} sur {{ formatDuree(p.totaux.productionPrevueMinutes) }} prévues</p>
+          }
+        </article>
+      }
+
+      <!-- Planning IT : ma semaine -->
+      @if (semaineIt(); as jours) {
+        <article class="kh-carte ae-carte">
+          <div class="kh-carte-tete">
+            <h3 class="kh-carte-titre">Ma semaine (planning IT)</h3>
+            <a routerLink="/planning-it" class="kh-lien">Planning IT →</a>
+          </div>
+          <ul class="ae-semaine">
+            @for (j of jours; track j.jour) {
+              @let st = statutIt(j);
+              <li [class.is-today]="j.jour === aujourdhui">
+                <span class="ae-jour">{{ nomJour(j.jour) }}</span>
+                <span class="ky-badge" [ngClass]="'ky-badge--' + st.ton">{{ st.texte }}</span>
+                @if (j.jour === aujourdhui) { <span class="ae-auj">Aujourd’hui</span> }
+              </li>
+            }
+          </ul>
+        </article>
+      }
+
+      <!-- Formations -->
+      @if (sessions()) {
+        <article class="kh-carte ae-carte">
+          <div class="kh-carte-tete">
+            <h3 class="kh-carte-titre">Mes formations</h3>
+            <a routerLink="/mes-formations" class="kh-lien">Ouvrir →</a>
+          </div>
+          <div class="ae-chiffres ae-chiffres--2">
+            <div><span class="ae-grand">{{ formation().nbAVenir }}</span><span class="kh-discret">session(s) à venir</span></div>
+            <div><span class="ae-grand" [class.ae-attention]="formation().quizAFaire">{{ formation().quizAFaire }}</span><span class="kh-discret">quiz à faire</span></div>
+          </div>
+          @if (formation().aVenir.length) {
+            <ul class="ae-liste">
+              @for (s of formation().aVenir; track s.assignmentId) {
+                <li><span><b>{{ s.title }}</b></span><span class="kh-discret">{{ dateCourte(s.plannedStart) }}</span></li>
+              }
+            </ul>
+          } @else {
+            <p class="kh-discret ae-vide">Aucune session prévue pour l’instant.</p>
+          }
+        </article>
+      }
+
+      <!-- Demandes de planning et communication -->
+      @if (afficheDemandesPlanning() || lettres()) {
+        <article class="kh-carte ae-carte">
+          <div class="kh-carte-tete"><h3 class="kh-carte-titre">À suivre</h3></div>
+          <ul class="ae-liste ae-liste--liens">
+            @if (changements() !== null) {
+              <li><a routerLink="/mes-demandes-changement">Demandes de changement</a>
+                <span class="ky-badge" [ngClass]="changements() ? 'ky-badge--warning' : 'ky-badge--neutral'">{{ changements() }} en attente</span></li>
+            }
+            @if (exceptionnelles() !== null) {
+              <li><a routerLink="/mes-demandes-exceptionnelles">Demandes exceptionnelles</a>
+                <span class="ky-badge" [ngClass]="exceptionnelles() ? 'ky-badge--warning' : 'ky-badge--neutral'">{{ exceptionnelles() }} en attente</span></li>
+            }
+            @if (lettres()) {
+              <li><a routerLink="/mes-newsletters">Newsletters</a>
+                <span class="ky-badge" [ngClass]="nonLues().length ? 'ky-badge--info' : 'ky-badge--neutral'">{{ nonLues().length }} non lue(s)</span></li>
+              @for (l of nonLues().slice(0, 2); track l.analyticsId) {
+                <li class="ae-sous-ligne"><span>{{ l.newsletterTitle }}</span><span class="kh-discret">{{ l.receivedAt | date: 'dd/MM' }}</span></li>
+              }
+            }
+          </ul>
+        </article>
+      }
+    </div>
+  </section>
+}
