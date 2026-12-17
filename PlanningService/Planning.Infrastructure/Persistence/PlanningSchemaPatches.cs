@@ -1604,6 +1604,16 @@ public static class PlanningSchemaPatches
             ct);
     }
 
+    /// <summary>v167 — Journée importée du planning diffusé hors de l'application (faux par défaut).</summary>
+    public static async Task EnsurePlanningImporteAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE "ShiftAssignments" ADD COLUMN IF NOT EXISTS "CommuniqueHorsApplication" boolean NOT NULL DEFAULT false;
+            """,
+            ct);
+    }
+
     /// <summary>v31 : types de manquement et d'élément variable de paie ajoutés à la main.</summary>
     public static async Task EnsurePresenceTypesAsync(AppDbContext db, CancellationToken ct = default)
     {

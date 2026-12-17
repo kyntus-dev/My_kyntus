@@ -288,6 +288,9 @@ export const MICROSERVICES: Microservice[] = [
       { label: 'Traiter les changements', route: '/planning/change-requests', roles: [...ADMIN_RH, 'Superviseur', 'Manager', 'Référent technique', 'Coach', 'Chef de projet', 'RP'], hat: 'team', ouvertureIam: 'planning.change-requests' },
       { label: 'Traiter les demandes exceptionnelles', route: '/planning/exceptional-requests', roles: [...ADMIN_RH, 'Superviseur', 'Manager', 'Référent technique', 'Coach', 'Chef de projet', 'RP'], hat: 'team', ouvertureIam: 'planning.exceptional-requests' },
       { label: 'Traiter les renforts samedi', route: '/planning/demandes-renfort', roles: [...ADMIN_RH, 'Superviseur', 'Manager', 'Référent technique', 'Coach', 'Chef de projet', 'RP'], hat: 'team', ouvertureIam: 'planning.reinforcement', capabilityVerb: 'Act' },
+      // v167 — Planning fait hors de l'application (Excel de l'équipe) pour les semaines passées : ceux qui valident
+      // les plannings (Admin, RH, superviseurs, chefs de projet, ou rôle accordé dans « Accès par rôle »).
+      { label: 'Importer un planning Excel', route: '/planning/import-excel', roles: [...ADMIN_RH, KyntusRoleNames.Superviseur, 'RP'], hat: 'team', capability: 'planning.validation' },
       { label: 'Valider les plannings', route: '/planning/validation', roles: [...ADMIN_RH, KyntusRoleNames.Superviseur], hat: 'team', capability: 'planning.validation' },
       { label: 'Configuration des horaires', route: '/planning/shift-config', roles: [...ADMIN_RH, KyntusRoleNames.Superviseur], hat: 'team', capability: 'planning.shift-config' },
     ],

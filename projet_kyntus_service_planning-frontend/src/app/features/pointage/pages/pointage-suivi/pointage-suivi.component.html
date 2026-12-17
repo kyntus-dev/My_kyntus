@@ -148,6 +148,9 @@
                   <b>{{ jourLabel(j.jour) }}</b>
                   @if (j.planning) {
                     <small class="pt-plan">prévu {{ j.planning }}@if (j.productionPrevueMinutes) { · {{ formatHeuresMinutes(j.productionPrevueMinutes) }} }</small>
+                    @if (j.retardArriveeNonCompte) {
+                      <small class="pt-plan pt-plan--tardif" [title]="envoiTardif(j)">planning reçu après ce jour</small>
+                    }
                   }
                 </td>
                 <td><span class="pt-statut" [ngClass]="statutClass(j.statut)">{{ statutLabels[j.statut] }}</span></td>
@@ -221,7 +224,7 @@
                       <dl class="pt-detail-facts">
                         <div><dt>Prévu</dt><dd>{{ j.planning ? j.planning + (j.source === 'Regime' ? ' (régime)' : j.source === 'PlanningIT' ? ' (planning IT)' : j.source === 'PlanningManagerial' ? ' (planning managérial)' : ' (planning)') : 'Aucun planning' }}</dd></div>
                         <div><dt>Arrivée / départ</dt><dd>{{ j.arrivee ?? '—' }} → {{ j.depart ?? '—' }}</dd></div>
-                        <div><dt>Retard d’entrée</dt><dd [class.ku-neg]="j.retardEntreeMinutes > 0">{{ formatDuree(j.retardEntreeMinutes) }}</dd></div>
+                        <div><dt>Retard d’entrée</dt><dd [class.ku-neg]="j.retardEntreeMinutes > 0">@if (j.retardArriveeNonCompte) { non compté — {{ envoiTardif(j) }} } @else { {{ formatDuree(j.retardEntreeMinutes) }} }</dd></div>
                         <div><dt>Retard pause</dt><dd [class.ku-neg]="j.retardPauseMinutes > 0">{{ formatDuree(j.retardPauseMinutes) }}</dd></div>
                         <div><dt>Pauses prises</dt><dd>{{ formatDuree(j.pauseMinutes) }}@if (j.pauseAutoriseeMinutes) { sur {{ formatDuree(j.pauseAutoriseeMinutes) }} autorisées }</dd></div>
                         <div><dt>Production</dt><dd>{{ j.productionMinutes != null ? formatDuree(j.productionMinutes) : j.productionPointeeMinutes != null ? formatDuree(j.productionPointeeMinutes) + ' pointées (hors solde)' : 'non calculée' }}@if (j.productionPrevueMinutes) { / {{ formatDuree(j.productionPrevueMinutes) }} prévues }</dd></div>
@@ -243,6 +246,8 @@
         au-delà, tout le retard compte (9 h 06 pour 9 h = 6 minutes). Même règle pour les pauses : jusqu’à la pause autorisée
         + {{ d.toleranceMinutes }} minutes (1 h 25 pour 1 h 20), pas de retard ; au-delà, tout le dépassement compte (1 h 26 = 6 minutes).
         Les badgeages d’accès à une zone (armoire technique) ne sont pas comptés.
+        Un retard d’arrivée ne compte que si le planning a été envoyé avant le jour : un planning reçu après coup
+        (ou jamais envoyé) ne fait compter aucun retard d’arrivée ce jour-là ; le dépassement de pause, lui, compte toujours.
       </p>
     </section>
   }

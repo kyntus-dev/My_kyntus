@@ -32,11 +32,18 @@ public class GetDemandesByManagerHandler
         CancellationToken ct)
     {
         var manager = await _employeRepo.GetByEmployeIdAsync(request.ManagerId, ct);
-        if (manager is null)
-            return Array.Empty<DemandeCongeDto>();
+        var annee = DateTime.UtcNow.Year;
 
         IEnumerable<Domain.Entities.DemandeConge> demandes;
-        if (IsRhOrAdmin(manager.Role))
+        if (request.ToutVoir)
+        {
+            // v166 — Admin : toutes les demandes de l'entreprise, quelle que soit l'étape (en attente du
+            // superviseur, en attente RH) et les décisions récentes (onglets Validées / Refusées / Annulées).
+            await _finalizer.CollapsePendingRhIfDisabledAsync(ct);
+            var toutes = await ToutesAsync(annee, ct);
+            demandes = toutes.Where(d => FileValidation.PourAdmin(d.Statut, d.DateDebut, d.DateFin, annee)).ToList();
+        }
+        else if (request.EstRh || (manager is not null && IsRhOrAdmin(manager.Role)))
         {
             var rhStep = await _finalizer.CollapsePendingRhIfDisabledAsync(ct);
             // Demandes adressées au service RH : congé d'un responsable, cellule sans
@@ -59,70 +66,37 @@ public class GetDemandesByManagerHandler
         }
         else
         {
-            IReadOnlyList<string>? managedNodes = null;
+            // v166 — Superviseur, chef de projet (RP), référent : la file est EXACTEMENT son périmètre
+            // (Organisation RH : cellules, services, pôles et contrats, fiches), le même que le contrôle de la
+            // validation (CanActOn). Ce qui est affiché est donc toujours validable, et réciproquement ; ses
+            // propres demandes n'y sont jamais (elles se valident par son responsable ou la RH).
+            IReadOnlySet<Guid>? perimetre = null;
             if (_rebac is not null)
             {
                 try
                 {
-                    // Kind = OrgAssignmentKind (Superviseur → cellules, ReferentTechnique → services, …).
-                    var superviseurNodes = await _rebac.GetManagedNodeIdsAsync(request.ManagerId, "Superviseur", ct);
-                    var referentNodes = await _rebac.GetManagedNodeIdsAsync(request.ManagerId, "ReferentTechnique", ct);
-                    managedNodes = superviseurNodes.Concat(referentNodes)
-                        .Where(n => !string.IsNullOrWhiteSpace(n))
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .ToList();
+                    perimetre = (await _rebac.GetManagedEmployeeIdsAsync(request.ManagerId, ct)).ToHashSet();
                 }
                 catch
                 {
-                    managedNodes = null;
+                    perimetre = null; // Organisation RH indisponible : file habituelle ci-dessous.
                 }
             }
 
-            var all = await _demandeRepo.GetByManagerIdAsync(
-                request.ManagerId,
-                managedNodes is { Count: > 0 } ? managedNodes : null,
-                ct);
-            // v143 : la file garde aussi les demandes déjà décidées (validées, refusées, transmises à la RH,
-            // annulées, suspendues) de l'année en cours et de la précédente : après « Valider », la demande
-            // passe dans l'onglet « Validées » au lieu de disparaître. Seules les demandes en attente restent
-            // actionnables (l'écran ne propose Valider / Refuser que sur elles ; le serveur le vérifie aussi).
-            var annee = DateTime.UtcNow.Year;
-            demandes = all.Where(d => FileSuivi.Garder(d.Statut, d.DateDebut, d.DateFin, annee)).ToList();
-
-            // v118 — Chef de projet (RP) : ses pôles n'apparaissent ni comme cellules ni comme services ; ses
-            // demandes à valider étaient donc absentes de sa file alors que le serveur l'autorisait à les
-            // valider. La file reprend toutes les demandes en attente des collaborateurs de son périmètre
-            // (Organisation RH : pôles, contrats dont il est responsable, cellules, services) — le même
-            // périmètre que le contrôle de la validation.
-            if (_rebac is not null)
+            if (perimetre is not null)
             {
-                try
-                {
-                    var equipe = (await _rebac.GetManagedEmployeeIdsAsync(request.ManagerId, ct)).ToHashSet();
-                    equipe.Remove(request.ManagerId);
-                    if (equipe.Count > 0)
-                    {
-                        var deja = demandes.Select(d => d.Id).ToHashSet();
-                        var duPerimetre = (await _demandeRepo.GetByStatutAsync(StatutDemande.EnAttente, ct))
-                            .Where(d => equipe.Contains(d.EmployeId) && !deja.Contains(d.Id))
-                            .ToList();
-                        // v143 : et les demandes décidées récentes de ce périmètre (onglets Validées / Refusées).
-                        foreach (var a in new[] { annee, annee - 1 })
-                        {
-                            foreach (var d in await _demandeRepo.GetByAnneeAsync(a, ct))
-                            {
-                                if (d.Statut == StatutDemande.EnAttente || !equipe.Contains(d.EmployeId)
-                                    || deja.Contains(d.Id) || duPerimetre.Any(x => x.Id == d.Id)) continue;
-                                if (FileSuivi.Garder(d.Statut, d.DateDebut, d.DateFin, annee)) duPerimetre.Add(d);
-                            }
-                        }
-                        demandes = demandes.Concat(duPerimetre).ToList();
-                    }
-                }
-                catch
-                {
-                    // Organisation RH indisponible : file habituelle.
-                }
+                var toutes = await ToutesAsync(annee, ct);
+                demandes = toutes
+                    .Where(d => FileValidation.PourResponsable(
+                        d.EmployeId, d.Statut, d.DateDebut, d.DateFin, perimetre, request.ManagerId, annee))
+                    .ToList();
+            }
+            else
+            {
+                // Repli (Annuaire injoignable) : demandes adressées à ce responsable, comme avant la v166.
+                var all = await _demandeRepo.GetByManagerIdAsync(request.ManagerId, null, ct);
+                demandes = all.Where(d => d.EmployeId != request.ManagerId
+                    && FileSuivi.Garder(d.Statut, d.DateDebut, d.DateFin, annee)).ToList();
             }
         }
 
@@ -193,6 +167,21 @@ public class GetDemandesByManagerHandler
                         x.At))
                     .ToList());
 
+    /// <summary>
+    /// v166 — Demandes utiles à une file : toutes celles en attente (superviseur ou RH), quel que soit leur âge,
+    /// et celles des années N-1, N et N+1 (décisions récentes, congés de l'an prochain déjà décidés).
+    /// </summary>
+    private async Task<List<Domain.Entities.DemandeConge>> ToutesAsync(int annee, CancellationToken ct)
+    {
+        var parId = new Dictionary<Guid, Domain.Entities.DemandeConge>();
+        foreach (var d in await _demandeRepo.GetByStatutAsync(StatutDemande.EnAttente, ct)) parId[d.Id] = d;
+        foreach (var d in await _demandeRepo.GetByStatutAsync(StatutDemande.EnAttenteRh, ct)) parId[d.Id] = d;
+        foreach (var a in new[] { annee - 1, annee, annee + 1 })
+            foreach (var d in await _demandeRepo.GetByAnneeAsync(a, ct))
+                parId.TryAdd(d.Id, d);
+        return parId.Values.ToList();
+    }
+
     private static bool IsRhOrAdmin(string? role)
     {
         var r = role?.Trim() ?? string.Empty;
@@ -211,4 +200,26 @@ public static class FileSuivi
     public static bool Garder(StatutDemande statut, DateTime debut, DateTime fin, int anneeCourante) =>
         statut == StatutDemande.EnAttente
         || debut.Year >= anneeCourante - 1 || fin.Year >= anneeCourante - 1;
+}
+
+/// <summary>
+/// v166 — Qui voit quoi dans « Validation des congés ». Fonctions pures, testées.
+/// </summary>
+public static class FileValidation
+{
+    /// <summary>Admin : toute l'entreprise — demandes à décider (superviseur ou RH), quel que soit leur âge,
+    /// et décisions de l'année en cours et de la précédente.</summary>
+    public static bool PourAdmin(StatutDemande statut, DateTime debut, DateTime fin, int anneeCourante) =>
+        statut == StatutDemande.EnAttenteRh || FileSuivi.Garder(statut, debut, fin, anneeCourante);
+
+    /// <summary>Superviseur, chef de projet, référent : les demandes des collaborateurs de son périmètre
+    /// (le même que le contrôle de la validation), jamais les siennes.</summary>
+    public static bool PourResponsable(
+        Guid employeId, StatutDemande statut, DateTime debut, DateTime fin,
+        IReadOnlySet<Guid> perimetre, Guid soi, int anneeCourante) =>
+        employeId != soi && perimetre.Contains(employeId) && FileSuivi.Garder(statut, debut, fin, anneeCourante);
+
+    /// <summary>Personne ne valide sa propre demande (sauf l'Admin, contrôlé par l'appelant).</summary>
+    public static bool EstSaPropreDemande(Guid demandeEmployeId, Guid acteurId, Guid? acteurEmployeId) =>
+        demandeEmployeId == acteurId || (acteurEmployeId is { } e && demandeEmployeId == e);
 }

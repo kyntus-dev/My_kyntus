@@ -59,6 +59,35 @@ public sealed record PlanningJour(
     // supplémentaires (production prévue du jour). null : pas une récupération.
     int? RecupMinutes = null);
 
+/// <summary>
+/// v167 — Le planning des pilotes d'un jour avait-il été communiqué à l'agent avant ce jour ? Un retard d'arrivée ne
+/// se compte que contre un planning que l'agent connaissait : envoyé (notification / e-mail « Envoyer les
+/// plannings ») avant le jour, ou importé depuis le planning diffusé hors de l'application.
+/// </summary>
+public static class PlanningCommunique
+{
+    /// <param name="jour">Journée de travail.</param>
+    /// <param name="premierEnvoiAgentUtc">Premier envoi de ce planning à cet agent (notification).</param>
+    /// <param name="premierEnvoiPlanningUtc">Premier envoi de ce planning à son équipe (agent sans compte de connexion).</param>
+    /// <param name="envoyeLeUtc">Dernier envoi enregistré sur le planning (repli).</param>
+    /// <param name="enregistreLeUtc">Planning enregistré (v125) : non nul et jamais envoyé = jamais communiqué.</param>
+    /// <param name="horsApplication">Journée importée du planning diffusé hors de l'application (v167).</param>
+    /// <returns>Retard d'arrivée compté ou non ; date d'envoi (heure locale) quand elle est connue.</returns>
+    public static (bool RetardCompte, DateTime? EnvoyeLe) Evaluer(
+        DateOnly jour, DateTime? premierEnvoiAgentUtc, DateTime? premierEnvoiPlanningUtc, DateTime? envoyeLeUtc,
+        DateTime? enregistreLeUtc, bool horsApplication, TimeZoneInfo fuseau)
+    {
+        if (horsApplication) return (true, null);
+        var premier = premierEnvoiAgentUtc ?? premierEnvoiPlanningUtc ?? envoyeLeUtc;
+        if (premier is null)
+            // Enregistré mais jamais envoyé : l'agent ne l'a pas reçu. Sans aucune trace (anciens plannings) :
+            // comportement d'avant, le retard compte.
+            return (enregistreLeUtc is null, null);
+        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(premier.Value, DateTimeKind.Utc), fuseau);
+        return (DateOnly.FromDateTime(local) < jour, local);
+    }
+}
+
 /// <summary>Origine du planning d'une journée.</summary>
 public static class PlanningSources
 {
@@ -237,7 +266,8 @@ public static class PointageCalculator
         DateOnly aujourdhui,
         int toleranceMinutes = 5,
         int doubleBadgeSecondes = 120,
-        int pauseParDefautMinutes = 60)
+        int pauseParDefautMinutes = 60,
+        bool retardArriveeCompte = true)
     {
         var pointages = FusionnerDoublesBadgeages(pointagesBruts, doubleBadgeSecondes);
         var heures = pointages.Select(TimeOnly.FromDateTime).ToList();
@@ -306,7 +336,8 @@ public static class PointageCalculator
 
         // v70 — Départ pointé avant l'heure prévue d'arrivée : il manque des pointages (la journée ne
         // peut pas être finie avant d'avoir commencé). Même traitement qu'un nombre impair.
-        if (!horsPlanning && debut is not null && pointages[^1] < jour.ToDateTime(debut.Value))
+        // v167 : seulement si l'heure prévue a été communiquée à temps (sinon elle ne prouve rien).
+        if (retardArriveeCompte && !horsPlanning && debut is not null && pointages[^1] < jour.ToDateTime(debut.Value))
             return Result(jour >= aujourdhui ? PointageJourStatuts.EnCours : PointageJourStatuts.PointageManquant,
                 productionPointee: jour >= aujourdhui ? null : ProductionDesSegments(pointages));
 
@@ -338,7 +369,9 @@ public static class PointageCalculator
         }
 
         var retardEntree = (int)Math.Floor((pointages[0] - jour.ToDateTime(debut.Value)).TotalMinutes);
-        if (retardEntree <= toleranceMinutes)
+        // v167 — Planning envoyé à l'agent après ce jour (ou jamais) : l'heure prévue ne lui était pas connue,
+        // le retard d'arrivée n'est pas compté. Le dépassement de pause, lui, ne dépend pas du planning.
+        if (retardEntree <= toleranceMinutes || !retardArriveeCompte)
             retardEntree = 0;
         var retardPause = RetardAvecTolerance(pauseMinutes - pauseAutorisee, toleranceMinutes);
 

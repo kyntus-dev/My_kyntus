@@ -25,7 +25,11 @@ public sealed record PointageJourDto(
     // v67 — Récupération (planning IT « Récup ») : minutes déduites du solde d'heures sup.
     int? RecupMinutes = null,
     // v70 — Manque de pointage : heures des seuls segments pointés (affichage, hors solde).
-    int? ProductionPointeeMinutes = null);
+    int? ProductionPointeeMinutes = null,
+    // v167 — Planning envoyé à l'agent après ce jour (ou jamais) : retard d'arrivée non compté.
+    bool RetardArriveeNonCompte = false,
+    // v167 — Date d'envoi de ce planning à l'agent (heure locale), quand elle est connue.
+    DateTime? PlanningEnvoyeLe = null);
 
 public sealed record PointageTotauxDto(
     int RetardTotalMinutes,

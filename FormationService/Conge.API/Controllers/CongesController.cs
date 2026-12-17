@@ -106,7 +106,8 @@ public class CongesController : ControllerBase
                 return Forbid();
         }
 
-        var result = await _mediator.Send(new GetDemandesByManagerQuery(managerId), ct);
+        // v166 : Admin → toutes les demandes ; RH → file RH ; sinon le périmètre du responsable (rôle lu dans le jeton).
+        var result = await _mediator.Send(new GetDemandesByManagerQuery(managerId, ToutVoir: IsAdmin(), EstRh: IsRh()), ct);
         return Ok(result);
     }
 
@@ -443,6 +444,9 @@ public class CongesController : ControllerBase
 
         if (!IsAdmin())
         {
+            var soi = await RefuserSaPropreDemandeAsync(id, actorId.Value, ct);
+            if (soi is not null)
+                return soi;
             var forbidden = await EnsureCanActOnDemandeAsync(id, actorId.Value, requireSuperviseurScope: true, ct);
             if (forbidden is not null)
                 return forbidden;
@@ -467,6 +471,13 @@ public class CongesController : ControllerBase
         var iam = await EnsureLeaveValidationIamAsync(ct);
         if (iam is not null)
             return iam;
+
+        if (!IsAdmin())
+        {
+            var soi = await RefuserSaPropreDemandeAsync(id, actorId.Value, ct);
+            if (soi is not null)
+                return soi;
+        }
 
         await _mediator.Send(new ValiderCongeRhCommand(id, actorId.Value, request?.Commentaire), ct);
         return NoContent();
@@ -509,6 +520,13 @@ public class CongesController : ControllerBase
         else if (demande.Statut == StatutDemande.EnAttenteRh && !IsPrivilegedHrOrAdmin())
         {
             return Forbid();
+        }
+
+        if (!IsAdmin())
+        {
+            var soi = await RefuserSaPropreDemandeAsync(id, actorId.Value, ct);
+            if (soi is not null)
+                return soi;
         }
 
         await _mediator.Send(new ValiderCongeCommand(id, actorId.Value, request?.Commentaire), ct);
@@ -824,6 +842,24 @@ public class CongesController : ControllerBase
     }
 
     /// <summary>ReBAC obligatoire pour le périmètre superviseur (fail-closed).</summary>
+    /// <summary>
+    /// v166 — Personne ne valide sa propre demande (l'Annuaire autorise « agir sur soi-même ») ; l'Admin seul le peut.
+    /// L'identité du jeton et celle de l'annuaire ne sont pas toujours le même Guid : les deux sont comparées.
+    /// </summary>
+    private async Task<IActionResult?> RefuserSaPropreDemandeAsync(Guid demandeId, Guid actorId, CancellationToken ct)
+    {
+        var demande = await _demandeRepo.GetByIdAsync(demandeId, ct);
+        if (demande is null)
+            return null; // la suite répond « introuvable »
+        var actorSnap = await _employeRepo.GetByEmployeIdOrEmailAsync(actorId, User.GetEmail(), ct);
+        if (!FileValidation.EstSaPropreDemande(demande.EmployeId, actorId, actorSnap?.EmployeId))
+            return null;
+        return StatusCode(StatusCodes.Status403Forbidden, new
+        {
+            message = "Vous ne pouvez pas valider votre propre demande : elle est décidée par votre responsable ou la RH.",
+        });
+    }
+
     private async Task<IActionResult?> EnsureCanActOnDemandeAsync(
         Guid demandeId,
         Guid actorId,

@@ -551,6 +551,8 @@ public partial class PlanningService
         }
 
         // v120 — horaires saisis à la main (ou effacés : retour à l'horaire prévu).
+        // v167 : corrigée dans la grille, la journée n'est plus celle du planning diffusé hors de l'application.
+        assignment.CommuniqueHorsApplication = false;
         assignment.HeureDebutManuelle = manuels?.Debut;
         assignment.HeureFinManuelle = manuels?.Fin;
 

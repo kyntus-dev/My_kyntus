@@ -1,0 +1,92 @@
+<div class="ky-page-shell pi">
+  <ky-tr-entete ariane="Planification" titre="Importer un planning Excel" [actualisable]="false" [compteurs]="compteurs()"
+                sousTitre="Semaines passées : le planning réellement diffusé à l’équipe remplace celui de l’application. Retards, présences et paie sont recalculés contre lui."></ky-tr-entete>
+
+  <section class="pi-carte">
+    <ol class="pi-etapes">
+      <li>Choisissez le fichier Excel de l’équipe (.xlsx) : une ligne de dates, puis pour chaque personne une ligne d’arrivée
+        (<code>10h00</code>, <code>08:00</code>, <code>OFF</code>, <code>F</code>, <code>CP</code>…) et, juste dessous, une ligne de début de pause.</li>
+      <li>Vérifiez l’aperçu : rien n’est encore écrit. Les noms sont reconnus sans tenir compte des accents ni de l’ordre nom / prénom.</li>
+      <li>Cliquez sur « Remplacer » : seules les journées « remplacée » changent. Les congés et arrêts (CP, AM…) restent gérés par les congés et la présence.</li>
+    </ol>
+
+    <div class="pi-outils">
+      <label class="ky-tr-btn ky-tr-btn--ok pi-fichier">
+        <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="choisirFichier($event)" [disabled]="chargement()" />
+        {{ fichier() ? 'Changer de fichier' : 'Choisir le fichier Excel' }}
+      </label>
+      @if (fichier(); as f) { <span class="pi-nom-fichier">{{ f.name }}</span> }
+      <label class="pi-champ" title="Pour une feuille sans ligne de dates : ses colonnes sont lues comme lundi → samedi de cette semaine.">
+        Semaine (feuille sans dates)
+        <input type="date" class="ky-input" [ngModel]="semaine()" (ngModelChange)="changerSemaine($event)" [max]="aujourdhui" />
+      </label>
+    </div>
+
+    @if (lecture(); as l) {
+      <div class="pi-outils">
+        <label class="pi-champ">Du <input type="date" class="ky-input" [ngModel]="du()" (ngModelChange)="du.set($event)" [max]="aujourdhui" /></label>
+        <label class="pi-champ">Au <input type="date" class="ky-input" [ngModel]="au()" (ngModelChange)="au.set($event)" [max]="aujourdhui" /></label>
+        <button type="button" class="ky-tr-btn" (click)="apercu()" [disabled]="chargement()">Actualiser l’aperçu</button>
+        <span class="pi-muted">{{ l.lignes.length }} personne(s), {{ nbCases() }} journée(s) lue(s) ; semaines du {{ l.semaines.length ? jourCourt(l.semaines[0]) : '—' }}
+          @if (l.semaines.length > 1) { au {{ jourCourt(l.semaines[l.semaines.length - 1]) }} }</span>
+      </div>
+      @for (a of l.avertissements; track a) { <p class="pi-alerte">{{ a }}</p> }
+      @if (nbCases() > 5000) { <p class="pi-alerte pi-alerte--bad">Plus de 5 000 journées : réduisez la période (Du / Au) et importez en plusieurs fois.</p> }
+    }
+    @if (erreur(); as e) { <p class="pi-alerte pi-alerte--bad">{{ e }}</p> }
+    @if (chargement()) { <p class="pi-muted">Lecture…</p> }
+  </section>
+
+  @if (resultat(); as r) {
+    <div class="ky-tr-outils">
+      <ky-tr-puces [puces]="puces()" [actif]="filtre()" (choix)="filtre.set($any($event))" libelle="Afficher"></ky-tr-puces>
+      <div class="ky-tr-outils-droite">
+        @if (r.applique) {
+          <span class="pi-ok">Planning remplacé : {{ r.modifiees }} journée(s).</span>
+        } @else if (r.modifiees > 0) {
+          <button type="button" class="ky-tr-btn ky-tr-btn--ok" (click)="importer()" [disabled]="chargement()">Remplacer {{ r.modifiees }} journée(s)</button>
+        } @else {
+          <span class="pi-muted">Rien à remplacer : le planning de l’application est déjà celui du fichier.</span>
+        }
+      </div>
+    </div>
+
+    <section class="ky-tr-table-wrap" data-ky-no-liste>
+      <div class="table-wrapper">
+        <table class="ky-tr-table pi-table" data-ky-no-liste>
+          <thead><tr><th>Nom dans le fichier</th><th>Personne</th><th>Journées (application → fichier)</th></tr></thead>
+          <tbody>
+            @for (l of lignesAffichees(); track l.nom) {
+              <tr>
+                <td><strong>{{ l.nom }}</strong></td>
+                <td>
+                  @if (l.personne) { {{ l.personne }}<br /><small class="pi-muted">{{ l.equipe || 'sans équipe' }}</small> }
+                  @else { <ky-tr-statut [libelle]="l.erreur" ton="bad"></ky-tr-statut> }
+                </td>
+                <td>
+                  <div class="pi-jours">
+                    @for (j of l.jours; track j.jour) {
+                      <div class="pi-jour" [attr.data-statut]="j.statut" [title]="j.motif ?? ''">
+                        <span class="pi-date">{{ jourCourt(j.jour) }}</span>
+                        @if (j.statut === 'modifiee') {
+                          <span><s>{{ j.avant }}</s> → <b>{{ j.apres }}</b></span>
+                        } @else if (j.statut === 'erreur') {
+                          <span>{{ j.fichier || '—' }}</span>
+                        } @else {
+                          <span>{{ j.apres ?? j.fichier }}</span>
+                        }
+                        <small>{{ libelleStatut(j.statut) }}@if (j.motif && j.statut !== 'modifiee') { : {{ j.motif }} }</small>
+                      </div>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="3" class="pi-muted">Aucune ligne pour ce filtre.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>

@@ -13,7 +13,7 @@
     </div>
     <div class="cm-entete-droite">
       <div class="cm-compteur">
-        <small>{{ isRhFlow ? 'En attente RH' : 'En attente' }}</small>
+        <small>{{ libelleCompteur }}</small>
         <b class="is-warn">{{ nbActionnable }}</b>
       </div>
       <div class="cm-compteur">
@@ -34,7 +34,7 @@
     Consultation uniquement : la validation des congés n’est pas activée pour votre rôle.
   </p>
 
-  <div class="cm-circuit" *ngIf="isRhFlow">
+  <div class="cm-circuit" *ngIf="isRhFlow || isAdmin">
     <p class="cm-circuit-text">{{ rhExplication }}</p>
     <div class="cm-circuit-actions" *ngIf="isAdmin">
       <span class="cm-circuit-state">
@@ -130,7 +130,7 @@
           <td class="cm-td-actions">
             <ng-container *ngIf="canAct(d); else voir">
               <button type="button" class="cm-btn-refuse" (click)="ouvrirRefus(d)">Refuser</button>
-              <button type="button" class="cm-btn-valid" (click)="valider(d)">{{ isRhFlow ? 'Valider RH' : 'Valider' }}</button>
+              <button type="button" class="cm-btn-valid" (click)="valider(d)">{{ etape(d) === 'rh' ? 'Valider RH' : 'Valider' }}</button>
             </ng-container>
             <ng-template #voir><button type="button" class="cm-btn-detail" (click)="voirDetail(d)">Voir</button></ng-template>
           </td>
@@ -235,7 +235,7 @@
 
       <div class="cm-tiroir-pied" *ngIf="canAct(dd)">
         <button type="button" class="cm-btn-refuse cm-btn-lg" (click)="ouvrirRefus(dd); showDetailModal = false">Refuser</button>
-        <button type="button" class="cm-btn-valid cm-btn-lg" (click)="valider(dd); showDetailModal = false">{{ isRhFlow ? 'Valider (RH)' : 'Valider la demande' }}</button>
+        <button type="button" class="cm-btn-valid cm-btn-lg" (click)="valider(dd); showDetailModal = false">{{ etape(dd) === 'rh' ? 'Valider (RH)' : 'Valider la demande' }}</button>
       </div>
     </aside>
   </div>

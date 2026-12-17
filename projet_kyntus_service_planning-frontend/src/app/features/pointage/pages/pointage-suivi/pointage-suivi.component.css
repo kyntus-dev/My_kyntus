@@ -103,6 +103,7 @@
 .pt-row.is-open .pt-chevron { transform: rotate(90deg); color: var(--ky-blue); }
 .pt-row.is-off .pt-chevron { visibility: hidden; }
 .pt-plan { display: block; margin: 2px 0 0 16px; font-size: 0.7rem; color: var(--text-muted); }
+.pt-plan--tardif { color: var(--warning, #b7791f); }
 
 .pt-statut { padding: 3px 10px; }
 .pt-s-neutre { color: var(--text-muted); }

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Planning.Application.Pointage;
 using Planning.Domain.Entities;
+using Planning.Application.Presence;
 using Planning.Domain.Enums;
 using Planning.Infrastructure.Persistence;
 
@@ -394,16 +395,17 @@ public sealed class PointageQueryService(
             .Select(u => new { u.Id, Role = u.Role.Name })
             .ToListAsync(ct);
         var membresIt = rolesParUser.Where(u => KyntusRoleNames.IsEquipeIt(u.Role)).Select(u => u.Id).ToHashSet();
-        var planningParJour = affectations
+        // v45 : un congé ou un férié inscrit au planning l'emporte sur une autre ligne du même jour.
+        var ligneParJour = affectations
             .GroupBy(a => (a.UserId, a.AssignedDate))
-            .ToDictionary(
-                g => g.Key,
-                // v45 : un congé ou un férié inscrit au planning l'emporte sur une autre ligne du même jour.
-                g => ToPlanningJour(g.OrderByDescending(a => a.IsOnLeave || a.IsHoliday).ThenBy(a => a.Id).First(), regimeParUser.GetValueOrDefault(g.Key.UserId)));
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.IsOnLeave || a.IsHoliday).ThenBy(a => a.Id).First());
+        var planningParJour = ligneParJour.ToDictionary(
+            kv => kv.Key, kv => ToPlanningJour(kv.Value, regimeParUser.GetValueOrDefault(kv.Key.UserId)));
+        var communication = await CommunicationAsync(ligneParJour, ct);
 
         var conges = await db.Conges.AsNoTracking()
             .Where(c => userIds.Contains(c.UserId) && c.Status == CongeStatus.Approved && c.StartDate <= au && c.EndDate >= du)
-            .Select(c => new { c.UserId, c.StartDate, c.EndDate })
+            .Select(c => new { c.UserId, c.StartDate, c.EndDate, c.AbsenceType })
             .ToListAsync(ct);
 
         var congesParUser = conges.GroupBy(c => c.UserId).ToDictionary(g => g.Key, g => g.ToList());
@@ -493,7 +495,10 @@ public sealed class PointageQueryService(
                                        ?? ChoixProductionSortie.ProductionMinutes(baseParUser.GetValueOrDefault(user.Id), jour)
                                        ?? planning.RecupMinutes,
                     };
-                if (congesParUser.TryGetValue(user.Id, out var siens) && siens.Any(c => c.StartDate <= jour && c.EndDate >= jour))
+                // v168 — Congé payé : ni le dimanche, ni un férié, ni un samedi où l'agent n'était pas planifié.
+                if (congesParUser.TryGetValue(user.Id, out var siens)
+                    && siens.Any(c => c.StartDate <= jour && c.EndDate >= jour
+                                      && CongeJours.Compte(c.AbsenceType, jour, planning is { Planifie: true }, JoursFeries.Nom(jour) is not null)))
                     planning = (planning ?? new PlanningJour(null, 0, false, false, null)) with { Conge = true };
                 pointagesParJour.TryGetValue((user.Id, jour), out var bruts);
                 // v65 : le délai de double badgeage est plafonné par la pause minimale — un retour de
@@ -503,10 +508,16 @@ public sealed class PointageQueryService(
                     O.DoubleBadgeSecondes,
                     O.PauseMinimaleSecondes);
                 // Doubles badgeages déjà fusionnés pointeuse par pointeuse : aucune autre fusion (0 s).
+                // v167 — Planning des pilotes envoyé à l'agent après ce jour (ou jamais) : retard d'arrivée non compté.
+                var (retardCompte, envoyeLe) = planning?.Source == PlanningSources.Publie
+                                               && communication.TryGetValue((user.Id, jour), out var com)
+                    ? com
+                    : (true, null);
                 var r = PointageCalculator.CalculerJour(
                     jour, fusionnes, planning, today, O.ToleranceMinutes, 0,
-                    O.PauseSelonShift ? O.PauseParDefautMinutes : O.PauseAutoriseeMinutes);
-                jours.Add(ToDto(r, planning?.Libelle, planning?.Source));
+                    O.PauseSelonShift ? O.PauseParDefautMinutes : O.PauseAutoriseeMinutes,
+                    retardCompte);
+                jours.Add(ToDto(r, planning?.Libelle, planning?.Source, !retardCompte, envoyeLe));
             }
 
             var totaux = PointageCalculator.Totaliser(jours.Select(FromDto));
@@ -561,7 +572,46 @@ public sealed class PointageQueryService(
                 : a.SubServiceShiftConfig is { WorkHours: > 0 } c ? c.WorkHours * 60 : null,
             PlanningSources.Publie);
 
-    private static PointageJourDto ToDto(PointageJourResult r, string? libelle, string? source) =>
+    /// <summary>
+    /// v167 — Pour chaque journée du planning des pilotes : le planning avait-il été envoyé à l'agent avant ce jour ?
+    /// Premier envoi = première notification « Envoyer les plannings » (à l'agent, sinon à son équipe).
+    /// </summary>
+    private async Task<Dictionary<(int UserId, DateOnly Jour), (bool RetardCompte, DateTime? EnvoyeLe)>> CommunicationAsync(
+        IReadOnlyDictionary<(int UserId, DateOnly Jour), ShiftAssignment> lignes, CancellationToken ct)
+    {
+        var res = new Dictionary<(int UserId, DateOnly Jour), (bool, DateTime?)>();
+        if (lignes.Count == 0) return res;
+        var ids = lignes.Values.Select(a => a.WeeklyPlanningId).Distinct().ToList();
+        var envois = await db.PlanningNotifications.AsNoTracking()
+            .Where(n => n.WeeklyPlanningId != null && ids.Contains(n.WeeklyPlanningId.Value))
+            .GroupBy(n => new { n.WeeklyPlanningId, n.UserId })
+            .Select(g => new { g.Key.WeeklyPlanningId, g.Key.UserId, Premier = g.Min(n => n.CreatedAt) })
+            .ToListAsync(ct);
+        var parAgent = envois.ToDictionary(e => (e.WeeklyPlanningId!.Value, e.UserId), e => e.Premier);
+        var parPlanning = envois.GroupBy(e => e.WeeklyPlanningId!.Value).ToDictionary(g => g.Key, g => g.Min(e => e.Premier));
+        var etats = await db.WeeklyPlannings.AsNoTracking().Where(p => ids.Contains(p.Id))
+            .Select(p => new { p.Id, p.EnvoyeLe, p.EnregistreLe })
+            .ToDictionaryAsync(p => p.Id, ct);
+        TimeZoneInfo fuseau;
+        try { fuseau = TimeZoneInfo.FindSystemTimeZoneById(O.FuseauHoraire); }
+        catch (Exception) { fuseau = TimeZoneInfo.Utc; }
+        foreach (var ((userId, jour), a) in lignes)
+        {
+            var etat = etats.GetValueOrDefault(a.WeeklyPlanningId);
+            res[(userId, jour)] = PlanningCommunique.Evaluer(
+                jour,
+                parAgent.TryGetValue((a.WeeklyPlanningId, userId), out var agent) ? agent : null,
+                parPlanning.TryGetValue(a.WeeklyPlanningId, out var equipe) ? equipe : null,
+                etat?.EnvoyeLe,
+                etat?.EnregistreLe,
+                a.CommuniqueHorsApplication,
+                fuseau);
+        }
+        return res;
+    }
+
+    private static PointageJourDto ToDto(PointageJourResult r, string? libelle, string? source,
+        bool retardArriveeNonCompte = false, DateTime? planningEnvoyeLe = null) =>
         new(
             r.Jour,
             r.Statut,
@@ -582,7 +632,9 @@ public sealed class PointageQueryService(
             r.Planifie,
             r.HeuresSupplementairesMinutes,
             r.RecupMinutes,
-            r.ProductionPointeeMinutes);
+            r.ProductionPointeeMinutes,
+            retardArriveeNonCompte,
+            planningEnvoyeLe);
 
     private static PointageJourResult FromDto(PointageJourDto d) =>
         new(d.Jour, d.Statut, null, d.PauseAutoriseeMinutes, null, null, [], d.PauseMinutes, d.RetardEntreeMinutes, d.RetardPauseMinutes,
