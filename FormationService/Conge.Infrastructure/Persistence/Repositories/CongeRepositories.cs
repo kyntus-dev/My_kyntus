@@ -287,8 +287,17 @@ public class EmployeSnapshotRepository : IEmployeSnapshotRepository
     public async Task AddAsync(EmployeSnapshot employe, CancellationToken ct = default)
         => await _context.EmployeSnapshots.AddAsync(employe, ct);
 
+    /// <summary>
+    /// v170 — Une fiche déjà suivie (lue dans ce contexte) n'est pas forcée « entièrement modifiée » : seules les
+    /// colonnes réellement changées sont écrites. Avant, deux messages de l'annuaire traités en même temps
+    /// (fiche RH et employé) s'écrasaient : l'employé, enregistré après, remettait l'ancienne date d'ancienneté
+    /// lue avant la mise à jour, qui ne revenait qu'au message suivant.
+    /// </summary>
     public void Update(EmployeSnapshot employe)
-        => _context.EmployeSnapshots.Update(employe);
+    {
+        if (_context.Entry(employe).State == EntityState.Detached)
+            _context.EmployeSnapshots.Update(employe);
+    }
 
     public void Remove(EmployeSnapshot employe)
         => _context.EmployeSnapshots.Remove(employe);
