@@ -9,7 +9,7 @@ export type KyntusTheme = 'light' | 'dark';
 export const kyntusThemeCourant = signal<KyntusTheme>('light');
 
 /** v80 — Couleur de la barre du navigateur mobile (même fond que l'en-tête). */
-export const KYNTUS_THEME_COLOR: Record<KyntusTheme, string> = { light: '#f8fafc', dark: '#0a1526' };
+export const KYNTUS_THEME_COLOR: Record<KyntusTheme, string> = { light: '#f5f3ee', dark: '#0a1526' };
 
 export const KYNTHUS_THEME_STORAGE_KEY = 'kyntus_theme';
 /** Cookie partagé entre auth (:8201) et planning (:8200) sur le même host. */

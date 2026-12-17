@@ -1,0 +1,50 @@
+/*
+ * v169 — Kyntus Horizon, lot 1 (fondations).
+ *
+ * Chargé en dernier (angular.json) : redéfinit seulement les couleurs de fond, de bordure et de
+ * texte du thème clair, et pose la couche « halo » qui suit la souris sur les cartes.
+ * Aucune règle ici ne change une taille, un espacement, un affichage ou un comportement :
+ * seule l'apparence change. Le thème sombre garde ses couleurs.
+ */
+
+/* ── Thème clair : neutres Kyntus Horizon ─────────────────────────────── */
+body.theme-light {
+  --bg-primary: #f5f3ee;
+  --bg-input: #f7f6f2;
+  --text-primary: #14213d;
+  /* Contraste 5,4:1 sur le fond et 6:1 sur une carte blanche (AA). */
+  --text-muted: #5b6474;
+  --border-color: #e6e2d9;
+  --ky-page-bg: #f5f3ee;
+}
+
+/* ── Halo qui suit la souris sur les cartes (voir KyHaloDirective) ───── */
+.ky-halo {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  /* Sous la barre du haut (50), les menus déroulants (50) et les fenêtres (100). */
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(300px circle at var(--ky-hx, 50%) var(--ky-hy, 50%), rgb(20 184 166 / 0.12), transparent 65%);
+  transition: opacity 0.25s ease;
+}
+.ky-halo.ky-halo--on {
+  opacity: 1;
+}
+body.theme-dark .ky-halo {
+  background: radial-gradient(300px circle at var(--ky-hx, 50%) var(--ky-hy, 50%), rgb(45 212 191 / 0.14), transparent 65%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ky-halo {
+    transition: none;
+  }
+}
+@media print {
+  .ky-halo {
+    display: none;
+  }
+}

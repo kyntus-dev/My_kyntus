@@ -35,7 +35,8 @@
               "src/app/core/styles/kyntus-legacy-pages.css",
               "src/app/core/styles/kyntus-documentation.css",
               "src/app/core/styles/kyntus-maquette.css",
-              "src/app/core/styles/kyntus-theme-contrast.css"
+              "src/app/core/styles/kyntus-theme-contrast.css",
+              "src/app/core/styles/kyntus-horizon.css"
             ]
           },
           "configurations": {
