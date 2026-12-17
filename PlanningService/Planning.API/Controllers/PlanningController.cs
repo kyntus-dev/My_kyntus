@@ -143,8 +143,13 @@ public class PlanningController(
             }
         }
         if (!encadrant) return Refus("Action réservée à l'encadrement du planning.");
-        if (subServiceId is int s && s > 0) return await ForbidOutsidePerimeterAsync(s, CapGenerate);
-        return null;
+        if (subServiceId is not int s || s <= 0) return null;
+        // v170 : un droit d'écriture du planning accordé avec la portée « Toute l'entreprise » (Générer, Valider,
+        // Publier ou Configuration des horaires) vaut pour toutes les cellules ; sinon, le périmètre.
+        foreach (var cap in new[] { CapValidateSuperviseur, CapPublish, CapShiftConfigure })
+            if (await PorteeGlobaleAsync(cap, ct))
+                return null;
+        return await ForbidOutsidePerimeterAsync(s, CapGenerate);
     }
 
     private Task<int?> SousServiceDuPlanningAsync(int planningId) => _cellules.DuPlanningAsync(planningId);

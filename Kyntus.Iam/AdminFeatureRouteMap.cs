@@ -4,6 +4,13 @@ namespace Kyntus.Iam;
 public sealed record AdminFeature(IReadOnlyList<string> Screens, string Verb)
 {
     public string Action => $"{Screens[0]}.{Verb}";
+
+    /// <summary>v170 — Verbe imposé à certains écrans de la règle (« écran:Verbe ») ; sinon <see cref="Verb"/>.</summary>
+    public IReadOnlyDictionary<string, string> VerbesParEcran { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>Verbe exigé pour cet écran de la règle.</summary>
+    public string VerbePour(string screen) => VerbesParEcran.TryGetValue(screen, out var v) ? v : Verb;
 }
 
 /// <summary>
@@ -28,7 +35,8 @@ public static class AdminFeatureRouteMap
 
     private enum Methods { All, Read, Write, Delete }
 
-    private sealed record Rule(string[] Segments, Methods Methods, string[] Screens, string? Verb)
+    private sealed record Rule(string[] Segments, Methods Methods, string[] Screens, string? Verb,
+        IReadOnlyDictionary<string, string> VerbesParEcran)
     {
         public int Literals { get; } = Segments.Count(s => s != "*");
     }
@@ -75,7 +83,7 @@ public static class AdminFeatureRouteMap
                 continue;
             if (rule.Screens.Length == 0 || rule.Screens.Contains(Core))
                 return null;
-            return new AdminFeature(rule.Screens, rule.Verb ?? DeriveVerb(method, segments));
+            return new AdminFeature(rule.Screens, rule.Verb ?? DeriveVerb(method, segments)) { VerbesParEcran = rule.VerbesParEcran };
         }
 
         // Hors API (fichiers statiques, health…) : rien à contrôler.
@@ -122,11 +130,24 @@ public static class AdminFeatureRouteMap
         return true;
     }
 
-    private static Rule R(string prefix, string screens, Methods methods = Methods.All, string? verb = null) =>
-        new(prefix.Trim('/').ToLowerInvariant().Split('/', StringSplitOptions.RemoveEmptyEntries),
-            methods,
-            screens.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-            verb);
+    /// <summary>
+    /// Règle : écrans séparés par « | » (l'accès à l'un suffit). v170 : « écran:Verbe » impose le verbe de cet
+    /// écran (ex. « planning.validation:Validate »), les autres gardent le verbe de la règle.
+    /// </summary>
+    private static Rule R(string prefix, string screens, Methods methods = Methods.All, string? verb = null)
+    {
+        var entrees = screens.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var verbes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var ecrans = new string[entrees.Length];
+        for (var i = 0; i < entrees.Length; i++)
+        {
+            var parts = entrees[i].Split(':', 2, StringSplitOptions.TrimEntries);
+            ecrans[i] = parts[0];
+            if (parts.Length == 2 && parts[1].Length > 0) verbes[parts[0]] = parts[1];
+        }
+        return new(prefix.Trim('/').ToLowerInvariant().Split('/', StringSplitOptions.RemoveEmptyEntries),
+            methods, ecrans, verb, verbes);
+    }
 
     private static IEnumerable<Rule> BuildRules()
     {
@@ -301,7 +322,20 @@ public static class AdminFeatureRouteMap
         yield return R("/api/planning/agent", "planning.equipe", Methods.Read, "View");
         yield return R("/api/planning", "planning.equipe|planning.generate|planning.validation", Methods.Read, "View");
         // Écritures restantes (création, surcharges, groupes du samedi, cas particuliers…) = générer.
-        yield return R("/api/planning", "planning.generate", Methods.Write);
+        // v170 — Corrections de la grille (shift, pause, samedi, groupes…), import Excel : comme l'interface et
+        // le contrôle du service (encadrement, ou « Générer », « Valider les plannings », « Publier »,
+        // « Configuration des horaires »), le droit « Générer le planning » n'est plus le seul accepté. Le
+        // service vérifie ensuite le droit précis et le périmètre de chaque action.
+        // v170 — Import d'un planning Excel (v167) : une écriture (« excel » dans l'adresse la faisait passer
+        // pour un export, contrôlé sur Consulter).
+        yield return R("/api/planning/import-excel",
+            "planning.generate|planning.validation:Validate|planning.publish:Validate|planning.shift-config:Configure",
+            Methods.Write, "Act");
+        // Suppressions (d'un planning…) : toujours « Générer le planning ».
+        yield return R("/api/planning", "planning.generate", Methods.Delete);
+        yield return R("/api/planning",
+            "planning.generate|planning.validation:Validate|planning.publish:Validate|planning.shift-config:Configure",
+            Methods.Write);
 
         // ───────────── Pointage ─────────────
         yield return R("/api/planning/pointage/moi", "pointage.self");
