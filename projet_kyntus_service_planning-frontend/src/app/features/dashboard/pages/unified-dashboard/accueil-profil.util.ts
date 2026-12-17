@@ -177,8 +177,11 @@ export function tonCarte(k: Pick<KyntusKpiItem, 'accent' | 'value'>): TonCarte {
 
 // ── Anneau des actions en attente ──────────────────────────────────────────
 
-/** Couleurs des segments (lisibles en clair et en sombre). */
-export const COULEURS_ANNEAU = ['#8b5cf6', '#f59e0b', '#06b6d4', '#f43f5e', '#3b82f6', '#22c55e', '#ec4899', '#64748b'] as const;
+/**
+ * Couleurs des modules dans la file d'actions (lisibles en clair et en sombre).
+ * v171 — Palette Kyntus Horizon : lagon, ambre, bleu Kyntus, corail, puis tons voisins.
+ */
+export const COULEURS_ANNEAU = ['#14b8a6', '#f59e0b', '#3b6fb6', '#f2704f', '#8b5cf6', '#0ea5e9', '#ec4899', '#64748b'] as const;
 
 export interface SegmentAnneau {
   id: string;

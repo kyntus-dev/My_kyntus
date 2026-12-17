@@ -112,3 +112,6 @@
 .hs-corr button { font: inherit; font-size: 0.68rem; padding: 2px 6px; margin-right: 3px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-card); color: var(--text-muted); cursor: pointer; }
 .hs-corr button.on { border-color: var(--ky-blue); color: var(--ky-blue); font-weight: 700; background: color-mix(in srgb, var(--ky-blue) 8%, transparent); }
 .hs-corr button:disabled { opacity: 0.4; cursor: default; }
+/* v171 — actions de l'en-tête */
+.hs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hs-clock { border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-card); }
