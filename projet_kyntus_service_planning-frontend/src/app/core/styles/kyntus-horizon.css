@@ -29,14 +29,15 @@ body.theme-light {
   z-index: 40;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(300px circle at var(--ky-hx, 50%) var(--ky-hy, 50%), rgb(20 184 166 / 0.12), transparent 65%);
+  /* v174 — couleur de l'élément survolé (variable --ky-accent lue par KyHaloDirective) */
+  background: radial-gradient(300px circle at var(--ky-hx, 50%) var(--ky-hy, 50%), color-mix(in srgb, var(--ky-halo-couleur, #14b8a6) 13%, transparent), transparent 65%);
   transition: opacity 0.25s ease;
 }
 .ky-halo.ky-halo--on {
   opacity: 1;
 }
 body.theme-dark .ky-halo {
-  background: radial-gradient(300px circle at var(--ky-hx, 50%) var(--ky-hy, 50%), rgb(45 212 191 / 0.14), transparent 65%);
+  background: radial-gradient(300px circle at var(--ky-hx, 50%) var(--ky-hy, 50%), color-mix(in srgb, var(--ky-halo-couleur, #2dd4bf) 16%, transparent), transparent 65%);
 }
 @media (prefers-reduced-motion: reduce) {
   .ky-halo {
@@ -305,3 +306,62 @@ body.theme-dark :is(.kh-kpi--marine, .kh-marine) {
 .ks-content .ku-table tbody tr:hover { background: var(--kh-teinte); }
 /* Barre de tri/recherche ajoutée automatiquement aux tableaux (kyntus-listes) dans une carte sans marge. */
 .ks-content .kh-carte--flush > .ky-tt { padding: 0 20px 12px; }
+
+
+/* ════════════════════════════════════════════════════════════════════════════════════════════
+ * v174 — Couleurs des cartes et curseur qui prend la couleur de ce qu'il survole.
+ * --ky-accent : couleur d'un élément (héritée par ce qu'il contient). Le curseur (anneau qui suit
+ * la souris, KyHaloDirective) et le halo des cartes prennent la valeur de l'élément survolé.
+ * ════════════════════════════════════════════════════════════════════════════════════════════ */
+.ks-content { --ky-accent: #14b8a6; }
+.ks-content [data-couleur='lagon'] { --ky-accent: #14b8a6; }
+.ks-content [data-couleur='bleu'] { --ky-accent: #3b6fb6; }
+.ks-content [data-couleur='ambre'] { --ky-accent: #f59e0b; }
+.ks-content [data-couleur='corail'] { --ky-accent: #f2704f; }
+.ks-content [data-couleur='violet'] { --ky-accent: #8b5cf6; }
+.ks-content [data-couleur='marine'] { --ky-accent: #0d2e5b; }
+body.theme-dark .ks-content [data-couleur='marine'] { --ky-accent: #5b8fd6; }
+
+/* Indicateurs du gabarit : une couleur par carte (la carte marine garde son lagon). */
+.kh-kpi:not(.kh-kpi--marine):nth-child(5n + 1) { --ky-accent: #14b8a6; }
+.kh-kpi:not(.kh-kpi--marine):nth-child(5n + 2) { --ky-accent: #3b6fb6; }
+.kh-kpi:not(.kh-kpi--marine):nth-child(5n + 3) { --ky-accent: #f59e0b; }
+.kh-kpi:not(.kh-kpi--marine):nth-child(5n + 4) { --ky-accent: #8b5cf6; }
+.kh-kpi:not(.kh-kpi--marine):nth-child(5n + 5) { --ky-accent: #f2704f; }
+.kh-kpi[data-ton='alerte'] { --ky-accent: #f2704f; }
+.kh-kpi[data-ton='attention'] { --ky-accent: #f59e0b; }
+.kh-kpi--marine, .kh-marine { --ky-accent: #2dd4bf; }
+.kh-kpi { overflow: hidden; }
+.kh-kpi:not(.kh-kpi--marine) {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--ky-accent) 6%, transparent) 0%, transparent 55%);
+}
+.kh-kpi:not(.kh-kpi--marine)::before,
+.kh-carte[data-couleur]::before {
+  content: ''; position: absolute; top: 0; left: 18px; right: 18px; height: 3px; border-radius: 0 0 3px 3px; background: var(--ky-accent);
+}
+.kh-carte[data-couleur] { position: relative; }
+
+/* Couleur reprise par le curseur selon ce qui est survolé */
+.ks-content :is(.ky-btn-primary, .ku-btn--primary, .btn-primary, .prime-btn-primary, .acc-traiter, .kh-choix button.is-on, .kh-segments button.is-on, .acc-segments button.is-on, .acc-filtre.is-on) { --ky-accent: #0d2e5b; }
+body.theme-dark .ks-content :is(.ky-btn-primary, .ku-btn--primary, .btn-primary, .prime-btn-primary, .acc-traiter, .kh-choix button.is-on, .kh-segments button.is-on, .acc-segments button.is-on, .acc-filtre.is-on) { --ky-accent: #8fb6ec; }
+.ks-content :is(.ky-btn-danger, .ku-btn--danger, .kh-lien--danger) { --ky-accent: #f2704f; }
+.ks-content .ky-badge--success { --ky-accent: var(--success); }
+.ks-content .ky-badge--warning { --ky-accent: var(--warning); }
+.ks-content .ky-badge--danger { --ky-accent: var(--danger); }
+.ks-content .ky-badge--info { --ky-accent: var(--info); }
+.ks-content .ky-badge--neutral { --ky-accent: #94a3b8; }
+.ks-content :is(.pjw, .acc-kpi--une) { --ky-accent: #2dd4bf; }
+
+/* L'anneau du curseur */
+.ky-curseur {
+  position: fixed; left: 0; top: 0; z-index: 9990; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+  border: 2px solid var(--ky-curseur-couleur, #14b8a6); border-radius: 50%;
+  background: color-mix(in srgb, var(--ky-curseur-couleur, #14b8a6) 12%, transparent);
+  pointer-events: none; opacity: 0;
+  transition: opacity 0.2s ease, width 0.18s ease, height 0.18s ease, margin 0.18s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+.ky-curseur.ky-curseur--on { opacity: 1; }
+.ky-curseur.ky-curseur--actif { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+.ky-curseur.ky-curseur--appui { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
+@media (prefers-reduced-motion: reduce) { .ky-curseur { transition: opacity 0.2s ease; } }
+@media print { .ky-curseur { display: none; } }
