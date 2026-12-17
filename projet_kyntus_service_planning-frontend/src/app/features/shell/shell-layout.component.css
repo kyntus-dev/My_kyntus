@@ -1270,52 +1270,53 @@ body.theme-dark .ks-rubrique-cpt { background: color-mix(in srgb, var(--ky-blue)
 .ks-topbar-title .ks-tb-fil::first-letter { text-transform: uppercase; }
 
 /* ══════════════════════════════════════════════════════════════════════
-   v169 — Menu « Ciel » (thème clair) : fond bleuté très clair, texte marine, tuiles blanches.
+   v170 — Menu blanc (thème clair) : fond blanc, texte marine, tuiles bleu très pâle,
+   entrée active sur fond bleu pâle, compteurs vert lagon. Remplace le menu « Ciel » de la v169.
    Seule l'apparence change : entrées, droits, liens et comportements restent ceux d'avant.
    Le thème sombre garde son menu.
    ══════════════════════════════════════════════════════════════════════ */
 body.theme-light .ks-sidebar {
-  background: #eef3fa;
-  border-right: 1px solid #dce6f4;
+  background: #ffffff;
+  border-right: 1px solid #e6e2d9;
 }
 body.theme-light .ks-brand-text span,
 body.theme-light .ks-user-info span,
 body.theme-light .ks-rubrique,
 body.theme-light .ks-sub-section,
-body.theme-light .ks-chevron { color: #4b5b75; }
-body.theme-light .ks-menu-search { background: #ffffff; border-color: #dce6f4; color: #4b5b75; }
-body.theme-light .ks-menu-search kbd { background: #eef3fa; border-color: #dce6f4; color: #4b5b75; }
+body.theme-light .ks-chevron { color: #5b6474; }
+body.theme-light .ks-menu-search { background: #f7f6f2; border-color: #e6e2d9; color: #5b6474; }
+body.theme-light .ks-menu-search kbd { background: #ffffff; border-color: #e6e2d9; color: #5b6474; }
 body.theme-light .ks-home:not(.active),
 body.theme-light .ks-group-head,
-body.theme-light .ks-quick-btn { color: #163f76; }
-body.theme-light .ks-ic { background: #ffffff; color: #163f76; }
+body.theme-light .ks-quick-btn { color: #14213d; }
+body.theme-light .ks-ic { background: #eef3fa; color: #163f76; }
 body.theme-light .ks-home:not(.active):hover,
 body.theme-light .ks-group-head:hover,
 body.theme-light .ks-quick-btn:hover,
 body.theme-light .ks-rubrique:hover {
-  background: #dce6f4;
+  background: #f5f3ee;
   color: #0d2e5b;
 }
 body.theme-light .ks-home:not(.active):hover .ks-ic,
-body.theme-light .ks-group-head:hover .ks-ic { background: #ffffff; }
+body.theme-light .ks-group-head:hover .ks-ic { background: #dce6f4; }
 body.theme-light .ks-home:not(.active):hover,
 body.theme-light .ks-group-head:hover,
 body.theme-light .ks-sub-item:hover { transform: translateX(2px); }
 body.theme-light .ks-group-head.open { color: #0d2e5b; }
 body.theme-light .ks-group-head.open:not(.courant) .ks-ic { background: #dce6f4; color: #0d2e5b; }
-body.theme-light .ks-sub { border-left-color: #c9d8ee; }
+body.theme-light .ks-sub { border-left-color: #e6e2d9; }
 body.theme-light .ks-sub-item { color: #3a4a66; }
-body.theme-light .ks-sub-item:hover { background: #dce6f4; color: #0d2e5b; }
-body.theme-light .ks-sub-item.active { background: #dce6f4; color: #0d2e5b; }
+body.theme-light .ks-sub-item:hover { background: #f5f3ee; color: #0d2e5b; }
+body.theme-light .ks-sub-item.active { background: #eef3fa; color: #0d2e5b; }
 body.theme-light .ks-count,
 body.theme-light .ks-rubrique-cpt,
 body.theme-light .ks-menu-badge { background: #2dd4bf; color: #04302c; }
 body.theme-light .ks-quick-actions,
-body.theme-light .ks-sidebar-footer { border-top-color: #dce6f4; }
-body.theme-light .ks-user-row { background: #ffffff; border-radius: 12px; }
-body.theme-light .ks-user-row:hover { background: #ffffff; }
-body.theme-light .ks-rubrique-sep { background: #dce6f4; }
-body.theme-light .kyntus-shell.sidebar-collapsed .ks-count { border-color: #eef3fa; background: var(--danger, #dc2626); }
+body.theme-light .ks-sidebar-footer { border-top-color: #e6e2d9; }
+body.theme-light .ks-user-row { background: #f7f6f2; border-radius: 12px; }
+body.theme-light .ks-user-row:hover { background: #f5f3ee; }
+body.theme-light .ks-rubrique-sep { background: #e6e2d9; }
+body.theme-light .kyntus-shell.sidebar-collapsed .ks-count { border-color: #ffffff; background: var(--danger, #dc2626); }
 @media (prefers-reduced-motion: reduce) {
   body.theme-light .ks-home:not(.active):hover,
   body.theme-light .ks-group-head:hover,

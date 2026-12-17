@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KY_HALO_CIBLES, carteSurvolee } from './ky-halo.directive';
+import { KY_HALO_CIBLES, KY_TILT_CIBLES, boutonSurvole, carteSurvolee } from './ky-halo.directive';
 
 function zone(html: string): HTMLElement {
   const div = document.createElement('div');
@@ -35,5 +35,30 @@ describe('carteSurvolee (v169)', () => {
       expect(s.startsWith('.')).toBe(true);
       expect(s).not.toMatch(/btn|button|input|select|modal/);
     }
+  });
+});
+
+describe('boutonSurvole (v170)', () => {
+  it('trouve le bouton principal survolé, même depuis son icône', () => {
+    const z = zone('<button class="ky-btn-primary" id="b"><svg><path id="ic"></path></svg> Valider</button>');
+    expect(boutonSurvole(z.querySelector('#ic'), z)?.id).toBe('b');
+    z.remove();
+  });
+
+  it('ignore les boutons désactivés, secondaires ou exclus', () => {
+    const z = zone(
+      '<button class="ky-btn-primary" disabled><b id="d">x</b></button>' +
+        '<button class="ky-btn-secondary"><b id="s">x</b></button>' +
+        '<div data-ky-halo="off"><button class="ku-btn--primary"><b id="o">x</b></button></div>',
+    );
+    expect(boutonSurvole(z.querySelector('#d'), z)).toBeNull();
+    expect(boutonSurvole(z.querySelector('#s'), z)).toBeNull();
+    expect(boutonSurvole(z.querySelector('#o'), z)).toBeNull();
+    z.remove();
+  });
+
+  it("n'incline que des cartes d'indicateurs déjà couvertes par le halo", () => {
+    const halo = KY_HALO_CIBLES.split(',');
+    for (const s of KY_TILT_CIBLES.split(',')) expect(halo).toContain(s);
   });
 });

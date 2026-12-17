@@ -7,7 +7,7 @@ import { Component, Input } from '@angular/core';
   imports: [CommonModule],
   template: `
     <span
-      class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-semibold border"
+      class="ky-badge whitespace-nowrap"
       [ngClass]="styles[status] || fallback"
     >
       {{ statusLabels[status] || status }}
@@ -25,13 +25,14 @@ export class StatusBadgeComponent {
     Cancelled: 'Annulé',
   };
 
+  /** v170 — Mêmes couleurs de statut que le reste de l'application (badges ky-badge--*). */
   readonly styles: Record<string, string> = {
-    Generated: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-    Approved: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
-    Pending: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
-    Rejected: 'bg-red-500/10 text-red-500 border-red-500/20',
-    Cancelled: 'bg-slate-500/10 text-muted border-slate-500/25',
+    Generated: 'ky-badge--success',
+    Approved: 'ky-badge--info',
+    Pending: 'ky-badge--warning',
+    Rejected: 'ky-badge--danger',
+    Cancelled: 'ky-badge--neutral',
   };
 
-  readonly fallback = 'bg-slate-500/10 text-muted border-slate-500/20';
+  readonly fallback = 'ky-badge--neutral';
 }
