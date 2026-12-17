@@ -48,3 +48,87 @@ body.theme-dark .ky-halo {
     display: none;
   }
 }
+
+/* ════════════════════════════════════════════════════════════════════════════════════════════
+ * v170 — Lot 2 « même look partout » : statuts, en-têtes, champs, cartes, boutons.
+ * Toujours de la présentation seule : aucun élément n'est ajouté, masqué ni déplacé.
+ * ════════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Statuts : mêmes couleurs dans tous les modules ───────────────────────────────────────────
+ * Les badges (ky-badge--*, prime-status-badge--*, statuts des écrans de traitement, compteurs)
+ * lisent ces jetons : validé = vert lagon, en attente = ambre, refusé = corail, info = bleu Kyntus.
+ * Les fonds et bordures se recalculent à partir de ces couleurs (styles.css). */
+body.theme-light {
+  --success: #0d9488;
+  --success-text: #115e59;
+  --warning: #d97706;
+  --warning-text: #92400e;
+  --danger: #e0482a;
+  --danger-text: #9a3412;
+  --info: #22508f;
+  --info-text: #163f76;
+}
+body.theme-dark {
+  --success: #2dd4bf;
+  --success-text: #5eead4;
+  --danger: #f2704f;
+  --danger-text: #ffb199;
+}
+
+/* ── En-têtes de page : titre posé sur le fond, comme les maquettes ───────────────────────────
+ * Remplace le bandeau encadré (bordure violette, dégradé, ombre) de la v81. */
+body .ks-content .kyntus-page-header,
+body .ks-content .ku-hero,
+body .ks-content .ky-entete,
+body.theme-light .ks-content header.ku-hero:not(.kyntus-page-header),
+body.theme-light .ks-content header.ky-entete:not(.kyntus-page-header) {
+  padding: 4px 2px 6px !important;
+  border: 0 !important;
+  border-color: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+body.ky-compact .ks-content .kyntus-page-header,
+body.ky-compact .ks-content .ku-hero,
+body.ky-compact .ks-content .ky-entete { padding: 2px 2px 4px !important; }
+
+/* ── Champs de saisie (thème clair) : fond blanc, bordure sable, focus vert lagon ─────────────
+ * Les règles existantes lisent ces variables : on les redéfinit sur le champ lui-même, sans
+ * toucher aux champs volontairement sans bordure (recherches intégrées). */
+body.theme-light .ks-content :is(input, select, textarea, .form-control, .search-input, .ky-input, .ky-select, .ky-textarea) {
+  --bg-input: #ffffff;
+  --border-color: #d9d4c9;
+  --soft-blue: #14b8a6;
+}
+
+/* ── Cartes : bordure du thème et ombre douce au survol ───────────────────────────────────── */
+.ks-content :is(.ky-card, .ku-card, .ku-kpi, .kpi-card, .ky-stat-card):hover {
+  box-shadow: var(--ky-carte-ombre-survol, 0 14px 32px rgb(2 6 23 / 0.09));
+}
+
+/* ── Tableaux : en-tête teinté du fond de page ───────────────────────────────────────────── */
+body.theme-light .ks-content :is(.ky-table, .prime-table) thead,
+body.theme-light .ks-content :is(.ky-table--sticky, .prime-table--sticky) thead th {
+  background-color: #faf8f4;
+}
+
+/* ── Interactions posées par KyHaloDirective (souris seulement) ─────────────────────────────
+ * Cartes d'indicateurs : légère inclinaison 3D qui suit le curseur.
+ * Boutons principaux : attirés de quelques pixels vers le curseur, enfoncés au clic. */
+.ks-content [data-ky-tilt] {
+  transform: perspective(900px) rotateX(var(--ky-rx, 0deg)) rotateY(var(--ky-ry, 0deg)) !important;
+  transition: transform 0.12s ease-out, box-shadow 0.2s ease !important;
+}
+.ks-content [data-ky-mag] {
+  transform: translate(var(--ky-mx, 0px), var(--ky-my, 0px)) !important;
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease, background-color 0.15s ease !important;
+}
+.ks-content [data-ky-mag]:active:not(:disabled) {
+  transform: translate(var(--ky-mx, 0px), var(--ky-my, 0px)) scale(0.97) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ks-content [data-ky-tilt],
+  .ks-content [data-ky-mag],
+  .ks-content [data-ky-mag]:active:not(:disabled) { transform: none !important; }
+}
