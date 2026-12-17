@@ -75,23 +75,39 @@ body.theme-dark {
   --danger-text: #ffb199;
 }
 
-/* ── En-têtes de page : titre posé sur le fond, comme les maquettes ───────────────────────────
- * Remplace le bandeau encadré (bordure violette, dégradé, ombre) de la v81. */
+/* ── En-têtes de page : le grand titre dans une carte (v171, à la demande) ─────────────────────
+ * Toutes les pages : composant app-kyntus-page-header, bandeaux .ku-hero, en-têtes .ky-entete et
+ * en-tête de tableau de bord. Carte blanche (sombre en thème sombre), teinte lagon discrète dans
+ * l'angle, ombre au survol ; le halo qui suit la souris s'y pose aussi (KyHaloDirective). */
 body .ks-content .kyntus-page-header,
 body .ks-content .ku-hero,
 body .ks-content .ky-entete,
+body .ks-content .kyntus-dashboard-header,
 body.theme-light .ks-content header.ku-hero:not(.kyntus-page-header),
 body.theme-light .ks-content header.ky-entete:not(.kyntus-page-header) {
-  padding: 4px 2px 6px !important;
-  border: 0 !important;
-  border-color: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
-  box-shadow: none !important;
+  padding: 20px 24px !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: var(--kh-rayon, 18px) !important;
+  background-color: var(--bg-card) !important;
+  background-image: radial-gradient(120% 160% at 100% 0%, rgb(20 184 166 / 0.09) 0%, transparent 55%) !important;
+  box-shadow: var(--kh-ombre) !important;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+body.theme-dark .ks-content :is(.kyntus-page-header, .ku-hero, .ky-entete, .kyntus-dashboard-header) {
+  background-image: radial-gradient(120% 160% at 100% 0%, rgb(45 212 191 / 0.1) 0%, transparent 55%) !important;
+}
+body .ks-content :is(.kyntus-page-header, .ku-hero, .ky-entete, .kyntus-dashboard-header):hover {
+  box-shadow: var(--kh-ombre-survol) !important;
+  border-color: color-mix(in srgb, var(--kh-lagon) 35%, var(--border-color)) !important;
 }
 body.ky-compact .ks-content .kyntus-page-header,
 body.ky-compact .ks-content .ku-hero,
-body.ky-compact .ks-content .ky-entete { padding: 2px 2px 4px !important; }
+body.ky-compact .ks-content .ky-entete,
+body.ky-compact .ks-content .kyntus-dashboard-header { padding: 12px 16px !important; }
+/* Un en-tête placé dans une autre carte (onglet, panneau) reste à plat. */
+body .ks-content :is(.ky-card, .ku-card, .kh-carte, .ky-modal, [role='dialog']) :is(.kyntus-page-header, .ky-entete) {
+  padding: 0 0 8px !important; border: 0 !important; background: none !important; box-shadow: none !important;
+}
 
 /* ── Champs de saisie (thème clair) : fond blanc, bordure sable, focus vert lagon ─────────────
  * Les règles existantes lisent ces variables : on les redéfinit sur le champ lui-même, sans

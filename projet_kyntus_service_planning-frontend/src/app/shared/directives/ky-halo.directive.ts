@@ -21,10 +21,18 @@ export const KY_HALO_CIBLES = [
   '.acc-kpi',
   '.acc-carte',
   '.acc-raccourci',
+  // v171 — grands titres en carte (toutes les pages) et cartes du gabarit commun
+  '.kyntus-page-header',
+  '.ku-hero',
+  '.ky-entete',
+  '.kyntus-dashboard-header',
+  '.acc-tete-texte',
+  '.kh-kpi',
+  '.kh-carte',
 ].join(',');
 
 /** v170 — Cartes d'indicateurs qui s'inclinent légèrement vers le curseur. */
-export const KY_TILT_CIBLES = ['.ku-kpi', '.kpi-card', '.ky-stat-card', '.acc-kpi'].join(',');
+export const KY_TILT_CIBLES = ['.ku-kpi', '.kpi-card', '.ky-stat-card', '.acc-kpi', '.kh-kpi'].join(',');
 
 /** v170 — Boutons principaux attirés de quelques pixels vers le curseur. */
 export const KY_MAG_CIBLES = [

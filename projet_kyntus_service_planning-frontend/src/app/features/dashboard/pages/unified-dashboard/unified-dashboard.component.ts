@@ -110,6 +110,8 @@ export class UnifiedDashboardComponent implements OnInit, OnDestroy {
   /** v88 — « Voir comme » (Super Admin) : aperçu en lecture seule de l'accueil et du menu d'un rôle. */
   readonly voirComme = signal(false);
   readonly estSuperAdmin = computed(() => this.access.superAdmin());
+  /** v171 — Carte « Ma journée » : pas sur l'accueil de l'Admin (demande métier). */
+  readonly afficherJournee = computed(() => this.role().toLowerCase() !== 'admin' && !this.access.superAdmin());
 
   choisirPeriode(p: PeriodeAccueil): void {
     this.periode.set(p);

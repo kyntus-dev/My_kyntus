@@ -47,10 +47,12 @@
       </div>
     </div>
 
-    <!-- Ma journée (pointage du jour) : absente si le compte n'a pas de fiche Planning -->
-    <div class="acc-journee">
-      <app-pointage-jour-widget />
-    </div>
+    <!-- Ma journée (pointage du jour) : absente si le compte n'a pas de fiche Planning, et pour l'Admin -->
+    @if (afficherJournee()) {
+      <div class="acc-journee">
+        <app-pointage-jour-widget />
+      </div>
+    }
   </section>
 
   <!-- ── Indicateurs ──────────────────────────────────────────────────────────────────────────── -->

@@ -52,9 +52,16 @@ body.theme-dark .acc-lien { color: #8fb6ec; }
   gap: 20px 28px;
   align-items: stretch;
 }
-.acc-tete:has(> .acc-journee app-pointage-jour-widget:empty) { grid-template-columns: minmax(0, 1fr); }
+.acc-tete:not(:has(> .acc-journee)), .acc-tete:has(> .acc-journee app-pointage-jour-widget:empty) { grid-template-columns: minmax(0, 1fr); }
 .acc-journee:has(app-pointage-jour-widget:empty) { display: none; }
-.acc-tete-texte { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-top: 4px; }
+.acc-tete-texte {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 20px 24px;
+  border: 1px solid var(--acc-bord); border-radius: var(--acc-rayon); background-color: var(--acc-carte);
+  background-image: radial-gradient(120% 160% at 100% 0%, rgb(20 184 166 / 0.09) 0%, transparent 55%);
+  box-shadow: var(--acc-ombre); transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.acc-tete-texte:hover { box-shadow: var(--acc-ombre-survol); border-color: color-mix(in srgb, var(--acc-lagon) 35%, var(--acc-bord)); }
+body.theme-dark .acc-tete-texte { background-image: radial-gradient(120% 160% at 100% 0%, rgb(45 212 191 / 0.1) 0%, transparent 55%); }
 .acc-fil { margin: 0; font-size: 0.8rem; color: var(--text-muted); }
 .acc-titre {
   margin: 0;
