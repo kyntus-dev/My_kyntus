@@ -46,6 +46,14 @@ export const KY_MAG_CIBLES = [
 const TILT_MAX = 3;
 const MAG_MAX = 3;
 
+/** Éléments sur lesquels l'anneau du curseur grossit. */
+const CLIQUABLES = 'a[href], button:not(:disabled), [role="button"], input, select, textarea, label, summary, [tabindex]:not([tabindex="-1"])';
+
+/** Couleur d'un élément : la variable --ky-accent (héritée), ou '' si aucune n'est définie. */
+export function couleurDe(el: Element, doc: Document): string {
+  return doc.defaultView?.getComputedStyle(el).getPropertyValue('--ky-accent').trim() ?? '';
+}
+
 /** En dessous de cette taille, l'élément n'est pas une carte (puce, bouton) : pas de halo. */
 const TAILLE_MIN = { largeur: 40, hauteur: 30 };
 
@@ -82,6 +90,11 @@ export function boutonSurvole(cible: EventTarget | null, zone: HTMLElement): HTM
  * Le dessin est fait par la feuille kyntus-horizon.css ; tout est retiré dès que la souris s'en va.
  * Ni classe, ni contenu, ni gestionnaire de clic de l'élément ne sont touchés. Désactivé si
  * l'utilisateur a demandé moins d'animations.
+ *
+ * v174 — Curseur coloré : un anneau suit la souris dans la zone hôte et prend la couleur de ce
+ * qu'il survole (variable CSS --ky-accent, héritée : carte, bouton, badge…). Le halo des cartes
+ * prend la couleur de la carte. Il grossit sur un élément cliquable et se resserre au clic.
+ * Le curseur du système reste affiché (rien ne change pour le clavier ni l'accessibilité).
  */
 @Directive({
   selector: '[kyHalo]',
@@ -93,6 +106,10 @@ export class KyHaloDirective implements OnInit, OnDestroy {
   private readonly hote: HTMLElement = inject(ElementRef<HTMLElement>).nativeElement;
 
   private calque: HTMLDivElement | null = null;
+  private curseur: HTMLDivElement | null = null;
+  private cible: Element | null = null;
+  private cibleCouleur: Element | null = null;
+  private carteCouleur: HTMLElement | null = null;
   private carte: HTMLElement | null = null;
   private bouton: HTMLElement | null = null;
   private incline: HTMLElement | null = null;
@@ -118,10 +135,17 @@ export class KyHaloDirective implements OnInit, OnDestroy {
       this.doc.body.appendChild(calque);
       this.calque = calque;
 
+      const curseur = this.doc.createElement('div');
+      curseur.className = 'ky-curseur';
+      curseur.setAttribute('aria-hidden', 'true');
+      this.doc.body.appendChild(curseur);
+      this.curseur = curseur;
+
       const bouger = (e: PointerEvent) => {
         if (e.pointerType && e.pointerType !== 'mouse') return;
         this.x = e.clientX;
         this.y = e.clientY;
+        this.cible = e.target instanceof Element ? e.target : null;
         this.carte = carteSurvolee(e.target, this.hote);
         this.bouton = this.mouvement ? boutonSurvole(e.target, this.hote) : null;
         if (!this.image) this.image = vue.requestAnimationFrame(() => this.peindre());
@@ -130,6 +154,8 @@ export class KyHaloDirective implements OnInit, OnDestroy {
 
       this.ecouter(this.hote, 'pointermove', bouger as EventListener, { passive: true });
       this.ecouter(this.hote, 'pointerleave', cacher, { passive: true });
+      this.ecouter(this.hote, 'pointerdown', () => this.curseur?.classList.add('ky-curseur--appui'), { passive: true });
+      this.ecouter(vue, 'pointerup', () => this.curseur?.classList.remove('ky-curseur--appui'), { passive: true });
       this.ecouter(vue, 'scroll', cacher, { passive: true, capture: true });
       this.ecouter(vue, 'blur', cacher);
     });
@@ -142,6 +168,8 @@ export class KyHaloDirective implements OnInit, OnDestroy {
     this.relacher();
     this.calque?.remove();
     this.calque = null;
+    this.curseur?.remove();
+    this.curseur = null;
   }
 
   private ecouter(cible: EventTarget, type: string, fn: EventListener, options?: AddEventListenerOptions): void {
@@ -152,6 +180,7 @@ export class KyHaloDirective implements OnInit, OnDestroy {
   private peindre(): void {
     this.image = 0;
     this.aimanter();
+    this.peindreCurseur();
     const calque = this.calque;
     const carte = this.carte;
     if (!calque) return;
@@ -171,13 +200,35 @@ export class KyHaloDirective implements OnInit, OnDestroy {
     s.width = `${r.width}px`;
     s.height = `${r.height}px`;
     s.borderRadius = this.rayon(carte);
+    if (carte !== this.carteCouleur) {
+      this.carteCouleur = carte;
+      const couleur = couleurDe(carte, this.doc);
+      if (couleur) s.setProperty('--ky-halo-couleur', couleur);
+    }
     s.setProperty('--ky-hx', `${this.x - r.left}px`);
     s.setProperty('--ky-hy', `${this.y - r.top}px`);
     calque.classList.add('ky-halo--on');
   }
 
+  /** Anneau du curseur : position, couleur de l'élément survolé, taille sur un élément cliquable. */
+  private peindreCurseur(): void {
+    const curseur = this.curseur;
+    if (!curseur) return;
+    curseur.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`;
+    const cible = this.cible;
+    if (cible && cible !== this.cibleCouleur) {
+      this.cibleCouleur = cible;
+      const couleur = couleurDe(cible, this.doc);
+      if (couleur) curseur.style.setProperty('--ky-curseur-couleur', couleur);
+      curseur.classList.toggle('ky-curseur--actif', !!cible.closest(CLIQUABLES));
+    }
+    curseur.classList.add('ky-curseur--on');
+  }
+
   /** Fin de survol de la zone (sortie, défilement, perte du focus) : tout est retiré. */
   private cacher(): void {
+    this.curseur?.classList.remove('ky-curseur--on', 'ky-curseur--appui');
+    this.cibleCouleur = null;
     this.bouton = null;
     this.masquerHalo();
     this.relacher();

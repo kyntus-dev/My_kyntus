@@ -125,71 +125,93 @@
 
   <!-- ── File d'actions | Ma semaine · Mes infos · Activité ───────────────────────────────────── -->
   <div class="acc-grille">
-    <section class="acc-carte acc-file" aria-labelledby="acc-file-titre">
-      <div class="acc-carte-tete">
-        <h2 id="acc-file-titre">{{ profil()?.cle === 'audit' ? 'Points de vigilance' : profil()?.cle === 'employe' ? 'Mes demandes et actions' : 'À traiter' }}</h2>
-        <div class="acc-carte-tete-droite">
-          @if (actionsDuJour().length || nbTraiteesJour()) {
-            <span class="acc-focus" role="img" [attr.aria-label]="'Focus du jour : ' + focusPct() + ' % des priorités ouvertes ou reportées'"
-                  title="Focus du jour : actions ouvertes ou reportées à demain">
-              <svg viewBox="0 0 100 100" aria-hidden="true">
-                <circle cx="50" cy="50" r="40" class="acc-focus-fond" />
-                <circle cx="50" cy="50" r="40" class="acc-focus-arc" transform="rotate(-90 50 50)" [attr.stroke-dasharray]="focusDash()" />
-              </svg>
-              <small>{{ nbTraiteesJour() }} / {{ nbTraiteesJour() + actionsDuJour().length }} traitées</small>
-            </span>
-          }
-          <a routerLink="/notifications" class="acc-lien">Tout voir</a>
-        </div>
-      </div>
-
-      @if (loadingDetails() && !actionItems().length) {
-        <div class="ku-skeleton acc-squelette" aria-hidden="true"></div>
-      } @else if (resume().total) {
-        <div class="acc-filtres" role="group" aria-label="Filtrer par module">
-          <button type="button" class="acc-filtre" [class.is-on]="filtre() === 'tout'" [attr.aria-pressed]="filtre() === 'tout'" (click)="choisirFiltre('tout')">
-            Tout <b>{{ resume().total }}</b>
-          </button>
-          @for (m of modulesActions(); track m.id) {
-            <button type="button" class="acc-filtre" [class.is-on]="filtre() === m.id" [attr.aria-pressed]="filtre() === m.id" (click)="choisirFiltre(m.id)">
-              <span class="acc-point" [style.background]="m.couleur" aria-hidden="true"></span>{{ m.label }} <b>{{ m.n }}</b>
-            </button>
-          }
-        </div>
-
-        <ul class="acc-actions">
-          @for (a of actionsVisibles(); track a.id) {
-            <li class="acc-action" [class.is-urgent]="a.severity === 'error'">
-              <span class="acc-action-tuile" [style.--acc-couleur]="couleurModule(a.moduleId)" aria-hidden="true">{{ a.module.charAt(0) }}</span>
-              <span class="acc-action-texte">
-                <strong>{{ a.label }}{{ a.count ? ' · ' + a.count : '' }}</strong>
-                <small>{{ a.module }} · {{ a.detail }}</small>
+    <div class="acc-colonne">
+      <section class="acc-carte acc-file" data-couleur="marine" aria-labelledby="acc-file-titre">
+        <div class="acc-carte-tete">
+          <h2 id="acc-file-titre">{{ profil()?.cle === 'audit' ? 'Points de vigilance' : profil()?.cle === 'employe' ? 'Mes demandes et actions' : 'À traiter' }}</h2>
+          <div class="acc-carte-tete-droite">
+            @if (actionsDuJour().length || nbTraiteesJour()) {
+              <span class="acc-focus" role="img" [attr.aria-label]="'Focus du jour : ' + focusPct() + ' % des priorités ouvertes ou reportées'"
+                    title="Focus du jour : actions ouvertes ou reportées à demain">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle cx="50" cy="50" r="40" class="acc-focus-fond" />
+                  <circle cx="50" cy="50" r="40" class="acc-focus-arc" transform="rotate(-90 50 50)" [attr.stroke-dasharray]="focusDash()" />
+                </svg>
+                <small>{{ nbTraiteesJour() }} / {{ nbTraiteesJour() + actionsDuJour().length }} traitées</small>
               </span>
-              @if (a.severity === 'error') { <span class="ky-badge ky-badge--danger">Urgent</span> }
-              <button type="button" class="acc-plus-tard" (click)="plusTard(a)" [attr.aria-label]="'Reporter à demain : ' + a.label" title="Plus tard (demain)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-              </button>
-              @if (cliquable(a)) {
-                <button type="button" class="acc-traiter" (click)="traiter(a)">Traiter</button>
-              }
-            </li>
-          } @empty {
-            <li class="acc-vide"><strong>Tout est traité pour ce filtre.</strong></li>
-          }
-        </ul>
-      } @else {
-        <div class="acc-vide">
-          <svg class="acc-ic acc-ic--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
-          <strong>Aucune action en attente</strong>
-          <span>Tout est à jour.</span>
+            }
+            <a routerLink="/notifications" class="acc-lien">Tout voir</a>
+          </div>
         </div>
+
+        @if (loadingDetails() && !actionItems().length) {
+          <div class="ku-skeleton acc-squelette" aria-hidden="true"></div>
+        } @else if (resume().total) {
+          <div class="acc-filtres" role="group" aria-label="Filtrer par module">
+            <button type="button" class="acc-filtre" [class.is-on]="filtre() === 'tout'" [attr.aria-pressed]="filtre() === 'tout'" (click)="choisirFiltre('tout')">
+              Tout <b>{{ resume().total }}</b>
+            </button>
+            @for (m of modulesActions(); track m.id) {
+              <button type="button" class="acc-filtre" [class.is-on]="filtre() === m.id" [attr.aria-pressed]="filtre() === m.id" (click)="choisirFiltre(m.id)">
+                <span class="acc-point" [style.background]="m.couleur" aria-hidden="true"></span>{{ m.label }} <b>{{ m.n }}</b>
+              </button>
+            }
+          </div>
+
+          <ul class="acc-actions">
+            @for (a of actionsVisibles(); track a.id) {
+              <li class="acc-action" [class.is-urgent]="a.severity === 'error'">
+                <span class="acc-action-tuile" [style.--acc-couleur]="couleurModule(a.moduleId)" aria-hidden="true">{{ a.module.charAt(0) }}</span>
+                <span class="acc-action-texte">
+                  <strong>{{ a.label }}{{ a.count ? ' · ' + a.count : '' }}</strong>
+                  <small>{{ a.module }} · {{ a.detail }}</small>
+                </span>
+                @if (a.severity === 'error') { <span class="ky-badge ky-badge--danger">Urgent</span> }
+                <button type="button" class="acc-plus-tard" (click)="plusTard(a)" [attr.aria-label]="'Reporter à demain : ' + a.label" title="Plus tard (demain)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </button>
+                @if (cliquable(a)) {
+                  <button type="button" class="acc-traiter" (click)="traiter(a)">Traiter</button>
+                }
+              </li>
+            } @empty {
+              <li class="acc-vide"><strong>Tout est traité pour ce filtre.</strong></li>
+            }
+          </ul>
+        } @else {
+          <div class="acc-vide">
+            <svg class="acc-ic acc-ic--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+            <strong>Aucune action en attente</strong>
+            <span>Tout est à jour.</span>
+          </div>
+        }
+      </section>
+
+      @if (!loadingKpis()) {
+        <section class="acc-carte" data-couleur="ambre" aria-labelledby="acc-activite-titre">
+          <div class="acc-carte-tete">
+            <h2 id="acc-activite-titre">Activité récente</h2>
+            <a routerLink="/notifications" class="acc-lien">Voir tout</a>
+          </div>
+          <ul class="acc-activite">
+            @for (item of recentActivity(); track item.id) {
+              <li class="acc-activite-ligne">
+                <span class="acc-activite-ini" aria-hidden="true">{{ item.title.charAt(0) }}</span>
+                <span class="acc-activite-texte"><strong>{{ item.title }}</strong><small>{{ item.meta }}</small></span>
+                <button type="button" class="acc-lien" (click)="openActivity(item.id)">Ouvrir</button>
+              </li>
+            } @empty {
+              <li class="acc-discret">Aucune activité récente.</li>
+            }
+          </ul>
+        </section>
       }
-    </section>
+    </div>
 
     <div class="acc-colonne">
       <!-- Ma semaine (collaborateurs ayant un planning) -->
       @if (planningPreview(); as preview) {
-        <section class="acc-carte" aria-labelledby="acc-semaine-titre">
+        <section class="acc-carte" data-couleur="bleu" aria-labelledby="acc-semaine-titre">
           <div class="acc-carte-tete"><h2 id="acc-semaine-titre">Ma semaine</h2><span class="acc-discret">{{ preview.weekCode }}</span></div>
           <ul class="acc-semaine">
             @for (day of preview.days; track day.label) {
@@ -204,7 +226,7 @@
       }
 
       @if (!loadingDetails() && moduleHealth().length) {
-        <section class="acc-carte" aria-labelledby="acc-sante-titre">
+        <section class="acc-carte" data-couleur="lagon" aria-labelledby="acc-sante-titre">
           <div class="acc-carte-tete">
             <h2 id="acc-sante-titre">{{ profil()?.cle === 'employe' ? 'Mes infos' : 'Santé des modules' }}</h2>
           </div>
@@ -224,25 +246,6 @@
         <div class="ku-skeleton acc-squelette" aria-hidden="true"></div>
       }
 
-      @if (!loadingKpis()) {
-        <section class="acc-carte" aria-labelledby="acc-activite-titre">
-          <div class="acc-carte-tete">
-            <h2 id="acc-activite-titre">Activité récente</h2>
-            <a routerLink="/notifications" class="acc-lien">Voir tout</a>
-          </div>
-          <ul class="acc-activite">
-            @for (item of recentActivity(); track item.id) {
-              <li class="acc-activite-ligne">
-                <span class="acc-activite-ini" aria-hidden="true">{{ item.title.charAt(0) }}</span>
-                <span class="acc-activite-texte"><strong>{{ item.title }}</strong><small>{{ item.meta }}</small></span>
-                <button type="button" class="acc-lien" (click)="openActivity(item.id)">Ouvrir</button>
-              </li>
-            } @empty {
-              <li class="acc-discret">Aucune activité récente.</li>
-            }
-          </ul>
-        </section>
-      }
     </div>
   </div>
 

@@ -7,9 +7,29 @@
     </div>
 
     <div class="ae-grille">
+      <!-- Planning IT : ma semaine -->
+      @if (semaineIt(); as jours) {
+        <article class="kh-carte ae-carte ae-carte--semaine" data-couleur="bleu">
+          <div class="kh-carte-tete">
+            <h3 class="kh-carte-titre">Ma semaine (planning IT)</h3>
+            <a routerLink="/planning-it" class="kh-lien">Planning IT →</a>
+          </div>
+          <ul class="ae-semaine">
+            @for (j of jours; track j.jour) {
+              @let st = statutIt(j);
+              <li [class.is-today]="j.jour === aujourdhui">
+                <span class="ae-jour">{{ nomJour(j.jour) }}</span>
+                <span class="ky-badge" [ngClass]="'ky-badge--' + st.ton">{{ st.texte }}</span>
+                @if (j.jour === aujourdhui) { <span class="ae-auj">Aujourd’hui</span> }
+              </li>
+            }
+          </ul>
+        </article>
+      }
+
       <!-- Congés -->
       @if (solde() || demandes()) {
-        <article class="kh-carte ae-carte">
+        <article class="kh-carte ae-carte" data-couleur="lagon">
           <div class="kh-carte-tete">
             <h3 class="kh-carte-titre">Mes congés</h3>
             <a routerLink="/mes-conges" class="kh-lien">Nouvelle demande →</a>
@@ -48,7 +68,7 @@
 
       <!-- Pointage (période de paie en cours) -->
       @if (suivi(); as p) {
-        <article class="kh-carte ae-carte">
+        <article class="kh-carte ae-carte" data-couleur="ambre">
           <div class="kh-carte-tete">
             <h3 class="kh-carte-titre">Mon pointage</h3>
             <a routerLink="/pointage/mon-suivi" class="kh-lien">Mon suivi →</a>
@@ -68,29 +88,9 @@
         </article>
       }
 
-      <!-- Planning IT : ma semaine -->
-      @if (semaineIt(); as jours) {
-        <article class="kh-carte ae-carte">
-          <div class="kh-carte-tete">
-            <h3 class="kh-carte-titre">Ma semaine (planning IT)</h3>
-            <a routerLink="/planning-it" class="kh-lien">Planning IT →</a>
-          </div>
-          <ul class="ae-semaine">
-            @for (j of jours; track j.jour) {
-              @let st = statutIt(j);
-              <li [class.is-today]="j.jour === aujourdhui">
-                <span class="ae-jour">{{ nomJour(j.jour) }}</span>
-                <span class="ky-badge" [ngClass]="'ky-badge--' + st.ton">{{ st.texte }}</span>
-                @if (j.jour === aujourdhui) { <span class="ae-auj">Aujourd’hui</span> }
-              </li>
-            }
-          </ul>
-        </article>
-      }
-
       <!-- Formations -->
       @if (sessions()) {
-        <article class="kh-carte ae-carte">
+        <article class="kh-carte ae-carte" data-couleur="violet">
           <div class="kh-carte-tete">
             <h3 class="kh-carte-titre">Mes formations</h3>
             <a routerLink="/mes-formations" class="kh-lien">Ouvrir →</a>
@@ -113,7 +113,7 @@
 
       <!-- Demandes de planning et communication -->
       @if (afficheDemandesPlanning() || lettres()) {
-        <article class="kh-carte ae-carte">
+        <article class="kh-carte ae-carte" data-couleur="corail">
           <div class="kh-carte-tete"><h3 class="kh-carte-titre">À suivre</h3></div>
           <ul class="ae-liste ae-liste--liens">
             @if (changements() !== null) {
