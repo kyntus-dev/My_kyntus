@@ -46,8 +46,28 @@ export const KY_MAG_CIBLES = [
 const TILT_MAX = 3;
 const MAG_MAX = 3;
 
-/** Éléments sur lesquels l'anneau du curseur grossit. */
-const CLIQUABLES = 'a[href], button:not(:disabled), [role="button"], input, select, textarea, label, summary, [tabindex]:not([tabindex="-1"])';
+/** Image SVG d'un curseur, prête pour la propriété CSS « cursor » (avec repli sur le curseur du système). */
+function urlCurseur(svg: string, x: number, y: number, repli: string): string {
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, ${repli}`;
+}
+
+/** Flèche pleine de la couleur donnée, bordée de blanc (lisible sur fond clair comme sombre). */
+export function curseurFleche(couleur: string): string {
+  const c = couleur.replace(/[^#a-zA-Z0-9(),.%\s-]/g, '');
+  return urlCurseur(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M4 2.5 19 14l-6.6 1 3.9 7.1-2.7 1.4-3.8-7.2L4 20.6z" fill="${c}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
+    4, 3, 'auto',
+  );
+}
+
+/** Main (éléments cliquables) de la couleur donnée. */
+export function curseurMain(couleur: string): string {
+  const c = couleur.replace(/[^#a-zA-Z0-9(),.%\s-]/g, '');
+  return urlCurseur(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24"><g fill="#fff" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15V4a2 2 0 0 1 4 0v5.5a2 2 0 0 1 3 0V10a2 2 0 0 1 4 0z"/></g></svg>`,
+    9, 2, 'pointer',
+  );
+}
 
 /** Couleur d'un élément : la variable --ky-accent (héritée), ou '' si aucune n'est définie. */
 export function couleurDe(el: Element, doc: Document): string {
@@ -91,10 +111,10 @@ export function boutonSurvole(cible: EventTarget | null, zone: HTMLElement): HTM
  * Ni classe, ni contenu, ni gestionnaire de clic de l'élément ne sont touchés. Désactivé si
  * l'utilisateur a demandé moins d'animations.
  *
- * v174 — Curseur coloré : un anneau suit la souris dans la zone hôte et prend la couleur de ce
- * qu'il survole (variable CSS --ky-accent, héritée : carte, bouton, badge…). Le halo des cartes
- * prend la couleur de la carte. Il grossit sur un élément cliquable et se resserre au clic.
- * Le curseur du système reste affiché (rien ne change pour le clavier ni l'accessibilité).
+ * v175 — Curseur coloré, sans anneau : la flèche (et la main sur ce qui est cliquable) prend la
+ * couleur de ce qu'elle survole (variable CSS --ky-accent, héritée : carte, bouton, badge…).
+ * Le dessin est une petite image SVG posée en variables CSS sur la zone hôte (voir
+ * kyntus-horizon.css) ; le halo des cartes prend la couleur de la carte.
  */
 @Directive({
   selector: '[kyHalo]',
@@ -106,9 +126,9 @@ export class KyHaloDirective implements OnInit, OnDestroy {
   private readonly hote: HTMLElement = inject(ElementRef<HTMLElement>).nativeElement;
 
   private calque: HTMLDivElement | null = null;
-  private curseur: HTMLDivElement | null = null;
   private cible: Element | null = null;
   private cibleCouleur: Element | null = null;
+  private couleurCurseur = '';
   private carteCouleur: HTMLElement | null = null;
   private carte: HTMLElement | null = null;
   private bouton: HTMLElement | null = null;
@@ -135,12 +155,6 @@ export class KyHaloDirective implements OnInit, OnDestroy {
       this.doc.body.appendChild(calque);
       this.calque = calque;
 
-      const curseur = this.doc.createElement('div');
-      curseur.className = 'ky-curseur';
-      curseur.setAttribute('aria-hidden', 'true');
-      this.doc.body.appendChild(curseur);
-      this.curseur = curseur;
-
       const bouger = (e: PointerEvent) => {
         if (e.pointerType && e.pointerType !== 'mouse') return;
         this.x = e.clientX;
@@ -154,8 +168,6 @@ export class KyHaloDirective implements OnInit, OnDestroy {
 
       this.ecouter(this.hote, 'pointermove', bouger as EventListener, { passive: true });
       this.ecouter(this.hote, 'pointerleave', cacher, { passive: true });
-      this.ecouter(this.hote, 'pointerdown', () => this.curseur?.classList.add('ky-curseur--appui'), { passive: true });
-      this.ecouter(vue, 'pointerup', () => this.curseur?.classList.remove('ky-curseur--appui'), { passive: true });
       this.ecouter(vue, 'scroll', cacher, { passive: true, capture: true });
       this.ecouter(vue, 'blur', cacher);
     });
@@ -168,8 +180,8 @@ export class KyHaloDirective implements OnInit, OnDestroy {
     this.relacher();
     this.calque?.remove();
     this.calque = null;
-    this.curseur?.remove();
-    this.curseur = null;
+    this.hote.style.removeProperty('--ky-curseur-fleche');
+    this.hote.style.removeProperty('--ky-curseur-main');
   }
 
   private ecouter(cible: EventTarget, type: string, fn: EventListener, options?: AddEventListenerOptions): void {
@@ -210,24 +222,20 @@ export class KyHaloDirective implements OnInit, OnDestroy {
     calque.classList.add('ky-halo--on');
   }
 
-  /** Anneau du curseur : position, couleur de l'élément survolé, taille sur un élément cliquable. */
+  /** Curseur à la couleur de l'élément survolé (calculé seulement quand l'élément change). */
   private peindreCurseur(): void {
-    const curseur = this.curseur;
-    if (!curseur) return;
-    curseur.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`;
     const cible = this.cible;
-    if (cible && cible !== this.cibleCouleur) {
-      this.cibleCouleur = cible;
-      const couleur = couleurDe(cible, this.doc);
-      if (couleur) curseur.style.setProperty('--ky-curseur-couleur', couleur);
-      curseur.classList.toggle('ky-curseur--actif', !!cible.closest(CLIQUABLES));
-    }
-    curseur.classList.add('ky-curseur--on');
+    if (!cible || cible === this.cibleCouleur) return;
+    this.cibleCouleur = cible;
+    const couleur = couleurDe(cible, this.doc);
+    if (!couleur || couleur === this.couleurCurseur) return;
+    this.couleurCurseur = couleur;
+    this.hote.style.setProperty('--ky-curseur-fleche', curseurFleche(couleur));
+    this.hote.style.setProperty('--ky-curseur-main', curseurMain(couleur));
   }
 
   /** Fin de survol de la zone (sortie, défilement, perte du focus) : tout est retiré. */
   private cacher(): void {
-    this.curseur?.classList.remove('ky-curseur--on', 'ky-curseur--appui');
     this.cibleCouleur = null;
     this.bouton = null;
     this.masquerHalo();

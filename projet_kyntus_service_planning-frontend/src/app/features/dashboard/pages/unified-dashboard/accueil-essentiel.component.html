@@ -7,26 +7,6 @@
     </div>
 
     <div class="ae-grille">
-      <!-- Planning IT : ma semaine -->
-      @if (semaineIt(); as jours) {
-        <article class="kh-carte ae-carte ae-carte--semaine" data-couleur="bleu">
-          <div class="kh-carte-tete">
-            <h3 class="kh-carte-titre">Ma semaine (planning IT)</h3>
-            <a routerLink="/planning-it" class="kh-lien">Planning IT →</a>
-          </div>
-          <ul class="ae-semaine">
-            @for (j of jours; track j.jour) {
-              @let st = statutIt(j);
-              <li [class.is-today]="j.jour === aujourdhui">
-                <span class="ae-jour">{{ nomJour(j.jour) }}</span>
-                <span class="ky-badge" [ngClass]="'ky-badge--' + st.ton">{{ st.texte }}</span>
-                @if (j.jour === aujourdhui) { <span class="ae-auj">Aujourd’hui</span> }
-              </li>
-            }
-          </ul>
-        </article>
-      }
-
       <!-- Congés -->
       @if (solde() || demandes()) {
         <article class="kh-carte ae-carte" data-couleur="lagon">
@@ -85,6 +65,26 @@
             </div>
             <p class="kh-discret ae-sous">Production {{ formatDuree(p.totaux.productionMinutes ?? 0) }} sur {{ formatDuree(p.totaux.productionPrevueMinutes) }} prévues</p>
           }
+        </article>
+      }
+
+      <!-- Planning IT : ma semaine -->
+      @if (semaineIt(); as jours) {
+        <article class="kh-carte ae-carte" data-couleur="bleu">
+          <div class="kh-carte-tete">
+            <h3 class="kh-carte-titre">Ma semaine (planning IT)</h3>
+            <a routerLink="/planning-it" class="kh-lien">Planning IT →</a>
+          </div>
+          <ul class="ae-semaine">
+            @for (j of jours; track j.jour) {
+              @let st = statutIt(j);
+              <li [class.is-today]="j.jour === aujourdhui">
+                <span class="ae-jour">{{ nomJour(j.jour) }}</span>
+                <span class="ky-badge" [ngClass]="'ky-badge--' + st.ton">{{ st.texte }}</span>
+                @if (j.jour === aujourdhui) { <span class="ae-auj">Aujourd’hui</span> }
+              </li>
+            }
+          </ul>
         </article>
       }
 
