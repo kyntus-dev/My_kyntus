@@ -17,7 +17,31 @@ public class DroitsAccesV72Tests
         var feature = AdminFeatureRouteMap.Resolve(method, path);
         if (feature is null) return true;
         var snapshot = new AdminRestrictionSnapshot(false, retraits);
-        return feature.Screens.Any(s => !snapshot.IsDenied(s, feature.Verb));
+        return feature.Screens.Any(s => !snapshot.IsDenied(s, AdminRestrictionRules.VerbePourRole(feature.VerbePour(s))));
+    }
+
+    /// <summary>
+    /// v170 — Corriger une case du planning (shift, pause, samedi) : « Générer le planning » retiré à un rôle
+    /// (cas des référents) n'empêche plus la correction quand « Valider les plannings › Valider » est accordé,
+    /// comme l'interface et le contrôle du service. Supprimer un planning reste lié à « Générer ».
+    /// </summary>
+    [Theory]
+    [InlineData("PUT", "/api/planning/override")]
+    [InlineData("PUT", "/api/planning/override-break")]
+    [InlineData("POST", "/api/planning/saturday-group")]
+    [InlineData("POST", "/api/planning/import-excel")]
+    public void Corriger_la_grille_suit_Valider_les_plannings(string method, string path)
+    {
+        Assert.True(Accepte(method, path, "planning.generate.Act"));
+        Assert.False(Accepte(method, path, "planning.generate.Act", "planning.validation.Validate", "planning.publish.Validate", "planning.shift-config.Configure"));
+        Assert.True(Accepte(method, path, "planning.generate.Act", "planning.validation.Validate", "planning.shift-config.Configure"));
+    }
+
+    [Fact]
+    public void Supprimer_un_planning_reste_lie_a_Generer()
+    {
+        Assert.False(Accepte("DELETE", "/api/planning/42", "planning.generate.Act"));
+        Assert.True(Accepte("DELETE", "/api/planning/42"));
     }
 
     [Fact]

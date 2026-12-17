@@ -107,10 +107,9 @@ public static class DroitsAccordes
             }
         }
         if (feature is null) return [];
-        var verbe = AdminRestrictionRules.VerbePourRole(feature.Verb);
         return feature.Screens
-            .Where(s => !EcransExclus.Contains(s) && AdminRestrictionRules.EstReglable(s, feature.Verb))
-            .Select(s => $"{s}.{verbe}")
+            .Where(s => !EcransExclus.Contains(s) && AdminRestrictionRules.EstReglable(s, feature.VerbePour(s)))
+            .Select(s => $"{s}.{AdminRestrictionRules.VerbePourRole(feature.VerbePour(s))}")
             .ToList();
     }
 

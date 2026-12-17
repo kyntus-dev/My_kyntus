@@ -136,7 +136,9 @@ public sealed class AdminRestrictionMiddleware(RequestDelegate next, ILogger<Adm
         var admin = KyntusAdminClaims.IsAdmin(user);
         // v66 : les rôles n'ont pas de verbes Supprimer / Exporter — ils suivent Modifier / Consulter.
         var verbe = admin ? feature.Verb : AdminRestrictionRules.VerbePourRole(feature.Verb);
-        if (!snapshot.Restricted || feature.Screens.Any(s => !snapshot.IsDenied(s, verbe)))
+        // v170 : chaque écran de la règle avec son verbe (« Valider les plannings » se contrôle sur « Valider »).
+        string VerbeDe(string s) => admin ? feature.VerbePour(s) : AdminRestrictionRules.VerbePourRole(feature.VerbePour(s));
+        if (!snapshot.Restricted || feature.Screens.Any(s => !snapshot.IsDenied(s, VerbeDe(s))))
         {
             await next(context);
             return;
