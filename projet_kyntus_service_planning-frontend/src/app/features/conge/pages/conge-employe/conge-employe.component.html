@@ -1,197 +1,207 @@
-<div class="ky-page-shell">
+<!--
+  v171 — « Mes congés » disposé comme la maquette MkConges : solde (carte marine), calendrier du mois
+  et formulaire de demande côte à côte, puis « Mes demandes ». Mêmes contrôles, mêmes appels et
+  mêmes règles qu'avant (quota de la cellule, mois interdits, éligibilité, décompte) : seule la
+  présentation change. Le formulaire, auparavant dans une fenêtre, est posé dans la page.
+-->
+<div class="ky-page-shell ce-page">
   <app-kyntus-page-header
+    fil="Congés et absences › Mes congés"
     title="Mes congés"
     subtitle="Consultez vos congés et soumettez de nouvelles demandes">
     <div actions>
       <button type="button" class="ky-btn-primary" (click)="openNouvelleDemande()">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nouvelle demande
       </button>
     </div>
   </app-kyntus-page-header>
 
-  <div class="ce-solde-grid" *ngIf="solde">
-    <div class="ce-solde-card">
-      <span class="ce-solde-label">{{ solde.cumule ? 'Acquis' : 'Solde initial' }}</span>
-      <span class="ce-solde-value">{{ solde.soldeInitial }} <small>jours</small></span>
+  <!-- ── Solde ──────────────────────────────────────────────────────────────────────────────── -->
+  <div class="kh-kpis ce-soldes" *ngIf="solde">
+    <div class="kh-kpi kh-kpi--marine kh-kpi--anneau ce-solde-principal">
+      <svg class="kh-anneau" viewBox="0 0 100 100" role="img" [attr.aria-label]="getSoldePercent() + ' % du solde restant'">
+        <circle class="kh-anneau-fond" cx="50" cy="50" r="40" />
+        <circle class="kh-anneau-arc" cx="50" cy="50" r="40" transform="rotate(-90 50 50)" [attr.stroke-dasharray]="anneauSolde()" />
+      </svg>
+      <div>
+        <span class="kh-kpi-label">Congé annuel restant</span>
+        <span class="kh-kpi-valeur">{{ solde.soldeRestant }}<small>j</small></span>
+        <span class="kh-kpi-sous">sur {{ solde.soldeInitial }} jours {{ solde.cumule ? 'acquis' : 'en ' + solde.annee }}</span>
+      </div>
+    </div>
+    <div class="kh-kpi">
+      <span class="kh-kpi-label">{{ solde.cumule ? 'Pris' : 'Utilisé' }}</span>
+      <span class="kh-kpi-valeur ce-pris">{{ solde.soldeUtilise }}<small>j</small></span>
+      <span class="kh-kpi-sous">{{ solde.cumule ? 'depuis le début du compteur' : 'sur l’année ' + solde.annee }}</span>
+    </div>
+    <div class="kh-kpi">
+      <span class="kh-kpi-label">{{ solde.cumule ? 'Acquis' : 'Solde initial' }}</span>
+      <span class="kh-kpi-valeur">{{ solde.soldeInitial }}<small>j</small></span>
       <!-- v105 : compteur cumulé, 1,5 j par mois complet depuis l'ancienneté -->
-      <small class="ce-solde-sub" *ngIf="solde.cumule && solde.departCompteur">{{ solde.moisAcquis }} mois depuis le {{ solde.departCompteur | date:'dd/MM/yyyy' }}</small>
-    </div>
-    <div class="ce-solde-card">
-      <span class="ce-solde-label">{{ solde.cumule ? 'Pris' : 'Utilisé' }}</span>
-      <span class="ce-solde-value used">{{ solde.soldeUtilise }} <small>jours</small></span>
-    </div>
-    <div class="ce-solde-card highlight">
-      <span class="ce-solde-label">Restant</span>
-      <span class="ce-solde-value remaining">{{ solde.soldeRestant }} <small>jours</small></span>
-      <div class="ce-progress-bar"><div class="ce-progress-fill" [style.width.%]="getSoldePercent()"></div></div>
-    </div>
-    <div class="ce-solde-card">
-      <span class="ce-solde-label">{{ solde.cumule ? 'Compteur' : 'Année' }}</span>
-      <span class="ce-solde-value">{{ solde.cumule ? 'Cumulé' : solde.annee }}</span>
+      <span class="kh-kpi-sous" *ngIf="solde.cumule && solde.departCompteur">{{ solde.moisAcquis }} mois depuis le {{ solde.departCompteur | date:'dd/MM/yyyy' }}</span>
+      <span class="kh-kpi-sous" *ngIf="!solde.cumule">Année {{ solde.annee }}</span>
     </div>
   </div>
 
-  <div class="ce-filters">
-    <select class="ky-input" [(ngModel)]="filtreStatut" (change)="loadDemandes()">
-      <option value="">Tous les statuts</option>
-      <option [value]="StatutDemande.EnAttente">En attente superviseur</option>
-      <option [value]="StatutDemande.EnAttenteRh">En attente RH</option>
-      <option [value]="StatutDemande.Validee">Validée</option>
-      <option [value]="StatutDemande.Refusee">Refusée</option>
-      <option [value]="StatutDemande.Annulee">Annulée</option>
-    </select>
-  </div>
-
-  <p class="ce-forbid-hint" *ngIf="moisInterdits.length">
-    Mois interdits aux congés :
-    <strong>{{ moisInterditsLabel }}</strong>
-  </p>
-  <p class="ce-forbid-hint" *ngIf="showEligibiliteHint && dateEligibiliteLabel">
+  <p class="kh-note" *ngIf="showEligibiliteHint && dateEligibiliteLabel">
     Congé annuel possible à partir du <strong>{{ dateEligibiliteLabel }}</strong>
     (6 mois d’ancienneté). Vous pouvez déposer la demande maintenant pour une période ultérieure.
   </p>
 
-  <div class="ce-loading" *ngIf="loading"><div class="ce-spinner"></div><p>Chargement…</p></div>
-
-  <div class="ce-empty" *ngIf="!loading && demandes.length === 0">
-    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-    <h3>Aucune demande</h3>
-    <p>Vous n'avez pas encore de demande de congé.</p>
-  </div>
-
-  <div class="ce-table-wrap" *ngIf="!loading && demandes.length > 0">
-    <table class="prime-table ce-table">
-      <thead>
-        <tr><th>Type</th><th>Dates</th><th>Jours</th><th>Motif</th><th>Statut</th><th>Commentaire</th><th>Actions</th></tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let d of demandes">
-          <td class="ce-td-type">
-            {{ typeCongeLabels[d.typeConge] }}
-            <small *ngIf="d.typeExceptionnel">— {{ exceptionnelLabels[d.typeExceptionnel] }}</small>
-          </td>
-          <td class="ce-td-date">{{ d.dateDebut | date:'dd/MM/yy' }} → {{ d.dateFin | date:'dd/MM/yy' }}</td>
-          <td>{{ d.nombreJours }}</td>
-          <td>{{ d.motif || '—' }}</td>
-          <td><span class="ce-badge" [ngClass]="getStatutClass(d.statut)">{{ statutLabels[d.statut] || d.statut }}</span></td>
-          <td>{{ d.commentaireRh || d.commentaireManager || '—' }}</td>
-          <td class="ce-td-actions">
-            <button class="ce-btn-cancel" *ngIf="canAnnuler(d)" (click)="annuler(d)">Annuler</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="ce-modal-overlay" *ngIf="showModal" appBodyPortal (click)="showModal = false">
-    <div class="ce-modal" (click)="$event.stopPropagation()">
-      <div class="ce-modal-head">
-        <h3>Nouvelle demande de congé</h3>
-        <button (click)="showModal = false">Fermer</button>
-      </div>
-      <div class="ce-modal-body">
-        <div class="ce-modal-layout">
-          <div class="ce-modal-fields">
-            <div class="ce-field">
-              <label>Type de congé</label>
-              <select class="ky-input" [(ngModel)]="form.typeConge" (change)="onTypeCongeChange()">
-                <option *ngFor="let t of typesConge" [ngValue]="t.value">{{ t.label }}</option>
-              </select>
-            </div>
-            <div class="ce-field" *ngIf="isExceptionnel()">
-              <label>Événement</label>
-              <select class="ky-input" [(ngModel)]="form.typeExceptionnel" (ngModelChange)="touchDraft()">
-                <option [ngValue]="null">-- Sélectionner --</option>
-                <option *ngFor="let e of typesExceptionnels" [ngValue]="e.value">{{ e.label }}</option>
-              </select>
-              <small class="ce-hint">La durée est fixée automatiquement par la loi marocaine.</small>
-            </div>
-            <div class="ce-row">
-              <div class="ce-field">
-                <label>Date début</label>
-                <input class="ky-input" type="date" [(ngModel)]="form.dateDebut" [min]="minDateDebut" (ngModelChange)="checkDisponibilite()" />
-              </div>
-              <div class="ce-field" *ngIf="isDateFinManuelle()">
-                <label>Date fin</label>
-                <input class="ky-input" type="date" [(ngModel)]="form.dateFin" (ngModelChange)="checkDisponibilite()" />
-              </div>
-            </div>
-
-            <p class="ce-disponibilite-error" *ngIf="disponibiliteMotif">{{ disponibiliteMotif }}</p>
-            <div class="ce-field">
-              <label>Motif <small>(optionnel)</small></label>
-              <textarea class="ky-input" [(ngModel)]="form.motif" (ngModelChange)="touchDraft()" rows="3" placeholder="Motif…"></textarea>
-            </div>
-            <div class="ce-info-solde" *ngIf="solde && form.typeConge === TypeConge.Annuel">
-              Solde disponible : <strong>{{ solde.soldeRestant }} jours</strong>
-            </div>
-            <p class="ce-forbid-hint" *ngIf="form.typeConge === TypeConge.Annuel && showEligibiliteHint && dateEligibiliteLabel">
-              Congé annuel : à partir du <strong>{{ dateEligibiliteLabel }}</strong>. La demande peut être faite maintenant.
-            </p>
-            <p class="ce-forbid-hint" *ngIf="moisInterdits.length">
-              Mois interdits : {{ moisInterditsLabel }}
-            </p>
-          </div>
-
-          <div class="ce-calendar">
-            <div class="ce-cal-head">
-              <button type="button" class="ce-cal-nav" (click)="shiftCalendarMonth(-1)" aria-label="Mois précédent">‹</button>
-              <span class="ce-cal-title">{{ calendarTitle }}</span>
-              <button type="button" class="ce-cal-nav" (click)="shiftCalendarMonth(1)" aria-label="Mois suivant">›</button>
-            </div>
-            <div class="ce-cal-jump" *ngIf="moisEligibilite">
-              <span>Congé annuel possible à partir du <b>{{ dateEligibiliteLabel }}</b>.</span>
-              <button type="button" (click)="allerAuMoisEligible()">Aller au premier mois possible ›</button>
-            </div>
-            <div class="ce-cal-weekdays">
-              <span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span class="is-we">Sam</span><span class="is-we">Dim</span>
-            </div>
-            <div class="ce-cal-grid">
-              <button
-                type="button"
-                class="ce-cal-day"
-                *ngFor="let cell of calendarCells"
-                [disabled]="!cell.date || cell.blocked"
-                [class.is-empty]="!cell.date"
-                [class.is-blocked]="cell.blocked"
-                [ngClass]="cell.raison ? 'r-' + cell.raison : (cell.date ? 'n-' + cell.niveau : '')"
-                [class.is-we]="cell.weekend"
-                [class.is-today]="cell.today"
-                [class.is-selected]="cell.selected"
-                [class.is-range]="cell.inRange && !cell.selected"
-                [class.is-mine]="cell.dejaDemande"
-                [attr.title]="dayTitle(cell.date)"
-                [attr.aria-label]="cell.day ? cell.day + ' — ' + dayTitle(cell.date) : null"
-                (click)="onCalendarDayClick(cell)">
-                <span class="ce-cal-num">{{ cell.day || '' }}</span>
-                <span class="ce-cal-occ" *ngIf="cell.date && quotaCellule !== null && !cell.raison && cell.absents > 0">{{ cell.absents }}/{{ quotaCellule }}</span>
-              </button>
-            </div>
-            <div class="ce-cal-legend">
-              <span><i class="lg lg-libre"></i>Libre</span>
-              <span><i class="lg lg-occupe"></i>Collègues absents</span>
-              <span><i class="lg lg-sature"></i>Quota atteint</span>
-              <span *ngIf="moisInterdits.length"><i class="lg lg-interdit"></i>Mois interdit</span>
-              <span *ngIf="dateEligibiliteYmd && form.typeConge === TypeConge.Annuel"><i class="lg lg-avant"></i>Avant éligibilité</span>
-              <span><i class="lg lg-sel"></i>Votre sélection</span>
-            </div>
-            <div class="ce-cal-selection" *ngIf="resumeSelection as r">{{ r }}</div>
-            <div class="ce-cal-selection ce-cal-decompte" *ngIf="decompteLibelle as dl" role="status">{{ dl }}</div>
-            <p class="ce-cal-hint">
-              <span *ngIf="quotaCellule !== null">
-                Quota {{ celluleNom || 'de votre cellule' }} : {{ quotaCellule }} absent(s) simultané(s) sur {{ effectifCellule }} personne(s).
-              </span>
-              <span *ngIf="isDateFinManuelle()"> Cliquez sur le premier jour, puis sur le dernier.</span>
-            </p>
-          </div>
+  <!-- ── Calendrier du mois | Nouvelle demande ─────────────────────────────────────────────── -->
+  <div class="kh-grille-2 ce-demande">
+    <section class="kh-carte ce-calendar" aria-labelledby="ce-cal-titre">
+      <div class="kh-carte-tete ce-cal-head">
+        <h2 id="ce-cal-titre" class="ce-cal-title">{{ calendarTitle }}</h2>
+        <div class="kh-carte-actions">
+          <button type="button" class="ce-cal-nav" (click)="shiftCalendarMonth(-1)" aria-label="Mois précédent">‹</button>
+          <button type="button" class="ce-cal-nav" (click)="shiftCalendarMonth(1)" aria-label="Mois suivant">›</button>
         </div>
       </div>
-      <div class="ce-modal-foot">
-        <button class="prime-btn-secondary" (click)="showModal = false">Annuler</button>
-        <button class="prime-btn-secondary" type="button" (click)="resetDraftForm()">Réinitialiser</button>
-        <button class="ky-btn-primary" (click)="submit()">Envoyer la demande</button>
+      <div class="ce-cal-jump" *ngIf="moisEligibilite">
+        <span>Congé annuel possible à partir du <b>{{ dateEligibiliteLabel }}</b>.</span>
+        <button type="button" (click)="allerAuMoisEligible()">Aller au premier mois possible ›</button>
       </div>
-    </div>
+      <div class="ce-cal-weekdays" aria-hidden="true">
+        <span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span class="is-we">Sam</span><span class="is-we">Dim</span>
+      </div>
+      <div class="ce-cal-grid">
+        <button
+          type="button"
+          class="ce-cal-day"
+          *ngFor="let cell of calendarCells"
+          [disabled]="!cell.date || cell.blocked"
+          [class.is-empty]="!cell.date"
+          [class.is-blocked]="cell.blocked"
+          [ngClass]="cell.raison ? 'r-' + cell.raison : (cell.date ? 'n-' + cell.niveau : '')"
+          [class.is-we]="cell.weekend"
+          [class.is-today]="cell.today"
+          [class.is-selected]="cell.selected"
+          [class.is-range]="cell.inRange && !cell.selected"
+          [class.is-mine]="cell.dejaDemande"
+          [attr.title]="dayTitle(cell.date)"
+          [attr.aria-label]="cell.day ? cell.day + ' — ' + dayTitle(cell.date) : null"
+          (click)="onCalendarDayClick(cell)">
+          <span class="ce-cal-num">{{ cell.day || '' }}</span>
+          <span class="ce-cal-occ" *ngIf="cell.date && quotaCellule !== null && !cell.raison && cell.absents > 0">{{ cell.absents }}/{{ quotaCellule }}</span>
+          <span class="ce-cal-tag" *ngIf="cell.dejaDemande && !cell.selected">Ma demande</span>
+        </button>
+      </div>
+      <div class="ce-cal-legend">
+        <span><i class="lg lg-libre"></i>Libre</span>
+        <span><i class="lg lg-occupe"></i>Collègues absents</span>
+        <span><i class="lg lg-sature"></i>Quota atteint</span>
+        <span><i class="lg lg-mine"></i>Ma demande</span>
+        <span *ngIf="moisInterdits.length"><i class="lg lg-interdit"></i>Mois interdit</span>
+        <span *ngIf="dateEligibiliteYmd && form.typeConge === TypeConge.Annuel"><i class="lg lg-avant"></i>Avant éligibilité</span>
+        <span><i class="lg lg-sel"></i>Votre sélection</span>
+      </div>
+      <p class="ce-cal-hint">
+        <span *ngIf="quotaCellule !== null">
+          Quota {{ celluleNom || 'de votre cellule' }} : {{ quotaCellule }} absent(s) simultané(s) sur {{ effectifCellule }} personne(s).
+        </span>
+        <span *ngIf="isDateFinManuelle()"> Cliquez sur le premier jour, puis sur le dernier.</span>
+      </p>
+    </section>
+
+    <section #formulaire class="kh-carte ce-formulaire" aria-labelledby="ce-form-titre">
+      <div class="kh-carte-tete"><h2 id="ce-form-titre">Nouvelle demande de congé</h2></div>
+      <div class="ce-form">
+        <div class="kh-champ">
+          <span class="kh-champ-label" id="ce-type-label">Type de congé</span>
+          <div class="kh-choix" role="radiogroup" aria-labelledby="ce-type-label">
+            <button type="button" *ngFor="let t of typesConge" role="radio" [attr.aria-checked]="form.typeConge === t.value"
+                    [class.is-on]="form.typeConge === t.value" (click)="choisirType(t.value)">{{ t.label }}</button>
+          </div>
+        </div>
+        <div class="kh-champ" *ngIf="isExceptionnel()">
+          <label for="ce-evenement">Événement</label>
+          <select id="ce-evenement" class="ky-input" [(ngModel)]="form.typeExceptionnel" (ngModelChange)="touchDraft()">
+            <option [ngValue]="null">-- Sélectionner --</option>
+            <option *ngFor="let e of typesExceptionnels" [ngValue]="e.value">{{ e.label }}</option>
+          </select>
+          <small>La durée est fixée automatiquement par la loi marocaine.</small>
+        </div>
+        <div class="kh-ligne-2">
+          <div class="kh-champ">
+            <label for="ce-debut">Date début</label>
+            <input id="ce-debut" class="ky-input" type="date" [(ngModel)]="form.dateDebut" [min]="minDateDebut" (ngModelChange)="checkDisponibilite()" />
+          </div>
+          <div class="kh-champ" *ngIf="isDateFinManuelle()">
+            <label for="ce-fin">Date fin</label>
+            <input id="ce-fin" class="ky-input" type="date" [(ngModel)]="form.dateFin" (ngModelChange)="checkDisponibilite()" />
+          </div>
+        </div>
+
+        <div class="kh-bloc-resume" *ngIf="resumeSelection as r">
+          <span>Votre sélection</span><strong>{{ r }}</strong>
+        </div>
+        <div class="kh-bloc-resume ce-decompte" *ngIf="decompteLibelle as dl" role="status"><span>{{ dl }}</span></div>
+        <p class="kh-note kh-note--alerte" *ngIf="disponibiliteMotif" role="alert">{{ disponibiliteMotif }}</p>
+
+        <div class="kh-champ">
+          <label for="ce-motif">Commentaire <small>(optionnel)</small></label>
+          <textarea id="ce-motif" class="ky-input" [(ngModel)]="form.motif" (ngModelChange)="touchDraft()" rows="3" placeholder="Facultatif"></textarea>
+        </div>
+        <p class="ce-info" *ngIf="solde && form.typeConge === TypeConge.Annuel">
+          Solde disponible : <strong>{{ solde.soldeRestant }} jours</strong>
+        </p>
+        <p class="ce-info" *ngIf="form.typeConge === TypeConge.Annuel && showEligibiliteHint && dateEligibiliteLabel">
+          Congé annuel : à partir du <strong>{{ dateEligibiliteLabel }}</strong>. La demande peut être faite maintenant.
+        </p>
+        <p class="ce-info" *ngIf="moisInterdits.length">Mois interdits aux congés : <strong>{{ moisInterditsLabel }}</strong></p>
+
+        <button type="button" class="ky-btn-primary kh-btn-large" (click)="submit()">Envoyer la demande</button>
+        <button type="button" class="kh-lien ce-reset" (click)="resetDraftForm()">Réinitialiser la saisie</button>
+      </div>
+    </section>
   </div>
+
+  <!-- ── Mes demandes ──────────────────────────────────────────────────────────────────────── -->
+  <section class="kh-carte kh-carte--flush" aria-labelledby="ce-demandes-titre">
+    <div class="kh-carte-tete">
+      <h2 id="ce-demandes-titre">Mes demandes</h2>
+      <select class="ky-input ce-filtre" aria-label="Filtrer par statut" [(ngModel)]="filtreStatut" (change)="loadDemandes()">
+        <option value="">Tous les statuts</option>
+        <option [value]="StatutDemande.EnAttente">En attente superviseur</option>
+        <option [value]="StatutDemande.EnAttenteRh">En attente RH</option>
+        <option [value]="StatutDemande.Validee">Validée</option>
+        <option [value]="StatutDemande.Refusee">Refusée</option>
+        <option [value]="StatutDemande.Annulee">Annulée</option>
+      </select>
+    </div>
+
+    <div class="kh-vide" *ngIf="loading" aria-busy="true"><div class="ce-spinner"></div><span>Chargement…</span></div>
+
+    <div class="kh-vide" *ngIf="!loading && demandes.length === 0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <strong>Aucune demande</strong>
+      <span>Vous n'avez pas encore de demande de congé.</span>
+    </div>
+
+    <div class="kh-table-zone" *ngIf="!loading && demandes.length > 0">
+      <table class="kh-table">
+        <thead>
+          <tr><th>Dates</th><th>Type</th><th class="kh-num">Jours</th><th>Statut</th><th>Motif</th><th>Commentaire</th><th class="kh-actions">Actions</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let d of demandes">
+            <td class="kh-fort ce-dates">{{ d.dateDebut | date:'dd/MM/yy' }} → {{ d.dateFin | date:'dd/MM/yy' }}</td>
+            <td>
+              {{ typeCongeLabels[d.typeConge] }}
+              <span class="kh-sec" *ngIf="d.typeExceptionnel">{{ exceptionnelLabels[d.typeExceptionnel] }}</span>
+            </td>
+            <td class="kh-num">{{ d.nombreJours }}</td>
+            <td><span class="ky-badge" [ngClass]="getStatutClass(d.statut)">{{ statutLabels[d.statut] || d.statut }}</span></td>
+            <td>{{ d.motif || '—' }}</td>
+            <td>{{ d.commentaireRh || d.commentaireManager || '—' }}</td>
+            <td class="kh-actions">
+              <button type="button" class="kh-lien kh-lien--danger" *ngIf="canAnnuler(d)" (click)="annuler(d)">Annuler</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>

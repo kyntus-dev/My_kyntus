@@ -10,6 +10,7 @@ import {
   type CelluleCongesDto,
 } from '../../../../core/models/conge.models';
 import { LucideIconComponent } from '../../../../shared/lucide-icon.component';
+import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kyntus-page-header.component';
 import {
   DEFAULT_CELLULE_PERIODE,
   MOIS_NOMS,
@@ -32,9 +33,9 @@ import {
 @Component({
   selector: 'app-conge-cellule',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LucideIconComponent],
+  imports: [CommonModule, FormsModule, RouterLink, LucideIconComponent, KyntusPageHeaderComponent],
   templateUrl: './conge-cellule.component.html',
-  styleUrls: ['../conge-historique/conge-historique.component.css', './conge-cellule.component.css'],
+  styleUrls: ['./conge-cellule.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CongeCelluleComponent implements OnInit {
@@ -133,13 +134,14 @@ export class CongeCelluleComponent implements OnInit {
     return a.dateDebut.slice(0, 10) <= this.todayYmd && a.dateFin.slice(0, 10) >= this.todayYmd;
   }
 
+  /** v171 — Couleurs de statut communes (badges ky-badge--*). */
   statutClass(s: StatutDemande): string {
     switch (s) {
-      case StatutDemande.Validee: return 's-valid';
-      case StatutDemande.Refusee: return 's-refused';
-      case StatutDemande.Annulee: return 's-cancel';
-      case StatutDemande.Suspendue: return 's-pending';
-      default: return 's-pending';
+      case StatutDemande.Validee: return 'ky-badge--success';
+      case StatutDemande.Refusee: return 'ky-badge--danger';
+      case StatutDemande.Annulee: return 'ky-badge--neutral';
+      case StatutDemande.Suspendue: return 'ky-badge--warning';
+      default: return 'ky-badge--warning';
     }
   }
 

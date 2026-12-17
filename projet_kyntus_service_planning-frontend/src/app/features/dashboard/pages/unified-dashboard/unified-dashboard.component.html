@@ -1,300 +1,291 @@
 <!--
-  v83 — Accueil disposé comme la maquette « Accueil intelligent » : bandeau + focus du jour, « Vos
-  indicateurs », actions en attente (anneau par module, Traiter / Plus tard) à gauche, ma journée et
-  santé des modules à droite, raccourcis et activité récente. Mêmes données et mêmes droits qu'avant
-  (GlobalDashboardService, menu du compte) ; en clair comme en sombre.
+  v171 — Accueil disposé comme les maquettes « My Kyntus » : MkHome (Mon espace) et MkTeam (rôles
+  d'encadrement). En-tête « Bonjour » + carte marine « Ma journée », indicateurs, file d'actions
+  filtrable par module, ma semaine, mes infos / santé des modules, activité récente, raccourcis.
+  Mêmes données, mêmes droits et mêmes actions qu'avant (GlobalDashboardService, menu du compte) :
+  seule la présentation change, en clair comme en sombre.
 -->
-<div class="ud-root ud2 ud3 ky-page-enter" [attr.data-profil]="profil()?.cle || 'general'">
+<div class="acc ky-page-enter" [attr.data-profil]="profil()?.cle || 'general'">
 
-  <!-- ── Bandeau : salutation, titre du rôle, résumé du jour, priorités, focus du jour ─────── -->
-  <section class="ud3-bandeau" aria-labelledby="ud-bonjour">
-    <div class="ud3-bandeau-texte">
-      <span class="ud3-surtitre">
-        Bonjour{{ prenomAffiche() ? ', ' + prenomAffiche() : '' }}
+  <!-- ── En-tête : salutation, résumé du jour, priorités | Ma journée ──────────────────────────── -->
+  <section class="acc-tete" aria-labelledby="acc-bonjour">
+    <div class="acc-tete-texte">
+      <p class="acc-fil">
+        {{ titreAccueil() }}
         @if (libelleProfil()) { <span aria-hidden="true">·</span> {{ libelleProfil() }} }
-      </span>
-      <h1 id="ud-bonjour" class="ud3-titre">{{ titreAccueil() }}</h1>
-      <p class="ud3-resume">
+        <span aria-hidden="true">·</span> {{ dateDuJour }}
+      </p>
+      <h1 id="acc-bonjour" class="acc-titre">Bonjour{{ prenomAffiche() ? ' ' + prenomAffiche() : '' }}</h1>
+      <p class="acc-resume">
         @if (loadingDetails() && loadingKpis()) {
           {{ sousTitreAccueil() }}
         } @else if (resume().total > 0) {
           <strong>{{ resume().total }} action{{ resume().total > 1 ? 's' : '' }}</strong> {{ phraseResume() }}
-          Commencez par les pastilles ci-dessous.
         } @else {
           Aucune action en attente : tout est à jour.
         }
       </p>
       @if (pastilles().length) {
-        <div class="ud3-pastilles" aria-label="Priorités">
+        <div class="acc-pastilles" aria-label="Priorités">
           @for (p of pastilles(); track p.item.id; let i = $index) {
-            <button type="button" class="ud3-pastille" [attr.data-i]="i" (click)="traiter(p.item)" [disabled]="!cliquable(p.item)">{{ p.texte }}</button>
+            <button type="button" class="acc-pastille" [attr.data-i]="i" (click)="traiter(p.item)" [disabled]="!cliquable(p.item)">{{ p.texte }}</button>
           }
         </div>
       }
-      <button type="button" class="ud3-chercher" (click)="palette.ouvrir()">
-        <svg class="ud-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-        <span>Que voulez-vous faire ? Une page, une action…</span>
-        <kbd>Ctrl K</kbd>
-      </button>
-      @if (estSuperAdmin()) {
-        <button type="button" class="ud3-voir-comme" (click)="voirComme.set(true)">
-          <svg class="ud-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-          Voir comme…
+      <div class="acc-tete-actions">
+        <button type="button" class="acc-chercher" (click)="palette.ouvrir()">
+          <svg class="acc-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <span>Que voulez-vous faire ? Une page, une action…</span>
+          <kbd>Ctrl K</kbd>
         </button>
-      }
+        @if (estSuperAdmin()) {
+          <button type="button" class="acc-btn-secondaire" (click)="voirComme.set(true)">
+            <svg class="acc-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            Voir comme…
+          </button>
+        }
+      </div>
     </div>
 
-    <div class="ud3-focus" role="img" [attr.aria-label]="focusPct() + ' % des actions du jour ouvertes ou reportées'">
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <defs><linearGradient id="ud3-grad" x1="0" x2="1"><stop offset="0" stop-color="#8b5cf6" /><stop offset="1" stop-color="#22c55e" /></linearGradient></defs>
-        <circle cx="50" cy="50" r="40" class="ud3-focus-fond" />
-        <circle cx="50" cy="50" r="40" class="ud3-focus-arc" transform="rotate(-90 50 50)" [attr.stroke-dasharray]="focusDash()" />
-        <text x="50" y="50" text-anchor="middle" dominant-baseline="central">{{ focusPct() }}%</text>
-      </svg>
-      <span class="ud3-focus-texte">
-        <strong>Focus du jour</strong>
-        <small>{{ nbTraiteesJour() }} sur {{ nbTraiteesJour() + actionsDuJour().length }} priorités traitées. Cliquez sur « Traiter » ou reportez à demain.</small>
-      </span>
+    <!-- Ma journée (pointage du jour) : absente si le compte n'a pas de fiche Planning -->
+    <div class="acc-journee">
+      <app-pointage-jour-widget />
     </div>
   </section>
 
-  <!-- ── Vos indicateurs ──────────────────────────────────────────────────────────────────────── -->
-  <section class="ud3-bloc" aria-labelledby="ud-kpis-titre">
-    <div class="ud3-kpis-tete">
-      <h2 id="ud-kpis-titre" class="ud3-h2">Vos indicateurs</h2>
-      <div class="ud3-periodes" role="group" aria-label="Période de comparaison">
+  <!-- ── Indicateurs ──────────────────────────────────────────────────────────────────────────── -->
+  <section class="acc-bloc" aria-labelledby="acc-kpis-titre">
+    <div class="acc-bloc-tete">
+      <h2 id="acc-kpis-titre" class="acc-h2">Vos indicateurs</h2>
+      <div class="acc-segments" role="group" aria-label="Période de comparaison">
         @for (p of periodes; track p.id) {
           <button type="button" [class.is-on]="periode() === p.id" [attr.aria-pressed]="periode() === p.id" (click)="choisirPeriode(p.id)">{{ p.label }}</button>
         }
       </div>
     </div>
     @if (loadingKpis()) {
-      <div class="ud3-kpis" aria-busy="true">
-        @for (i of [1, 2, 3, 4]; track i) { <div class="ku-skeleton ud3-kpi-squelette" aria-hidden="true"></div> }
+      <div class="acc-kpis" aria-busy="true">
+        @for (i of [1, 2, 3, 4]; track i) { <div class="ku-skeleton acc-kpi-squelette" aria-hidden="true"></div> }
       </div>
     } @else if (kpiItems().length) {
-      <div class="ud3-kpis">
-        @for (k of kpiItems(); track k.label) {
+      <div class="acc-kpis">
+        @for (k of kpiItems(); track k.label; let premier = $first) {
           @if (cliquable(k)) {
-            <button type="button" class="ud3-kpi ud3-kpi--lien" [attr.data-ton]="tonCarte(k)" (click)="ouvrir(k)">
-              <span class="ud3-kpi-label">{{ k.label }}</span>
-              <span class="ud3-kpi-valeur">{{ valeurAnimee(k.value, kpiAnim()) }}</span>
-              <ng-container *ngTemplateOutlet="evolution; context: { $implicit: k }"></ng-container>
-              <span class="ud3-kpi-pied">Ouvrir <span aria-hidden="true">→</span></span>
+            <button type="button" class="acc-kpi acc-kpi--lien" [class.acc-kpi--une]="premier" [attr.data-ton]="tonCarte(k)" (click)="ouvrir(k)">
+              <ng-container *ngTemplateOutlet="contenuKpi; context: { $implicit: k, lien: true }"></ng-container>
             </button>
           } @else {
-            <div class="ud3-kpi" [attr.data-ton]="tonCarte(k)">
-              <span class="ud3-kpi-label">{{ k.label }}</span>
-              <span class="ud3-kpi-valeur">{{ valeurAnimee(k.value, kpiAnim()) }}</span>
-              <ng-container *ngTemplateOutlet="evolution; context: { $implicit: k }"></ng-container>
+            <div class="acc-kpi" [class.acc-kpi--une]="premier" [attr.data-ton]="tonCarte(k)">
+              <ng-container *ngTemplateOutlet="contenuKpi; context: { $implicit: k, lien: false }"></ng-container>
             </div>
           }
         }
       </div>
-      <!-- v87 — tendance par rapport à hier / 7 j / 30 j et courbe (historique personnel, depuis l'installation) -->
-      <ng-template #evolution let-k>
+      <!-- Tendance par rapport à hier / 7 j / 30 j et courbe (historique personnel, depuis l'installation) -->
+      <ng-template #contenuKpi let-k let-lien="lien">
+        <span class="acc-kpi-label">{{ k.label }}</span>
+        <span class="acc-kpi-valeur">{{ valeurAnimee(k.value, kpiAnim()) }}</span>
         @if (tendanceDe(k); as t) {
-          <span class="ud3-kpi-tendance" [attr.data-sens]="t.sens">{{ texteTendance(t) }}</span>
+          <span class="acc-kpi-tendance" [attr.data-sens]="t.sens">{{ texteTendance(t) }}</span>
         } @else {
-          <span class="ud3-kpi-tendance" data-sens="aucune">Pas encore d’historique</span>
+          <span class="acc-kpi-tendance" data-sens="aucune">Pas encore d’historique</span>
         }
         @if (courbeDe(k); as c) {
-          <svg class="ud3-kpi-courbe" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline [attr.points]="c" /></svg>
+          <svg class="acc-kpi-courbe" viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><polyline [attr.points]="c" /></svg>
         }
+        @if (lien) { <span class="acc-kpi-pied">Ouvrir <span aria-hidden="true">→</span></span> }
       </ng-template>
     }
   </section>
 
-  <!-- ── Raccourcis (v90) : juste sous les indicateurs, une rangée compacte, même présentation que « Vos indicateurs » ── -->
-  @if (!loadingKpis()) {
-    <section class="ud3-bloc ud3-raccourcis" aria-labelledby="ud-raccourcis-titre">
-        <div class="ud3-kpis-tete">
-          <h2 id="ud-raccourcis-titre" class="ud3-h2">Raccourcis</h2>
-          <span class="ud2-tete-actions">
-            @if (editionRaccourcis()) {
-              <button type="button" class="ud2-lien" (click)="raccourcisParDefaut()">Par défaut</button>
-            }
-            <button type="button" class="ud2-lien" (click)="basculerEditionRaccourcis()" [attr.aria-pressed]="editionRaccourcis()">
-              {{ editionRaccourcis() ? 'Terminer' : 'Personnaliser' }}
-            </button>
-          </span>
-        </div>
-        <div class="ud2-tuiles" [class.is-edition]="editionRaccourcis()">
-          @for (r of raccourcis(); track r.module + r.label; let i = $index) {
-            <div class="ud2-tuile-wrap">
-              <button type="button" class="ud2-tuile" [attr.data-i]="i" [attr.title]="r.label + ' — ' + r.module" (click)="ouvrirRaccourci(r)" [disabled]="editionRaccourcis()">
-                <span class="ud2-tuile-icone" [innerHTML]="svg(r.icone)"></span>
-                <strong>{{ r.label }}</strong>
-                <small>{{ r.module }}</small>
-              </button>
-              @if (editionRaccourcis() && r.page) {
-                <button type="button" class="ud2-tuile-retirer" (click)="retirerRaccourci(r)" [attr.aria-label]="'Retirer le raccourci ' + r.label">×</button>
-              }
-            </div>
-          } @empty {
-            <p class="ud3-discret">Aucun raccourci. « Personnaliser » pour en ajouter.</p>
-          }
-        </div>
-        @if (editionRaccourcis()) {
-          <label class="ud2-ajout">
-            <span>Ajouter une page de votre menu</span>
-            <select class="ky-input" (change)="ajouterDepuisListe($event)">
-              <option value="">Choisir une page…</option>
-              @for (p of pagesAjoutables(); track p.module + p.label) {
-                <option [value]="clePage(p)">{{ p.module }} › {{ p.label }}</option>
-              }
-            </select>
-          </label>
-        }
-      </section>
-  }
-
   <!-- Alertes (contrats, anomalies…) : seulement s'il y en a -->
   @if (!loadingKpis() && alerts().length) {
-    <section class="ud2-alertes" aria-label="Alertes">
+    <section class="acc-alertes" aria-label="Alertes">
       @for (al of alerts(); track $index) {
-        <div class="ud2-alerte" [ngClass]="'ud2-alerte--' + al.severity">
-          <svg class="ud-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>
-          <div class="ud2-alerte-texte">
+        <div class="acc-alerte" [ngClass]="'acc-alerte--' + al.severity">
+          <svg class="acc-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>
+          <div class="acc-alerte-texte">
             @if (al.title) { <strong>{{ al.title }}</strong> }
             <span>{{ al.message }}</span>
           </div>
           @if (cliquable(al)) {
-            <button type="button" class="ud2-lien" (click)="ouvrir(al)">{{ al.actionLabel || 'Ouvrir' }} →</button>
+            <button type="button" class="acc-lien" (click)="ouvrir(al)">{{ al.actionLabel || 'Ouvrir' }} →</button>
           }
         </div>
       }
     </section>
   }
 
-  <!-- ── Actions en attente | Ma journée + Santé des modules ─────────────────────────────────── -->
-  <div class="ud3-deux">
-    <section class="ud3-carte" aria-labelledby="ud-file-titre">
-      <div class="ud3-carte-tete">
-        <h2 id="ud-file-titre">{{ profil()?.cle === 'audit' ? 'Points de vigilance' : profil()?.cle === 'employe' ? 'Mes demandes et actions' : 'Actions en attente' }}</h2>
-        <a routerLink="/notifications" class="ud2-lien">Tout voir</a>
+  <!-- ── File d'actions | Ma semaine · Mes infos · Activité ───────────────────────────────────── -->
+  <div class="acc-grille">
+    <section class="acc-carte acc-file" aria-labelledby="acc-file-titre">
+      <div class="acc-carte-tete">
+        <h2 id="acc-file-titre">{{ profil()?.cle === 'audit' ? 'Points de vigilance' : profil()?.cle === 'employe' ? 'Mes demandes et actions' : 'À traiter' }}</h2>
+        <div class="acc-carte-tete-droite">
+          @if (actionsDuJour().length || nbTraiteesJour()) {
+            <span class="acc-focus" role="img" [attr.aria-label]="'Focus du jour : ' + focusPct() + ' % des priorités ouvertes ou reportées'"
+                  title="Focus du jour : actions ouvertes ou reportées à demain">
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="50" cy="50" r="40" class="acc-focus-fond" />
+                <circle cx="50" cy="50" r="40" class="acc-focus-arc" transform="rotate(-90 50 50)" [attr.stroke-dasharray]="focusDash()" />
+              </svg>
+              <small>{{ nbTraiteesJour() }} / {{ nbTraiteesJour() + actionsDuJour().length }} traitées</small>
+            </span>
+          }
+          <a routerLink="/notifications" class="acc-lien">Tout voir</a>
+        </div>
       </div>
 
       @if (loadingDetails() && !actionItems().length) {
-        <div class="ku-skeleton ud3-squelette" aria-hidden="true"></div>
-      } @else if (anneauModules().total) {
-        <div class="ud3-anneau-bloc">
-          <svg class="ud3-anneau" viewBox="0 0 100 100" role="img" [attr.aria-label]="resume().total + ' action(s) restantes'">
-            <circle class="ud3-anneau-fond" cx="50" cy="50" r="40" />
-            @for (seg of anneauModules().segments; track seg.id) {
-              <circle cx="50" cy="50" r="40" fill="none" transform="rotate(-90 50 50)" class="ud3-segment"
-                      [attr.stroke]="seg.couleur" [attr.stroke-width]="seg.largeur" [attr.stroke-dasharray]="seg.dash" [attr.stroke-dashoffset]="seg.offset" />
-            }
-            <text x="50" y="47" class="ud3-anneau-total" text-anchor="middle" dominant-baseline="central">{{ resume().total }}</text>
-            <text x="50" y="65" class="ud3-anneau-legende" text-anchor="middle">{{ profil()?.cle === 'employe' ? 'en cours' : 'restantes' }}</text>
-          </svg>
-          <div class="ud3-legende" role="group" aria-label="Filtrer par module">
-            <button type="button" class="ud3-legende-ligne" [class.is-on]="filtre() === 'tout'" [attr.aria-pressed]="filtre() === 'tout'" (click)="choisirFiltre('tout')">
-              <span class="ud2-point ud3-point-tout"></span><span class="ud3-legende-texte">Tout</span><b>{{ resume().total }}</b>
+        <div class="ku-skeleton acc-squelette" aria-hidden="true"></div>
+      } @else if (resume().total) {
+        <div class="acc-filtres" role="group" aria-label="Filtrer par module">
+          <button type="button" class="acc-filtre" [class.is-on]="filtre() === 'tout'" [attr.aria-pressed]="filtre() === 'tout'" (click)="choisirFiltre('tout')">
+            Tout <b>{{ resume().total }}</b>
+          </button>
+          @for (m of modulesActions(); track m.id) {
+            <button type="button" class="acc-filtre" [class.is-on]="filtre() === m.id" [attr.aria-pressed]="filtre() === m.id" (click)="choisirFiltre(m.id)">
+              <span class="acc-point" [style.background]="m.couleur" aria-hidden="true"></span>{{ m.label }} <b>{{ m.n }}</b>
             </button>
-            @for (m of modulesActions(); track m.id) {
-              <button type="button" class="ud3-legende-ligne" [class.is-on]="filtre() === m.id" [attr.aria-pressed]="filtre() === m.id" (click)="choisirFiltre(m.id)">
-                <span class="ud2-point" [style.background]="m.couleur"></span><span class="ud3-legende-texte">{{ m.label }}</span><b>{{ m.n }}</b>
-              </button>
-            }
-          </div>
+          }
         </div>
 
-        <div class="ud3-actions">
+        <ul class="acc-actions">
           @for (a of actionsVisibles(); track a.id) {
-            <div class="ud3-action" [class.is-urgent]="a.severity === 'error'">
-              <span class="ud3-action-barre" [style.background]="couleurModule(a.moduleId)"></span>
-              <span class="ud3-action-texte">
+            <li class="acc-action" [class.is-urgent]="a.severity === 'error'">
+              <span class="acc-action-tuile" [style.--acc-couleur]="couleurModule(a.moduleId)" aria-hidden="true">{{ a.module.charAt(0) }}</span>
+              <span class="acc-action-texte">
                 <strong>{{ a.label }}{{ a.count ? ' · ' + a.count : '' }}</strong>
                 <small>{{ a.module }} · {{ a.detail }}</small>
               </span>
-              <button type="button" class="ud3-plus-tard" (click)="plusTard(a)" [attr.aria-label]="'Reporter à demain : ' + a.label" title="Plus tard (demain)">
+              @if (a.severity === 'error') { <span class="ky-badge ky-badge--danger">Urgent</span> }
+              <button type="button" class="acc-plus-tard" (click)="plusTard(a)" [attr.aria-label]="'Reporter à demain : ' + a.label" title="Plus tard (demain)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
               </button>
               @if (cliquable(a)) {
-                <button type="button" class="ud3-traiter" (click)="traiter(a)">Traiter</button>
+                <button type="button" class="acc-traiter" (click)="traiter(a)">Traiter</button>
               }
-            </div>
+            </li>
           } @empty {
-            <div class="ud2-vide"><strong>Tout est traité pour ce filtre.</strong></div>
+            <li class="acc-vide"><strong>Tout est traité pour ce filtre.</strong></li>
           }
-        </div>
+        </ul>
       } @else {
-        <div class="ud2-vide">
-          <svg class="ud-ic ud-ic--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+        <div class="acc-vide">
+          <svg class="acc-ic acc-ic--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
           <strong>Aucune action en attente</strong>
           <span>Tout est à jour.</span>
         </div>
       }
     </section>
 
-    <div class="ud3-colonne">
-      <!-- Ma journée (pointage du jour) : masquée si le compte n'a pas de fiche Planning -->
-      <div class="ud2-journee ud3-journee">
-        <app-pointage-jour-widget />
-      </div>
+    <div class="acc-colonne">
+      <!-- Ma semaine (collaborateurs ayant un planning) -->
+      @if (planningPreview(); as preview) {
+        <section class="acc-carte" aria-labelledby="acc-semaine-titre">
+          <div class="acc-carte-tete"><h2 id="acc-semaine-titre">Ma semaine</h2><span class="acc-discret">{{ preview.weekCode }}</span></div>
+          <ul class="acc-semaine">
+            @for (day of preview.days; track day.label) {
+              <li class="acc-jour" [class.is-off]="day.off">
+                <span class="acc-jour-nom">{{ day.label }}</span>
+                <strong>{{ day.shift }}</strong>
+                @if (day.off) { <span class="ky-badge ky-badge--neutral">Repos</span> }
+              </li>
+            }
+          </ul>
+        </section>
+      }
 
       @if (!loadingDetails() && moduleHealth().length) {
-        <section class="ud3-carte" aria-labelledby="ud-sante-titre">
-          <div class="ud3-carte-tete">
-            <h2 id="ud-sante-titre">{{ profil()?.cle === 'employe' ? 'Mes infos' : 'Santé des modules' }}</h2>
+        <section class="acc-carte" aria-labelledby="acc-sante-titre">
+          <div class="acc-carte-tete">
+            <h2 id="acc-sante-titre">{{ profil()?.cle === 'employe' ? 'Mes infos' : 'Santé des modules' }}</h2>
           </div>
-          <ul class="ud2-sante-liste">
+          <ul class="acc-sante">
             @for (s of moduleHealth(); track s.moduleId) {
-              <li class="ud2-sante-ligne">
-                <span class="ud2-point ud3-point-halo" [ngClass]="'ud2-point--' + pointSante(s)" aria-hidden="true"></span>
-                <span class="ud2-sante-texte"><strong>{{ s.label }}</strong><small>{{ s.detail }}</small></span>
+              <li class="acc-sante-ligne">
+                <span class="acc-point acc-point--halo" [ngClass]="'acc-point--' + pointSante(s)" aria-hidden="true"></span>
+                <span class="acc-sante-texte"><strong>{{ s.label }}</strong><small>{{ s.detail }}</small></span>
                 @if (cliquable(s)) {
-                  <button type="button" class="ud2-lien" (click)="ouvrir(s)" [attr.aria-label]="'Voir ' + s.label">Voir</button>
+                  <button type="button" class="acc-lien" (click)="ouvrir(s)" [attr.aria-label]="'Voir ' + s.label">Voir</button>
                 }
               </li>
             }
           </ul>
         </section>
       } @else if (loadingDetails()) {
-        <div class="ku-skeleton ud3-squelette" aria-hidden="true"></div>
+        <div class="ku-skeleton acc-squelette" aria-hidden="true"></div>
+      }
+
+      @if (!loadingKpis()) {
+        <section class="acc-carte" aria-labelledby="acc-activite-titre">
+          <div class="acc-carte-tete">
+            <h2 id="acc-activite-titre">Activité récente</h2>
+            <a routerLink="/notifications" class="acc-lien">Voir tout</a>
+          </div>
+          <ul class="acc-activite">
+            @for (item of recentActivity(); track item.id) {
+              <li class="acc-activite-ligne">
+                <span class="acc-activite-ini" aria-hidden="true">{{ item.title.charAt(0) }}</span>
+                <span class="acc-activite-texte"><strong>{{ item.title }}</strong><small>{{ item.meta }}</small></span>
+                <button type="button" class="acc-lien" (click)="openActivity(item.id)">Ouvrir</button>
+              </li>
+            } @empty {
+              <li class="acc-discret">Aucune activité récente.</li>
+            }
+          </ul>
+        </section>
       }
     </div>
   </div>
 
-  <!-- ── Activité récente | Ma semaine ─────────────────────────────────────────────────────────── -->
+  <!-- ── Raccourcis : pages du menu du compte (personnalisables) ──────────────────────────────── -->
   @if (!loadingKpis()) {
-    <div class="ud3-deux">
-      <section class="ud3-carte" aria-labelledby="ud-activite-titre">
-        <div class="ud3-carte-tete">
-          <h2 id="ud-activite-titre">Activité récente</h2>
-          <a routerLink="/notifications" class="ud2-lien">Voir tout</a>
-        </div>
-        @for (item of recentActivity(); track item.id) {
-          <div class="ud3-activite-ligne">
-            <span class="ud3-activite-ini" aria-hidden="true">{{ item.title.charAt(0) }}</span>
-            <div class="ud-activite-texte"><strong>{{ item.title }}</strong><small>{{ item.meta }}</small></div>
-            <button type="button" class="ud2-lien" (click)="openActivity(item.id)">Ouvrir</button>
-          </div>
-        } @empty {
-          <p class="ud3-discret">Aucune activité récente.</p>
-        }
-      </section>
-      <!-- Ma semaine (collaborateurs) -->
-      @if (planningPreview(); as preview) {
-        <section class="ud3-carte ud-semaine" aria-labelledby="ud-semaine-titre">
-          <div class="ud3-carte-tete"><h2 id="ud-semaine-titre">Ma semaine — {{ preview.weekCode }}</h2></div>
-          <div class="ud-jours">
-            @for (day of preview.days; track day.label) {
-              <div class="ud-jour" [class.off]="day.off">
-                <span>{{ day.label }}</span>
-                <strong>{{ day.shift }}</strong>
-              </div>
+    <section class="acc-bloc" aria-labelledby="acc-raccourcis-titre">
+      <div class="acc-bloc-tete">
+        <h2 id="acc-raccourcis-titre" class="acc-h2">Raccourcis</h2>
+        <span class="acc-bloc-actions">
+          @if (editionRaccourcis()) {
+            <button type="button" class="acc-lien" (click)="raccourcisParDefaut()">Par défaut</button>
+          }
+          <button type="button" class="acc-lien" (click)="basculerEditionRaccourcis()" [attr.aria-pressed]="editionRaccourcis()">
+            {{ editionRaccourcis() ? 'Terminer' : 'Personnaliser' }}
+          </button>
+        </span>
+      </div>
+      <div class="acc-raccourcis" [class.is-edition]="editionRaccourcis()">
+        @for (r of raccourcis(); track r.module + r.label; let i = $index) {
+          <div class="acc-raccourci-place">
+            <button type="button" class="acc-raccourci" [attr.title]="r.label + ' — ' + r.module" (click)="ouvrirRaccourci(r)" [disabled]="editionRaccourcis()">
+              <span class="acc-raccourci-icone" [innerHTML]="svg(r.icone)"></span>
+              <strong>{{ r.label }}</strong>
+              <small>{{ r.module }}</small>
+            </button>
+            @if (editionRaccourcis() && r.page) {
+              <button type="button" class="acc-raccourci-retirer" (click)="retirerRaccourci(r)" [attr.aria-label]="'Retirer le raccourci ' + r.label">×</button>
             }
           </div>
-        </section>
+        } @empty {
+          <p class="acc-discret">Aucun raccourci. « Personnaliser » pour en ajouter.</p>
+        }
+      </div>
+      @if (editionRaccourcis()) {
+        <label class="acc-ajout">
+          <span>Ajouter une page de votre menu</span>
+          <select class="ky-input" (change)="ajouterDepuisListe($event)">
+            <option value="">Choisir une page…</option>
+            @for (p of pagesAjoutables(); track p.module + p.label) {
+              <option [value]="clePage(p)">{{ p.module }} › {{ p.label }}</option>
+            }
+          </select>
+        </label>
       }
-    </div>
+    </section>
   }
 
 </div>
 
-<!-- v88 — « Voir comme » (Super Admin) -->
+<!-- « Voir comme » (Super Admin) -->
 @if (estSuperAdmin()) {
   <app-voir-comme [ouvert]="voirComme()" (fermer)="voirComme.set(false)"></app-voir-comme>
 }

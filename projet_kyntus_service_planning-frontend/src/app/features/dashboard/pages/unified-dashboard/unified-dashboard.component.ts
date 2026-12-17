@@ -44,7 +44,6 @@ import {
   profilAccueil,
   raccourcisAccueil,
   repartirKpis,
-  segmentsAnneau,
   tonCarte,
   type Raccourci,
 } from './accueil-profil.util';
@@ -66,6 +65,8 @@ const FLECHE_ACTION =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 /**
+ * v171 — Présentation des maquettes MkHome / MkTeam (gabarit et feuille de style seulement).
+ *
  * v80 — Accueil par rôle (maquette « Propositions accueil et menu ») : bandeau du profil, trois
  * grandes cartes, actions en attente (anneau), ma journée, santé des modules, petites cartes et
  * raccourcis. Mêmes données et mêmes droits qu'en v68 : seule la présentation change.
@@ -196,18 +197,8 @@ export class UnifiedDashboardComponent implements OnInit, OnDestroy {
   readonly prenomAffiche = computed(() => prenom(this.username()));
   readonly kpisReparties = computed(() => repartirKpis(this.kpiItems()));
   readonly pastilles = computed(() => pastillesBandeau(this.actionsDuJour()));
-  readonly anneau = computed(() => segmentsAnneau(this.actionsVisibles()));
-  /** v83 — Anneau par module, comme la légende de la maquette (le module choisi reste en avant). */
+  /** Modules de la file d'actions (filtres « Tout · Congés 2 · … »), chacun avec sa couleur. */
   readonly modulesActions = computed(() => modulesDesActions(this.actionsDuJour()));
-  readonly anneauModules = computed(() => {
-    const mods = this.modulesActions();
-    const base = segmentsAnneau(mods.map((m) => ({ id: m.id, label: m.label, count: m.n })));
-    const f = this.filtre();
-    return {
-      total: base.total,
-      segments: base.segments.map((seg, i) => ({ ...seg, couleur: mods[i].couleur, largeur: f === 'tout' || f === seg.id ? 13 : 7 })),
-    };
-  });
   couleurModule(id: string): string {
     return this.modulesActions().find((m) => m.id === id)?.couleur ?? '#64748b';
   }

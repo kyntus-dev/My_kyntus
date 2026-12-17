@@ -1,8 +1,7 @@
-import { Component, OnInit, OnDestroy, ChangeDetectorRef, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, ElementRef, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kyntus-page-header.component';
-import { BodyPortalDirective } from '../../../../shared/directives/body-portal.directive';
 import { KyntusToastService } from '../../../../shared/components/ui/kyntus-toast.service';
 import { KyntusFormDraftService } from '../../../../core/drafts/kyntus-form-draft.service';
 import { KyntusObjectDraftBinder } from '../../../../core/drafts/kyntus-object-draft.binder';
@@ -40,11 +39,14 @@ type CalendarCell = {
 @Component({
   selector: 'app-conge-employe',
   standalone: true,
-  imports: [CommonModule, FormsModule, KyntusPageHeaderComponent, BodyPortalDirective],
+  imports: [CommonModule, FormsModule, KyntusPageHeaderComponent],
   templateUrl: './conge-employe.component.html',
   styleUrls: ['./conge-employe.component.css']
 })
 export class CongeEmployeComponent implements OnInit, OnDestroy {
+
+  /** v171 — Formulaire posé dans la page (maquette MkConges) : « Nouvelle demande » y amène. */
+  @ViewChild('formulaire') private formulaire?: ElementRef<HTMLElement>;
 
   private readonly toastSvc = inject(KyntusToastService);
   private readonly confirmService = inject(KyntusConfirmService);
@@ -160,6 +162,7 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
         this.loadSolde();
         this.loadDemandes();
         this.loadMoisInterdits();
+        this.preparerCalendrier();
       },
       error: () => this.showToast('Impossible de récupérer le profil.', 'error')
     });
@@ -293,6 +296,36 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * v171 — Calendrier affiché dès l'ouverture de la page : mois de la saisie en cours (brouillon
+   * restauré), sinon le mois courant ou le premier mois où le congé annuel est possible.
+   */
+  private preparerCalendrier(): void {
+    if (this.form.dateDebut) {
+      const [y, m] = this.form.dateDebut.split('-').map(Number);
+      this.calendarMonth = new Date(y, m - 1, 1);
+    } else {
+      this.calendarMonth = new Date();
+      const premier = this.moisEligibilite;
+      if (premier) this.calendarMonth = premier;
+    }
+    this.loadMonthBlockedDays();
+  }
+
+  /** v171 — Type de congé choisi par les pastilles (même effet que l'ancienne liste). */
+  choisirType(type: TypeConge): void {
+    if (this.form.typeConge === type) return;
+    this.form.typeConge = type;
+    this.onTypeCongeChange();
+  }
+
+  /** Arc de l'anneau du solde (restant / initial). */
+  anneauSolde(): string {
+    const c = 2 * Math.PI * 40;
+    const v = (Math.min(100, Math.max(0, this.getSoldePercent())) / 100) * c;
+    return `${v.toFixed(1)} ${(c - v).toFixed(1)}`;
+  }
+
   openNouvelleDemande(): void {
     this.form = {
       employeId: this.employeId, typeConge: TypeConge.Annuel,
@@ -307,6 +340,15 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
     this.showModal = true;
     this.loadMonthBlockedDays();
     this.touchDraft();
+    this.allerAuFormulaire();
+  }
+
+  private allerAuFormulaire(): void {
+    const el = this.formulaire?.nativeElement;
+    if (!el) return;
+    const calme = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: calme ? 'auto' : 'smooth', block: 'start' });
+    el.querySelector<HTMLElement>('button, input, select, textarea')?.focus({ preventScroll: true });
   }
 
   shiftCalendarMonth(delta: number): void {
@@ -581,6 +623,14 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
         this.showModal = false;
         this.disponibiliteMotif = null;
         this.draftBinder?.clear();
+        // v171 — Le formulaire reste dans la page : il revient vide, le calendrier montre la demande.
+        this.form = {
+          employeId: this.employeId, typeConge: TypeConge.Annuel,
+          dateDebut: '', dateFin: '', motif: null, typeExceptionnel: null
+        };
+        this.decompte = null;
+        this.selectingEnd = false;
+        this.loadMonthBlockedDays();
         this.loadDemandes();
         this.loadSolde();
         this.showToast('Demande envoyée !', 'success');
@@ -612,15 +662,16 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
 
   getStatutClass(statut: StatutDemande): string {
     const s = normalizeStatutDemande(statut);
+    // v171 — Couleurs de statut communes : en attente ambre, validée lagon, refusée corail, annulée gris.
     const map: Partial<Record<StatutDemande, string>> = {
-      [StatutDemande.EnAttente]:   'badge-pending',
-      [StatutDemande.EnAttenteRh]: 'badge-pending',
-      [StatutDemande.Validee]:     'badge-valid',
-      [StatutDemande.Refusee]:     'badge-refused',
-      [StatutDemande.Annulee]:     'badge-cancel',
-      [StatutDemande.Suspendue]:   'badge-pending'
+      [StatutDemande.EnAttente]:   'ky-badge--warning',
+      [StatutDemande.EnAttenteRh]: 'ky-badge--warning',
+      [StatutDemande.Validee]:     'ky-badge--success',
+      [StatutDemande.Refusee]:     'ky-badge--danger',
+      [StatutDemande.Annulee]:     'ky-badge--neutral',
+      [StatutDemande.Suspendue]:   'ky-badge--warning'
     };
-    return map[s] || '';
+    return map[s] || 'ky-badge--neutral';
   }
 
   getSoldePercent(): number {

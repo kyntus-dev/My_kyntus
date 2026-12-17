@@ -12,6 +12,7 @@ import { DEBUT_SOLDE_HEURES, formatHeuresMinutes } from '../../lib/heure-sortie.
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { HeureSortieAccessService } from '../../../../core/services/heure-sortie-access.service';
+import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kyntus-page-header.component';
 import {
   STATUT_LABELS,
   barresRetard,
@@ -44,7 +45,7 @@ import {
 @Component({
   selector: 'app-pointage-suivi',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, KyntusPageHeaderComponent],
   templateUrl: './pointage-suivi.component.html',
   styleUrls: ['./pointage-suivi.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -101,6 +102,16 @@ export class PointageSuiviComponent implements OnInit {
     };
   });
   readonly titre = computed(() => (this.userId() ? `Suivi — ${this.data()?.collaborateur ?? ''}` : 'Mon suivi'));
+  /** v171 — Sous-titre de l'en-tête : collaborateur, cellule, badges et régime (mêmes informations qu'avant). */
+  readonly sousTitre = computed(() => {
+    const d = this.data();
+    if (!d) return '';
+    const parts = [d.collaborateur + (d.cellule ? ` — ${d.cellule}` : '')];
+    parts.push(`badge(s) ${d.idsPointeuse.length ? d.idsPointeuse.join(', ') : 'non relié'}`);
+    const regime = regimeAffiche(d.regime);
+    if (regime) parts.push(`régime « ${regime} »`);
+    return parts.join(' · ');
+  });
   /** Production de la période : réalisée, prévue (mêmes journées) et avancement. */
   readonly production = computed(() => {
     const t = this.data()?.totaux;
