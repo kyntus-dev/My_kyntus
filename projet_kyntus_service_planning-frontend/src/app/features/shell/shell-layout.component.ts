@@ -69,6 +69,7 @@ import { AuditInterfaceNavService } from '../documentation/services/audit-interf
 import { PlatformAccessService } from '../../core/platform-access/platform-access.service';
 import { AppGuideService } from '../../core/help/app-guide.service';
 import { APP_GUIDE_ROUTE } from '../../core/navigation/microservices.config';
+import { KyHaloDirective } from '../../shared/directives/ky-halo.directive';
 
 
 
@@ -88,6 +89,7 @@ import { APP_GUIDE_ROUTE } from '../../core/navigation/microservices.config';
     ShellNotificationDropdownComponent,
     ShellSettingsPanelComponent,
     KyNotificationCartesComponent,
+    KyHaloDirective,
   ],
 
   templateUrl: './shell-layout.component.html',

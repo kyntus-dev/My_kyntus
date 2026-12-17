@@ -5,7 +5,7 @@
   <title>My-Kyntus — Espace collaborateurs</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0a1526" media="(prefers-color-scheme: dark)">
   <link id="kyntus-favicon" rel="icon" type="image/png" href="kyntus-favicon-dark.png?v=3">
   <link rel="shortcut icon" type="image/png" href="kyntus-favicon-dark.png?v=3">
@@ -58,7 +58,7 @@
       // v80 — Barre du navigateur mobile : couleur du thème choisi dès le chargement.
       try {
         document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
-          m.setAttribute('content', theme === 'dark' ? '#0a1526' : '#f8fafc');
+          m.setAttribute('content', theme === 'dark' ? '#0a1526' : '#f5f3ee');
         });
       } catch (e) {}
       document.addEventListener('DOMContentLoaded', function () {
