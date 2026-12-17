@@ -19,7 +19,7 @@ import { DepartmentContextService } from '../../features/prime/services/allowanc
 import { AllowanceInboxBadgeService } from '../../features/prime/services/allowance-inbox-badge.service';
 import type { Role } from '../../features/prime/models';
 import { WorkspaceHatService } from './workspace-hat.service';
-import { filterItemsByHat } from './workspace-hat.util';
+import { filterItemsByHat, type WorkspaceHat } from './workspace-hat.util';
 import { PlatformAccessService } from '../platform-access/platform-access.service';
 import { mapJwtRoleToParrainageRole } from '../session/kyntus-role-ui.config';
 import { HEURE_SORTIE_ROUTE, HeureSortieAccessService } from '../services/heure-sortie-access.service';
@@ -58,10 +58,14 @@ export class NavigationMenuService {
   private readonly heureSortie = inject(HeureSortieAccessService);
   private readonly planningManuel = inject(PlanningManuelAccessService);
 
-  buildVisibleGroups(jwtRole: string): Microservice[] {
+  /**
+   * @param casquette v173 — casquette voulue (« self » : pages personnelles d'un rôle à double
+   *        casquette, pour l'accueil) ; par défaut, celle choisie dans le menu. Les droits sont les mêmes.
+   */
+  buildVisibleGroups(jwtRole: string, casquette?: WorkspaceHat): Microservice[] {
     void this.access.ensureLoaded();
     const dualHat = this.workspace.canSwitch();
-    const hat = this.workspace.hat();
+    const hat = casquette ?? this.workspace.hat();
     const catalogue = this.access.hasCatalog();
     return MICROSERVICES
       // Module retiré dans « Accès par rôle » : le groupe entier disparaît.
