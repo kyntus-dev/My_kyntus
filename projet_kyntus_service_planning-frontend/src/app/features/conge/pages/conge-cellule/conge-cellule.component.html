@@ -1,25 +1,24 @@
-<div class="ku-page cc">
-  <header class="ku-hero">
-    <div>
-      <p class="ku-hero-eyebrow">Congés · {{ data()?.celluleNom ?? 'Votre cellule' }}</p>
-      <h1 class="ku-hero-title">Congés de ma cellule</h1>
-      <p class="ku-hero-sub">Qui est absent, et quand : choisissez vos dates en évitant les jours complets.</p>
-    </div>
-    <div class="ku-hero-actions">
-      <a routerLink="/conges" class="ku-btn ku-btn--primary">Mes congés</a>
-      <button type="button" class="ku-btn" (click)="load()" [disabled]="loading()">
+<!-- v171 — Présentation des maquettes (en-tête, indicateurs, cartes, tableau). Mêmes données. -->
+<div class="ky-page-shell cc">
+  <app-kyntus-page-header
+    [fil]="'Congés et absences › ' + (data()?.celluleNom ?? 'Votre cellule')"
+    title="Congés de ma cellule"
+    subtitle="Qui est absent, et quand : choisissez vos dates en évitant les jours complets.">
+    <div actions>
+      <button type="button" class="ky-btn-secondary" (click)="load()" [disabled]="loading()">
         <app-lucide-icon [icon]="icons.refresh" className="w-4 h-4" /> Actualiser
       </button>
+      <a routerLink="/mes-conges" class="ky-btn-primary">Mes congés</a>
     </div>
-  </header>
+  </app-kyntus-page-header>
 
-  <div class="ku-kpis">
-    <div class="ku-kpi"><span class="ku-kpi-label">Effectif de la cellule</span><span class="ku-kpi-value">{{ data()?.effectif ?? 0 }}</span>
-      <span class="ku-kpi-sub">{{ quotaLabel() }}</span></div>
-    <div class="ku-kpi ku-kpi--danger"><span class="ku-kpi-label">Absents aujourd’hui</span><span class="ku-kpi-value">{{ kpi().absentsAujourdhui }}</span></div>
-    <div class="ku-kpi ku-kpi--warn"><span class="ku-kpi-label">Absents dans les 7 jours</span><span class="ku-kpi-value">{{ kpi().absents7Jours }}</span></div>
-    <div class="ku-kpi ku-kpi--ok"><span class="ku-kpi-label">Demandes en cours</span><span class="ku-kpi-value">{{ kpi().enAttente }}</span>
-      <span class="ku-kpi-sub">en attente de décision du superviseur</span></div>
+  <div class="kh-kpis">
+    <div class="kh-kpi kh-kpi--marine"><span class="kh-kpi-label">Effectif de la cellule</span><span class="kh-kpi-valeur">{{ data()?.effectif ?? 0 }}</span>
+      <span class="kh-kpi-sous">{{ quotaLabel() }}</span></div>
+    <div class="kh-kpi" [attr.data-ton]="kpi().absentsAujourdhui ? 'alerte' : null"><span class="kh-kpi-label">Absents aujourd’hui</span><span class="kh-kpi-valeur">{{ kpi().absentsAujourdhui }}</span></div>
+    <div class="kh-kpi" [attr.data-ton]="kpi().absents7Jours ? 'attention' : null"><span class="kh-kpi-label">Absents dans les 7 jours</span><span class="kh-kpi-valeur">{{ kpi().absents7Jours }}</span></div>
+    <div class="kh-kpi"><span class="kh-kpi-label">Demandes en cours</span><span class="kh-kpi-valeur">{{ kpi().enAttente }}</span>
+      <span class="kh-kpi-sous">en attente de décision du superviseur</span></div>
   </div>
 
   @if (loading() && !data()) {
@@ -29,11 +28,13 @@
   } @else {
     <div class="cc-grid">
       <!-- Calendrier du mois -->
-      <section class="ku-card cc-cal">
-        <div class="cc-cal-head">
-          <button type="button" class="ku-btn ku-btn--sm" (click)="decalerMois(-1)" aria-label="Mois précédent">‹</button>
-          <h2 class="ku-card-title cc-cal-title">{{ moisNoms[moisAffiche() - 1] }} {{ annee() }}</h2>
-          <button type="button" class="ku-btn ku-btn--sm" (click)="decalerMois(1)" aria-label="Mois suivant">›</button>
+      <section class="kh-carte cc-cal">
+        <div class="kh-carte-tete">
+          <h2 class="cc-cal-title">{{ moisNoms[moisAffiche() - 1] }} {{ annee() }}</h2>
+          <div class="kh-carte-actions">
+            <button type="button" class="cc-nav" (click)="decalerMois(-1)" aria-label="Mois précédent">‹</button>
+            <button type="button" class="cc-nav" (click)="decalerMois(1)" aria-label="Mois suivant">›</button>
+          </div>
         </div>
         <div class="cc-weekdays"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span></div>
         <div class="cc-days">
@@ -64,16 +65,14 @@
           <span><i class="lg lg-sature"></i>Quota atteint ({{ joursSatures() }} j)</span>
           <span><i class="cc-av cc-av--legend is-pending">AB</i>Demande en cours</span>
         </div>
-        <p class="ku-card-sub">Cliquez sur un jour pour voir qui est absent. Les jours rouges ne sont plus sélectionnables dans une nouvelle demande.</p>
+        <p class="kh-discret cc-aide">Cliquez sur un jour pour voir qui est absent. Les jours rouges ne sont plus sélectionnables dans une nouvelle demande.</p>
       </section>
 
       <!-- Frise du mois -->
-      <section class="ku-card cc-frise">
-        <div class="ku-card-head">
-          <div>
-            <h2 class="ku-card-title">Frise de {{ moisNoms[moisAffiche() - 1] }}</h2>
-            <p class="ku-card-sub">{{ frise().length }} collaborateur(s) absent(s) ce mois-ci</p>
-          </div>
+      <section class="kh-carte cc-frise">
+        <div class="kh-carte-tete">
+          <h2>Frise de {{ moisNoms[moisAffiche() - 1] }}</h2>
+          <span class="kh-discret">{{ frise().length }} collaborateur(s) absent(s) ce mois-ci</span>
         </div>
         @if (frise().length) {
           <div class="cc-frise-scale" aria-hidden="true">
@@ -92,40 +91,40 @@
             }
           </ul>
         } @else {
-          <div class="ku-empty"><strong>Personne n’est absent ce mois-ci</strong>Toute la cellule est disponible.</div>
+          <div class="kh-vide"><strong>Personne n’est absent ce mois-ci</strong><span>Toute la cellule est disponible.</span></div>
         }
       </section>
     </div>
 
     <!-- Liste -->
-    <section class="ku-card">
-      <div class="ku-card-head">
+    <section class="kh-carte kh-carte--flush">
+      <div class="kh-carte-tete">
         <div>
-          <h2 class="ku-card-title">
+          <h2>
             @if (jourChoisi(); as j) { Absents le {{ formatDate(j) }} } @else { Absences }
           </h2>
-          <p class="ku-card-sub">{{ affichees().length }} absence(s)</p>
+          <span class="kh-discret">{{ affichees().length }} absence(s)</span>
         </div>
-        <div class="ku-toolbar">
+        <div class="kh-carte-actions">
           @if (jourChoisi()) {
-            <button type="button" class="ku-btn ku-btn--sm" (click)="jourChoisi.set(null)">× Voir toutes les absences</button>
+            <button type="button" class="ky-btn-secondary" (click)="jourChoisi.set(null)">× Voir toutes les absences</button>
           } @else {
-            <div class="ku-seg" role="group" aria-label="Période">
-              <button type="button" [class.is-active]="periode() === 'a-venir'" (click)="periode.set('a-venir')">En cours et à venir</button>
-              <button type="button" [class.is-active]="periode() === 'mois'" (click)="periode.set('mois')">Mois en cours</button>
-              <button type="button" [class.is-active]="periode() === 'annee'" (click)="periode.set('annee')">Toute l’année</button>
+            <div class="kh-segments" role="group" aria-label="Période">
+              <button type="button" [class.is-on]="periode() === 'a-venir'" [attr.aria-pressed]="periode() === 'a-venir'" (click)="periode.set('a-venir')">En cours et à venir</button>
+              <button type="button" [class.is-on]="periode() === 'mois'" [attr.aria-pressed]="periode() === 'mois'" (click)="periode.set('mois')">Mois en cours</button>
+              <button type="button" [class.is-on]="periode() === 'annee'" [attr.aria-pressed]="periode() === 'annee'" (click)="periode.set('annee')">Toute l’année</button>
             </div>
           }
-          <select class="ku-input cc-year" aria-label="Année" [ngModel]="annee()" (ngModelChange)="changeAnnee($event)">
+          <select class="ky-input cc-year" aria-label="Année" [ngModel]="annee()" (ngModelChange)="changeAnnee($event)">
             @for (y of yearOptions; track y) { <option [ngValue]="y">{{ y }}</option> }
           </select>
         </div>
       </div>
 
-      <div class="ku-table-wrap">
-        <table class="ku-table ku-table--stack">
+      <div class="kh-table-zone">
+        <table class="kh-table ku-table--stack">
           <thead>
-            <tr><th>Collaborateur</th><th>Période</th><th class="is-num">Jours</th><th>État</th></tr>
+            <tr><th>Collaborateur</th><th>Période</th><th class="kh-num">Jours</th><th>État</th></tr>
           </thead>
           <tbody>
             @for (a of affichees(); track a.employeId + a.dateDebut) {
@@ -133,16 +132,16 @@
                 <td data-label="Collaborateur">
                   <span class="cc-who"><i class="cc-av" [class.is-me]="a.estMoi">{{ initiales(a.collaborateur) }}</i>
                     <b>{{ a.collaborateur }}</b>
-                    @if (a.estMoi) { <span class="ku-chip ku-chip--info ku-chip--plain">moi</span> }
-                    @if (enCours(a)) { <span class="ku-chip ku-chip--danger">absent aujourd’hui</span> }
+                    @if (a.estMoi) { <span class="ky-badge ky-badge--info">moi</span> }
+                    @if (enCours(a)) { <span class="ky-badge ky-badge--danger">absent aujourd’hui</span> }
                   </span>
                 </td>
-                <td data-label="Période">{{ plage(a) }} <small class="ku-muted">{{ a.dateDebut.slice(0, 4) }}</small></td>
-                <td data-label="Jours" class="is-num"><span class="cc-days-pill">{{ a.nombreJours }} j</span></td>
-                <td data-label="État"><span class="statut-badge" [ngClass]="statutClass(a.statut)">{{ statutLabels[a.statut] }}</span></td>
+                <td data-label="Période">{{ plage(a) }} <small class="kh-discret">{{ a.dateDebut.slice(0, 4) }}</small></td>
+                <td data-label="Jours" class="kh-num"><span class="cc-days-pill">{{ a.nombreJours }} j</span></td>
+                <td data-label="État"><span class="ky-badge" [ngClass]="statutClass(a.statut)">{{ statutLabels[a.statut] }}</span></td>
               </tr>
             } @empty {
-              <tr><td colspan="4" class="ku-empty"><strong>Aucune absence</strong>Rien sur cette période dans votre cellule.</td></tr>
+              <tr><td colspan="4"><div class="kh-vide"><strong>Aucune absence</strong><span>Rien sur cette période dans votre cellule.</span></div></td></tr>
             }
           </tbody>
         </table>

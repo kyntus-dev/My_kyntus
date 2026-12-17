@@ -186,7 +186,7 @@ describe('v83 — anneau par module (légende de la maquette)', () => {
       { moduleId: 'qualite', module: 'Qualité', count: 0 },
     ]);
     expect(m.map((x) => [x.id, x.n])).toEqual([['documentation', 15], ['rh', 10], ['qualite', 1]]);
-    expect(m[0].couleur).toBe('#8b5cf6');
+    expect(m[0].couleur).toBe('#14b8a6');
     expect(m[1].couleur).toBe('#f59e0b');
   });
 });

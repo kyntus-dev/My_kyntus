@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kyntus-page-header.component';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
@@ -36,7 +37,7 @@ import {
 @Component({
   selector: 'app-pointage-heure-sortie',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, KyntusPageHeaderComponent],
   templateUrl: './pointage-heure-sortie.component.html',
   styleUrls: ['./pointage-heure-sortie.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

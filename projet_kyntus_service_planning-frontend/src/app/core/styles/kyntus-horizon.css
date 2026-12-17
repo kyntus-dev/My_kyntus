@@ -75,23 +75,39 @@ body.theme-dark {
   --danger-text: #ffb199;
 }
 
-/* ── En-têtes de page : titre posé sur le fond, comme les maquettes ───────────────────────────
- * Remplace le bandeau encadré (bordure violette, dégradé, ombre) de la v81. */
+/* ── En-têtes de page : le grand titre dans une carte (v171, à la demande) ─────────────────────
+ * Toutes les pages : composant app-kyntus-page-header, bandeaux .ku-hero, en-têtes .ky-entete et
+ * en-tête de tableau de bord. Carte blanche (sombre en thème sombre), teinte lagon discrète dans
+ * l'angle, ombre au survol ; le halo qui suit la souris s'y pose aussi (KyHaloDirective). */
 body .ks-content .kyntus-page-header,
 body .ks-content .ku-hero,
 body .ks-content .ky-entete,
+body .ks-content .kyntus-dashboard-header,
 body.theme-light .ks-content header.ku-hero:not(.kyntus-page-header),
 body.theme-light .ks-content header.ky-entete:not(.kyntus-page-header) {
-  padding: 4px 2px 6px !important;
-  border: 0 !important;
-  border-color: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
-  box-shadow: none !important;
+  padding: 20px 24px !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: var(--kh-rayon, 18px) !important;
+  background-color: var(--bg-card) !important;
+  background-image: radial-gradient(120% 160% at 100% 0%, rgb(20 184 166 / 0.09) 0%, transparent 55%) !important;
+  box-shadow: var(--kh-ombre) !important;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+body.theme-dark .ks-content :is(.kyntus-page-header, .ku-hero, .ky-entete, .kyntus-dashboard-header) {
+  background-image: radial-gradient(120% 160% at 100% 0%, rgb(45 212 191 / 0.1) 0%, transparent 55%) !important;
+}
+body .ks-content :is(.kyntus-page-header, .ku-hero, .ky-entete, .kyntus-dashboard-header):hover {
+  box-shadow: var(--kh-ombre-survol) !important;
+  border-color: color-mix(in srgb, var(--kh-lagon) 35%, var(--border-color)) !important;
 }
 body.ky-compact .ks-content .kyntus-page-header,
 body.ky-compact .ks-content .ku-hero,
-body.ky-compact .ks-content .ky-entete { padding: 2px 2px 4px !important; }
+body.ky-compact .ks-content .ky-entete,
+body.ky-compact .ks-content .kyntus-dashboard-header { padding: 12px 16px !important; }
+/* Un en-tête placé dans une autre carte (onglet, panneau) reste à plat. */
+body .ks-content :is(.ky-card, .ku-card, .kh-carte, .ky-modal, [role='dialog']) :is(.kyntus-page-header, .ky-entete) {
+  padding: 0 0 8px !important; border: 0 !important; background: none !important; box-shadow: none !important;
+}
 
 /* ── Champs de saisie (thème clair) : fond blanc, bordure sable, focus vert lagon ─────────────
  * Les règles existantes lisent ces variables : on les redéfinit sur le champ lui-même, sans
@@ -132,3 +148,160 @@ body.theme-light .ks-content :is(.ky-table--sticky, .prime-table--sticky) thead 
   .ks-content [data-ky-mag],
   .ks-content [data-ky-mag]:active:not(:disabled) { transform: none !important; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════════════════════════
+ * v171 — Gabarit des écrans « My Kyntus » (lots 3 à 5) : classes kh-* partagées.
+ * Cartes d'indicateurs, carte marine, cartes de contenu, tableaux, pastilles de choix, anneau.
+ * Un écran refondu n'emploie que ces classes et les badges ky-badge--* : même rendu partout.
+ * ════════════════════════════════════════════════════════════════════════════════════════════ */
+.ks-content {
+  --kh-rayon: 18px;
+  --kh-ombre: 0 1px 2px rgb(20 33 61 / 0.04), 0 8px 24px rgb(20 33 61 / 0.05);
+  --kh-ombre-survol: 0 14px 32px rgb(20 33 61 / 0.1);
+  --kh-marine: #0d2e5b;
+  --kh-marine-2: #123e78;
+  --kh-lien: #0d2e5b;
+  --kh-lagon: #14b8a6;
+  --kh-teinte: #eef3fa;
+  --kh-zebre: #faf8f4;
+}
+body.theme-dark .ks-content {
+  --kh-ombre: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.28);
+  --kh-ombre-survol: 0 16px 36px rgb(0 0 0 / 0.42);
+  --kh-marine: #1b4580;
+  --kh-marine-2: #2457a0;
+  --kh-lien: #8fb6ec;
+  --kh-lagon: #2dd4bf;
+  --kh-teinte: rgb(148 184 233 / 0.1);
+  --kh-zebre: rgb(148 184 233 / 0.04);
+}
+
+/* Fil d'Ariane au-dessus du titre (app-kyntus-page-header [fil]) */
+.ks-content .ky-page-fil { margin: 0 0 4px; font-size: 0.78rem; font-weight: 500; color: var(--text-muted); }
+
+/* Indicateurs */
+.kh-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.kh-kpi {
+  position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px 18px;
+  border: 1px solid var(--border-color); border-radius: var(--kh-rayon); background: var(--bg-card);
+  box-shadow: var(--kh-ombre); color: var(--text-primary); transition: box-shadow 0.2s ease;
+}
+.kh-kpi:hover { box-shadow: var(--kh-ombre-survol); }
+.kh-kpi-label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); line-height: 1.3; }
+.kh-kpi-valeur {
+  font: 700 1.9rem/1.1 var(--font-display, 'Space Grotesk', sans-serif); font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em; color: var(--text-primary);
+}
+.kh-kpi-valeur small { margin-left: 4px; font: 600 0.9rem var(--font-sans, 'Inter', sans-serif); color: var(--text-muted); }
+.kh-kpi-sous { font-size: 0.75rem; color: var(--text-muted); }
+.kh-kpi[data-ton='attention'] .kh-kpi-valeur { color: var(--warning-text); }
+.kh-kpi[data-ton='alerte'] { border-color: var(--danger-border); background: color-mix(in srgb, var(--danger-bg) 70%, var(--bg-card)); }
+.kh-kpi[data-ton='alerte'] .kh-kpi-valeur { color: var(--danger-text); }
+.kh-kpi[data-ton='ok'] .kh-kpi-valeur { color: var(--success-text); }
+.kh-kpi-point { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+
+/* Carte marine (solde, journée, présents…) */
+.kh-kpi--marine, .kh-marine {
+  border-color: transparent; color: #fff;
+  background: linear-gradient(135deg, var(--kh-marine) 0%, var(--kh-marine-2) 100%);
+  box-shadow: 0 14px 34px rgb(13 46 91 / 0.22);
+}
+body.theme-dark :is(.kh-kpi--marine, .kh-marine) {
+  border-color: rgb(148 184 233 / 0.18); background: linear-gradient(135deg, #12305a 0%, #173d70 100%); box-shadow: 0 14px 34px rgb(0 0 0 / 0.35);
+}
+.kh-kpi--marine :is(.kh-kpi-label, .kh-kpi-sous) { color: rgb(255 255 255 / 0.72); }
+.kh-kpi--marine .kh-kpi-valeur, .kh-kpi--marine .kh-kpi-valeur small { color: #fff; }
+.kh-kpi--anneau { flex-direction: row; align-items: center; gap: 16px; }
+.kh-kpi--anneau > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+/* Anneau de progression (SVG viewBox 0 0 100 100, r = 40) */
+.kh-anneau { flex: none; width: 76px; height: 76px; }
+.kh-anneau-fond { fill: none; stroke: var(--bg-input); stroke-width: 12; }
+.kh-anneau-arc { fill: none; stroke: var(--kh-lagon); stroke-width: 12; stroke-linecap: round; transition: stroke-dasharray 0.5s ease; }
+.kh-kpi--marine .kh-anneau-fond { stroke: rgb(255 255 255 / 0.16); }
+.kh-kpi--marine .kh-anneau-arc { stroke: #2dd4bf; }
+
+/* Cartes de contenu */
+.kh-carte {
+  display: flex; flex-direction: column; min-width: 0; padding: 18px 20px;
+  border: 1px solid var(--border-color); border-radius: var(--kh-rayon); background: var(--bg-card); box-shadow: var(--kh-ombre);
+}
+.kh-carte--flush { padding: 0; overflow: hidden; }
+.kh-carte-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+.kh-carte--flush > .kh-carte-tete { margin: 0; padding: 16px 20px 12px; }
+.kh-carte-tete h2, .kh-carte-titre { margin: 0; font: 700 1.02rem var(--font-display, 'Space Grotesk', sans-serif); color: var(--text-primary); }
+.kh-carte-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.kh-grille-2 { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.kh-pile { display: flex; flex-direction: column; gap: 18px; }
+.kh-discret { font-size: 0.78rem; color: var(--text-muted); }
+.kh-lien { padding: 0; border: 0; background: none; font: 600 0.8rem var(--font-sans, 'Inter', sans-serif); color: var(--kh-lien); text-decoration: none; cursor: pointer; }
+.kh-lien:hover { text-decoration: underline; }
+.kh-lien--danger { color: var(--danger-text); }
+.kh-note {
+  display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 0.8rem;
+  background: var(--info-bg); border: 1px solid var(--info-border); color: var(--text-primary);
+}
+.kh-note--alerte { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
+.kh-vide { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 34px 16px; text-align: center; color: var(--text-muted); }
+.kh-vide svg { width: 40px; height: 40px; opacity: 0.6; }
+.kh-vide strong { color: var(--text-primary); font-size: 0.92rem; }
+
+/* Tableaux */
+.kh-table-zone { overflow-x: auto; }
+.ks-content table.kh-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.ks-content .kh-table thead th {
+  padding: 10px 16px; border-bottom: 1px solid var(--border-color); background: var(--kh-zebre);
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; text-align: left;
+  color: var(--text-muted); white-space: nowrap;
+}
+.ks-content .kh-table tbody td { padding: 11px 16px; border-bottom: 1px solid var(--border-color); color: var(--text-primary); vertical-align: middle; }
+.ks-content .kh-table tbody tr:last-child td { border-bottom: 0; }
+.ks-content .kh-table tbody tr { transition: background-color 0.15s ease; }
+.ks-content .kh-table tbody tr:hover { background: var(--kh-teinte); }
+.ks-content .kh-table tbody tr.is-actif { background: var(--kh-teinte); }
+.kh-table .kh-num { text-align: right; font-variant-numeric: tabular-nums; }
+.kh-table .kh-fort { font-weight: 600; }
+.kh-table .kh-sec { display: block; font-size: 0.74rem; color: var(--text-muted); }
+.kh-table .kh-actions { text-align: right; white-space: nowrap; }
+
+/* Pastilles de choix (type de congé, période…) */
+.kh-choix { display: flex; flex-wrap: wrap; gap: 6px; }
+.kh-choix button {
+  min-height: 32px; padding: 0 14px; border: 1px solid var(--border-color); border-radius: 999px; cursor: pointer;
+  background: var(--bg-card); color: var(--text-primary); font: 600 0.78rem var(--font-sans, 'Inter', sans-serif);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.kh-choix button:hover { border-color: var(--kh-marine); }
+.kh-choix button.is-on, .kh-choix button[aria-pressed='true'] { background: var(--kh-marine); border-color: var(--kh-marine); color: #fff; }
+.kh-segments { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); }
+.kh-segments button {
+  min-height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: none; cursor: pointer;
+  font: 600 0.76rem var(--font-sans, 'Inter', sans-serif); color: var(--text-muted);
+}
+.kh-segments button.is-on, .kh-segments button[aria-pressed='true'] { background: var(--kh-marine); color: #fff; }
+
+/* Champs d'un formulaire en carte */
+.kh-champ { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.kh-champ > label, .kh-champ > .kh-champ-label { font-size: 0.78rem; font-weight: 600; color: var(--text-primary); }
+.kh-champ small { font-size: 0.72rem; color: var(--text-muted); }
+.kh-ligne-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.kh-pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.kh-bloc-resume {
+  display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px;
+  background: var(--kh-teinte); font-size: 0.8rem; color: var(--text-primary);
+}
+.kh-bloc-resume strong { font-variant-numeric: tabular-nums; }
+.kh-btn-large { width: 100%; justify-content: center; min-height: 42px; }
+
+@media (max-width: 1100px) { .kh-grille-2 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .kh-ligne-2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* v171 — Composants ku-* (écrans « charte v11 ») alignés sur le gabarit kh-* : mêmes choix actifs,
+   mêmes barres de progression et mêmes tableaux que les écrans refondus. */
+.ks-content .ku-seg button.is-active { background: var(--kh-marine); color: #fff; box-shadow: none; }
+.ks-content .ku-bar > span { background: var(--kh-lagon); }
+.ks-content .ku-bar--warn > span { background: var(--warning); }
+.ks-content .ku-table th { background: var(--kh-zebre); }
+.ks-content .ku-table tbody tr:hover { background: var(--kh-teinte); }
+/* Barre de tri/recherche ajoutée automatiquement aux tableaux (kyntus-listes) dans une carte sans marge. */
+.ks-content .kh-carte--flush > .ky-tt { padding: 0 20px 12px; }

@@ -1,15 +1,14 @@
+<!-- v171 — En-tête des maquettes (fil d'Ariane, titre, actions) ; le reste de l'écran est inchangé. -->
 <div class="ku-page hs">
-  <header class="ku-hero">
-    <div>
-      <p class="ku-hero-eyebrow">Pointage · {{ now() | date: 'EEEE d MMMM' }}</p>
-      <h1 class="ku-hero-title">Heure de sortie</h1>
-      <p class="ku-hero-sub">Combien il me reste : votre heure de sortie et votre production, recalculées chaque seconde.</p>
-    </div>
-    <div class="ku-hero-actions">
+  <app-kyntus-page-header
+    [fil]="'Pointage › ' + (now() | date: 'EEEE d MMMM')"
+    title="Heure de sortie"
+    subtitle="Combien il me reste : votre heure de sortie et votre production, recalculées chaque seconde.">
+    <div actions class="hs-actions">
       <span class="hs-clock" aria-live="off">{{ now() | date: 'HH:mm:ss' }}</span>
-      <button type="button" class="ku-btn" (click)="load()" [disabled]="loading()">Actualiser mes pointages</button>
+      <button type="button" class="ky-btn-secondary" (click)="load()" [disabled]="loading()">Actualiser mes pointages</button>
     </div>
-  </header>
+  </app-kyntus-page-header>
 
   @if (loading() && !jour()) {
     <div class="hs-grid"><div class="ku-skeleton"></div><div class="ku-skeleton"></div></div>

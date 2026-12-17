@@ -1,121 +1,118 @@
-<div class="ku-page pt">
-  <header class="ku-hero">
-    <div>
-      <p class="ku-hero-eyebrow">Pointage{{ regimeAffiche(data()?.regime) ? ' · Régime « ' + regimeAffiche(data()?.regime) + ' »' : '' }}</p>
-      <h1 class="ku-hero-title">{{ titre() }}</h1>
-      <p class="ku-hero-sub">
-        {{ data()?.collaborateur ?? '' }}{{ data()?.cellule ? ' — ' + data()!.cellule : '' }}
-        @if (data(); as d) { · badge(s) {{ d.idsPointeuse.length ? d.idsPointeuse.join(', ') : 'non relié' }} }
-      </p>
+<!--
+  v171 — « Mon suivi de pointage » disposé comme la maquette MkPointage : en-tête avec la période et
+  l'export, indicateurs, frise de chaque journée (06:00 → 22:00) et tableau jour par jour.
+  Mêmes données, mêmes calculs, mêmes accès (y compris la fiche d'un collaborateur pour l'encadrement).
+-->
+<div class="ky-page-shell pt">
+  <app-kyntus-page-header
+    [fil]="userId() ? 'Pointage › Équipe › ' + (data()?.collaborateur ?? '') : 'Pointage › Mon suivi'"
+    [title]="userId() ? titre() : 'Mon suivi de pointage'"
+    [subtitle]="sousTitre()">
+    <div actions class="pt-actions">
+      <div class="kh-segments" role="group" aria-label="Période">
+        <button type="button" [class.is-on]="preset() === 'semaine'" [attr.aria-pressed]="preset() === 'semaine'" (click)="choisirPreset('semaine')">Cette semaine</button>
+        <button type="button" [class.is-on]="preset() === 'paie'" [attr.aria-pressed]="preset() === 'paie'" (click)="choisirPreset('paie')" title="Du 24 au 23 : période de compensation des heures">Période de paie</button>
+        <button type="button" [class.is-on]="preset() === 'paie-precedente'" [attr.aria-pressed]="preset() === 'paie-precedente'" (click)="choisirPreset('paie-precedente')">Période précédente</button>
+        <button type="button" [class.is-on]="preset() === 'mois'" [attr.aria-pressed]="preset() === 'mois'" (click)="choisirPreset('mois')">Mois civil</button>
+      </div>
+      <button type="button" class="ky-btn-secondary" (click)="exporter()" [disabled]="!data()">Exporter (Excel)</button>
     </div>
-    <div class="ku-hero-actions">
-      @if (userId()) {
-        <a routerLink="/pointage/equipe" class="ku-btn">Retour à l’équipe</a>
-      } @else if (heureSortie.acces()) {
-        <a routerLink="/pointage/heure-de-sortie" class="ku-btn">Heure de sortie</a>
-      }
-      <button type="button" class="ku-btn" (click)="exporter()" [disabled]="!data()">Exporter (Excel)</button>
-      <button type="button" class="ku-btn ku-btn--primary" (click)="load()" [disabled]="loading()">Actualiser</button>
-    </div>
-  </header>
+  </app-kyntus-page-header>
 
-  <section class="ku-card pt-periode">
-    <div class="ku-seg" role="group" aria-label="Période">
-      <button type="button" [class.is-active]="preset() === 'semaine'" (click)="choisirPreset('semaine')">Cette semaine</button>
-      <button type="button" [class.is-active]="preset() === 'paie'" (click)="choisirPreset('paie')" title="Du 24 au 23 : période de compensation des heures">Période de paie</button>
-      <button type="button" [class.is-active]="preset() === 'paie-precedente'" (click)="choisirPreset('paie-precedente')">Période précédente</button>
-      <button type="button" [class.is-active]="preset() === 'mois'" (click)="choisirPreset('mois')">Mois civil</button>
+  <div class="pt-barre">
+    <div class="pt-dates">
+      <label class="kh-champ pt-date"><span class="kh-champ-label">Du</span><input class="ky-input" type="date" [ngModel]="du()" (ngModelChange)="du.set($event)" /></label>
+      <label class="kh-champ pt-date"><span class="kh-champ-label">Au</span><input class="ky-input" type="date" [ngModel]="au()" (ngModelChange)="au.set($event)" /></label>
+      <button type="button" class="ky-btn-primary" (click)="appliquerPeriode()" [disabled]="loading()">Afficher</button>
     </div>
-    <div class="ku-toolbar">
-      <label class="ku-field"><span>Du</span><input class="ku-input" type="date" [ngModel]="du()" (ngModelChange)="du.set($event)" /></label>
-      <label class="ku-field"><span>Au</span><input class="ku-input" type="date" [ngModel]="au()" (ngModelChange)="au.set($event)" /></label>
-      <button type="button" class="ku-btn ku-btn--primary" (click)="appliquerPeriode()" [disabled]="loading()">Afficher</button>
+    <div class="kh-carte-actions">
+      @if (userId()) {
+        <a routerLink="/pointage/equipe" class="ky-btn-secondary">Retour à l’équipe</a>
+      } @else if (heureSortie.acces()) {
+        <a routerLink="/pointage/heure-de-sortie" class="ky-btn-secondary">Heure de sortie</a>
+      }
+      <button type="button" class="ky-btn-secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
     </div>
-  </section>
+  </div>
 
   @if (loading() && !data()) {
-    <div class="ku-kpis"><div class="ku-skeleton"></div><div class="ku-skeleton"></div><div class="ku-skeleton"></div></div>
+    <div class="kh-kpis"><div class="ku-skeleton pt-sk"></div><div class="ku-skeleton pt-sk"></div><div class="ku-skeleton pt-sk"></div><div class="ku-skeleton pt-sk"></div></div>
   } @else if (error()) {
-    <div class="ku-alert ku-alert--danger"><div><strong>Pointages indisponibles</strong><p>{{ error() }}</p></div></div>
+    <p class="kh-note kh-note--alerte" role="alert"><span><strong>Pointages indisponibles.</strong> {{ error() }}</span></p>
   } @else if (data(); as d) {
     @if (!d.idsPointeuse.length) {
-      <div class="ku-alert ku-alert--warn"><div>
-        <strong>Aucun badge relié</strong>
-        <p>Le service RH doit relier le badge de la pointeuse à ce compte (Pointage › Correspondance pointeuses).</p>
-      </div></div>
+      <p class="kh-note pt-note-alerte"><span><strong>Aucun badge relié.</strong>
+        Le service RH doit relier le badge de la pointeuse à ce compte (Pointage › Correspondance pointeuses).</span></p>
     } @else if (!d.synchronisationActive) {
-      <div class="ku-alert"><div><p>La synchronisation avec les pointeuses n’est pas encore activée : les données peuvent être incomplètes.</p></div></div>
+      <p class="kh-note"><span>La synchronisation avec les pointeuses n’est pas encore activée : les données peuvent être incomplètes.</span></p>
     }
 
-    <div class="ku-kpis">
+    <div class="kh-kpis pt-kpis">
+      <section class="kh-kpi">
+        <span class="kh-kpi-label"><i class="kh-kpi-point pt-c-ok"></i>Journées à l’heure</span>
+        <span class="kh-kpi-valeur">{{ d.totaux.joursAHeure }}<small>/ {{ d.totaux.joursPointes }}</small></span>
+        <span class="kh-kpi-sous">journée(s) calculée(s) · sans pointage : {{ d.totaux.joursSansPointage.length }} jour(s) planifié(s)</span>
+      </section>
+      <section class="kh-kpi" [attr.data-ton]="d.totaux.retardTotalMinutes ? 'alerte' : null">
+        <span class="kh-kpi-label"><i class="kh-kpi-point pt-c-retard"></i>Temps de retard</span>
+        <span class="kh-kpi-valeur">{{ formatDuree(d.totaux.retardTotalMinutes) }}</span>
+        <span class="kh-kpi-sous">sur {{ d.totaux.joursEnRetard }} journée(s) de {{ d.totaux.joursPointes }} · tolérance {{ d.toleranceMinutes }} min</span>
+        @if (barres().length) {
+          <div class="pt-bars" aria-hidden="true">
+            @for (b of barres(); track b.jour) {
+              <span class="pt-bar" [style.height.px]="barreHauteur(b.minutes)" [title]="jourLabel(b.jour) + ' : ' + formatDuree(b.minutes)"></span>
+            }
+          </div>
+        }
+      </section>
+      <section class="kh-kpi" [attr.data-ton]="d.totaux.joursPointageManquant.length ? 'attention' : null">
+        <span class="kh-kpi-label"><i class="kh-kpi-point pt-c-manque"></i>Manque de pointage</span>
+        <span class="kh-kpi-valeur">{{ d.totaux.joursPointageManquant.length }}</span>
+        <span class="kh-kpi-sous">
+          @for (j of d.totaux.joursPointageManquant; track j; let last = $last) { {{ jourLabel(j) }}{{ last ? '' : ', ' }} } @empty { rien à régulariser }
+        </span>
+      </section>
       <!-- v110 : ni solde cumulé ni report affichés ; production réalisée, prévue et Récup seulement. -->
-      <section class="ku-kpi">
-        <span class="ku-kpi-label">Production</span>
-        <span class="ku-kpi-value">{{ formatDuree(production().realisee) }}</span>
-        <span class="ku-kpi-sub">
+      <section class="kh-kpi">
+        <span class="kh-kpi-label"><i class="kh-kpi-point pt-c-travail"></i>Production</span>
+        <span class="kh-kpi-valeur">{{ formatDuree(production().realisee) }}</span>
+        <span class="kh-kpi-sous">
           @if (production().prevue) { sur {{ formatDuree(production().prevue) }} prévues@if (production().recup) { · Récup {{ formatDuree(production().recup) }}} }
           @else { {{ production().jours }} journée(s) calculée(s) }
         </span>
         @if (production().prevue) {
-          <div class="ku-bar" [class.ku-bar--ok]="production().ecart >= 0"><span [style.width.%]="production().pct"></span></div>
+          <div class="pt-avancement" [class.is-ok]="production().ecart >= 0"><span [style.width.%]="production().pct"></span></div>
         }
-        <span class="ku-kpi-foot">Départ − arrivée − pauses pointées</span>
-      </section>
-      <section class="ku-kpi ku-kpi--danger">
-        <span class="ku-kpi-label">Temps de retard</span>
-        <span class="ku-kpi-value">{{ formatDuree(d.totaux.retardTotalMinutes) }}</span>
-        <span class="ku-kpi-sub">sur {{ d.totaux.joursEnRetard }} journée(s) de {{ d.totaux.joursPointes }} calculée(s)</span>
-        <div class="pt-bars" aria-hidden="true">
-          @for (b of barres(); track b.jour) {
-            <span class="pt-bar" [style.height.px]="barreHauteur(b.minutes)" [title]="jourLabel(b.jour) + ' : ' + formatDuree(b.minutes)"></span>
-          }
-        </div>
-        <span class="ku-kpi-foot">Tolérance : {{ d.toleranceMinutes }} minutes</span>
-      </section>
-      <section class="ku-kpi ku-kpi--warn">
-        <span class="ku-kpi-label">Manque de pointage</span>
-        <span class="ku-kpi-value">{{ d.totaux.joursPointageManquant.length }}</span>
-        <span class="ku-kpi-sub">journée(s) incomplète(s) : heures pointées seules, hors solde</span>
-        <span class="ku-kpi-foot">
-          @for (j of d.totaux.joursPointageManquant; track j; let last = $last) { {{ jourLabel(j) }}{{ last ? '' : ', ' }} } @empty { Aucune }
-        </span>
-      </section>
-      <section class="ku-kpi ku-kpi--ok">
-        <span class="ku-kpi-label">Journées à l’heure</span>
-        <span class="ku-kpi-value">{{ d.totaux.joursAHeure }}</span>
-        <span class="ku-kpi-sub">sur {{ d.totaux.joursPointes }} journée(s) calculée(s)</span>
-        <span class="ku-kpi-foot">Sans pointage : {{ d.totaux.joursSansPointage.length }} jour(s) planifié(s)</span>
+        <span class="kh-kpi-sous pt-pied">Départ − arrivée − pauses pointées</span>
       </section>
       @if (solde(); as s) {
-        <section class="ku-kpi">
-          <span class="ku-kpi-label">Solde de congés {{ s.cumule ? '' : s.annee }}</span>
-          <span class="ku-kpi-value">{{ s.soldeRestant }} j</span>
-          <span class="ku-kpi-sub">{{ s.soldeUtilise }} jour(s) pris sur {{ s.soldeInitial }}{{ s.cumule ? ' acquis' : '' }}</span>
-          <a class="ku-kpi-foot pt-link" routerLink="/mes-conges">Mes congés</a>
+        <section class="kh-kpi">
+          <span class="kh-kpi-label">Solde de congés {{ s.cumule ? '' : s.annee }}</span>
+          <span class="kh-kpi-valeur">{{ s.soldeRestant }}<small>j</small></span>
+          <span class="kh-kpi-sous">{{ s.soldeUtilise }} jour(s) pris sur {{ s.soldeInitial }}{{ s.cumule ? ' acquis' : '' }}</span>
+          <a class="kh-lien pt-pied" routerLink="/mes-conges">Mes congés →</a>
         </section>
       }
     </div>
 
     @for (m of messages(); track m.titre) {
-      <div class="ku-alert" [class.ku-alert--warn]="m.niveau === 'alerte'">
-        <div><strong>{{ m.titre }}</strong><p>{{ m.texte }}</p></div>
-      </div>
+      <p class="kh-note" [class.pt-note-alerte]="m.niveau === 'alerte'"><span><strong>{{ m.titre }}.</strong> {{ m.texte }}</span></p>
     }
 
-    <section class="ku-card pt-days">
-      <div class="ku-card-head">
+    <section class="kh-carte kh-carte--flush pt-days">
+      <div class="kh-carte-tete">
         <div>
-          <h2 class="ku-card-title">Jour par jour</h2>
-          <p class="ku-card-sub">Cliquez sur une journée pour voir le détail de chaque pointage · synchronisé le {{ formatDateTime(d.derniereSynchro) }}</p>
+          <h2>Jour par jour</h2>
+          <span class="kh-discret">Cliquez sur une journée pour voir le détail de chaque pointage · synchronisé le {{ formatDateTime(d.derniereSynchro) }}</span>
         </div>
-        <div class="ku-toolbar">
-          <div class="ku-seg" role="group" aria-label="Filtrer les journées">
-            <button type="button" [class.is-active]="filtre() === 'tous'" (click)="filtre.set('tous')">Toutes <b class="pt-count">{{ compte().tous }}</b></button>
-            <button type="button" [class.is-active]="filtre() === 'anomalies'" (click)="filtre.set('anomalies')">À vérifier <b class="pt-count pt-count--warn">{{ compte().anomalies }}</b></button>
-            <button type="button" [class.is-active]="filtre() === 'retards'" (click)="filtre.set('retards')">Retards <b class="pt-count pt-count--danger">{{ compte().retards }}</b></button>
-            <button type="button" [class.is-active]="filtre() === 'manquants'" (click)="filtre.set('manquants')">Manquants <b class="pt-count pt-count--warn">{{ compte().manquants }}</b></button>
+        <div class="kh-carte-actions">
+          <div class="kh-choix" role="group" aria-label="Filtrer les journées">
+            <button type="button" [class.is-on]="filtre() === 'tous'" [attr.aria-pressed]="filtre() === 'tous'" (click)="filtre.set('tous')">Toutes <b class="pt-count">{{ compte().tous }}</b></button>
+            <button type="button" [class.is-on]="filtre() === 'anomalies'" [attr.aria-pressed]="filtre() === 'anomalies'" (click)="filtre.set('anomalies')">À vérifier <b class="pt-count pt-count--warn">{{ compte().anomalies }}</b></button>
+            <button type="button" [class.is-on]="filtre() === 'retards'" [attr.aria-pressed]="filtre() === 'retards'" (click)="filtre.set('retards')">Retards <b class="pt-count pt-count--danger">{{ compte().retards }}</b></button>
+            <button type="button" [class.is-on]="filtre() === 'manquants'" [attr.aria-pressed]="filtre() === 'manquants'" (click)="filtre.set('manquants')">Manquants <b class="pt-count pt-count--warn">{{ compte().manquants }}</b></button>
           </div>
-          <button type="button" class="ku-btn ku-btn--sm" (click)="toutDeplier()">{{ ouverts().size ? 'Tout replier' : 'Tout déplier' }}</button>
+          <button type="button" class="ky-btn-secondary" (click)="toutDeplier()">{{ ouverts().size ? 'Tout replier' : 'Tout déplier' }}</button>
         </div>
       </div>
 
@@ -123,19 +120,19 @@
         <span><i class="pt-lg pt-lg--travail"></i>Travail</span>
         <span><i class="pt-lg pt-lg--pause"></i>Pause</span>
         <span><i class="pt-lg pt-lg--prevu"></i>Arrivée prévue</span>
-        <span class="ku-muted">Frise de 06:00 à 22:00</span>
+        <span>Frise de 06:00 à 22:00</span>
       </div>
 
-      <div class="ku-table-wrap">
-        <table class="ku-table pt-table2">
+      <div class="kh-table-zone">
+        <table class="kh-table pt-table2">
           <thead>
             <tr>
               <th class="pt-col-jour">Jour</th>
               <th>État</th>
               <th class="pt-col-frise">Journée</th>
-              <th class="is-num">Pause</th>
-              <th class="is-num">Retard</th>
-              <th class="is-num" title="Heures produites dans la journée">Production</th>
+              <th class="kh-num">Pause</th>
+              <th class="kh-num">Retard</th>
+              <th class="kh-num" title="Heures produites dans la journée">Production</th>
             </tr>
           </thead>
           <tbody>
@@ -153,7 +150,7 @@
                     }
                   }
                 </td>
-                <td><span class="pt-statut" [ngClass]="statutClass(j.statut)">{{ statutLabels[j.statut] }}</span></td>
+                <td><span class="ky-badge pt-statut" [ngClass]="statutClass(j.statut)">{{ statutLabels[j.statut] }}</span></td>
                 <td class="pt-col-frise">
                   @if (j.pointages.length) {
                     <div class="pt-frise" [attr.aria-label]="'Pointages : ' + j.pointages.join(', ')">
@@ -165,27 +162,27 @@
                     </div>
                     <div class="pt-frise-txt">
                       <span>{{ j.pointages[0].slice(0, 5) }}</span>
-                      <span class="ku-muted">{{ j.pointages.length }} pointage{{ j.pointages.length > 1 ? 's' : '' }}</span>
+                      <span class="kh-discret">{{ j.pointages.length }} pointage{{ j.pointages.length > 1 ? 's' : '' }}</span>
                       <span>{{ j.pointages.length > 1 ? j.pointages[j.pointages.length - 1].slice(0, 5) : '…' }}</span>
                     </div>
                   } @else {
-                    <span class="ku-muted">{{ j.statut === 'SansPointage' ? 'Aucun pointage ce jour' : '—' }}</span>
+                    <span class="kh-discret">{{ j.statut === 'SansPointage' ? 'Aucun pointage ce jour' : '—' }}</span>
                   }
                 </td>
-                <td class="is-num">
+                <td class="kh-num">
                   @if (j.pointages.length > 2) {
                     <span [class.ku-neg]="j.retardPauseMinutes > 0">{{ formatDuree(j.pauseMinutes) }}</span>
-                    @if (j.pauseAutoriseeMinutes) { <small class="ku-muted"> / {{ formatDuree(j.pauseAutoriseeMinutes) }}</small> }
+                    @if (j.pauseAutoriseeMinutes) { <small class="kh-discret"> / {{ formatDuree(j.pauseAutoriseeMinutes) }}</small> }
                   } @else if (pausesNonPointees(j)) { <small class="pt-warn">non pointée</small> } @else { — }
                 </td>
-                <td class="is-num">
+                <td class="kh-num">
                   @if (j.statut === 'PointageManquant') {
-                    <span class="ku-chip ku-chip--warn">manquant</span>
+                    <span class="ky-badge ky-badge--warning">manquant</span>
                   } @else if (j.retardTotalMinutes) {
-                    <span class="ku-chip ku-chip--danger ku-chip--plain">{{ formatDuree(j.retardTotalMinutes) }}</span>
-                  } @else { <span class="ku-muted">—</span> }
+                    <span class="ky-badge ky-badge--danger">{{ formatDuree(j.retardTotalMinutes) }}</span>
+                  } @else { <span class="kh-discret">—</span> }
                 </td>
-                <td class="is-num">
+                <td class="kh-num">
                   @if (j.productionMinutes != null) {
                     <b class="pt-prod">{{ formatDuree(j.productionMinutes) }}</b>
                     @if (j.productionPrevueMinutes) {
@@ -199,10 +196,10 @@
                     <!-- v70 : la Récup consomme le solde. -->
                     <small class="pt-ecart">Récup {{ formatDuree(j.recupMinutes) }}
                       @if (j.jour.slice(0, 10) > aujourdhui) {
-                        <span class="pt-cumul ku-muted" title="Récup planifiée : déduite du solde le jour venu">à venir</span>
+                        <span class="pt-cumul kh-discret" title="Récup planifiée : déduite du solde le jour venu">à venir</span>
                       }
                     </small>
-                  } @else { <span class="ku-muted">—</span> }
+                  } @else { <span class="kh-discret">—</span> }
                 </td>
 
               </tr>
@@ -219,7 +216,7 @@
                               <li [attr.data-type]="lib"><b>{{ p }}</b><span>{{ lib }}</span></li>
                             }
                           </ol>
-                        } @else { <p class="ku-muted">Aucun pointage.</p> }
+                        } @else { <p class="kh-discret">Aucun pointage.</p> }
                       </div>
                       <dl class="pt-detail-facts">
                         <div><dt>Prévu</dt><dd>{{ j.planning ? j.planning + (j.source === 'Regime' ? ' (régime)' : j.source === 'PlanningIT' ? ' (planning IT)' : j.source === 'PlanningManagerial' ? ' (planning managérial)' : ' (planning)') : 'Aucun planning' }}</dd></div>
@@ -234,12 +231,12 @@
                 </tr>
               }
             } @empty {
-              <tr><td colspan="6" class="ku-empty"><strong>Aucune journée</strong>Rien à afficher avec ce filtre.</td></tr>
+              <tr><td colspan="6"><div class="kh-vide"><strong>Aucune journée</strong><span>Rien à afficher avec ce filtre.</span></div></td></tr>
             }
           </tbody>
         </table>
       </div>
-      <p class="ku-card-sub pt-note">
+      <p class="kh-discret pt-note">
         Les pointeuses n’enregistrent pas si c’est une entrée ou une sortie : le premier pointage est l’arrivée, le dernier le départ,
         et les pointages intermédiaires vont par paires (sortie en pause, retour). Pause autorisée : toutes pauses de la journée confondues.
         Tolérance de {{ d.toleranceMinutes }} minutes : une arrivée jusqu’à {{ d.toleranceMinutes }} minutes après l’heure prévue n’est pas un retard ;
