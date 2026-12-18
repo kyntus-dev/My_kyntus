@@ -88,6 +88,19 @@ public class GenerateurEncadrementV100Tests
     }
 
     [Fact]
+    public void V179_samedi_non_travaille_reste_repos_meme_en_conge()
+    {
+        var samedi = Lundi.AddDays(5);
+        var membres = Membres(4);
+        var sans = Generer(membres);
+        var travaillent = sans.Cases.Where(c => c.Jour == samedi && c.Statut != EncadrementStatuts.Repos).Select(c => c.UserId).ToHashSet();
+        var r = Generer(membres, conges: membres.Select(m => (m.UserId, samedi)).ToHashSet());
+        foreach (var c in r.Cases.Where(c => c.Jour == samedi))
+            Assert.Equal(travaillent.Contains(c.UserId) ? EncadrementStatuts.Conge : EncadrementStatuts.Repos, c.Statut);
+        Assert.NotEmpty(travaillent);
+    }
+
+    [Fact]
     public void Conge_valide_respecte()
     {
         var mardi = Lundi.AddDays(1);

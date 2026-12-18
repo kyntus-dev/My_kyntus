@@ -399,8 +399,13 @@ public sealed class PointageQueryService(
         var ligneParJour = affectations
             .GroupBy(a => (a.UserId, a.AssignedDate))
             .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.IsOnLeave || a.IsHoliday).ThenBy(a => a.Id).First());
+        // v179 — Ligne « congé » sans aucun shift un samedi ou un dimanche : la génération en crée une pour chaque
+        // agent en congé cette semaine-là, même s'il n'aurait pas travaillé ce samedi. Ce n'est pas un jour
+        // planifié : le congé (ou l'arrêt) n'y est pas compté (règle v168 / v178).
         var planningParJour = ligneParJour.ToDictionary(
-            kv => kv.Key, kv => ToPlanningJour(kv.Value, regimeParUser.GetValueOrDefault(kv.Key.UserId)));
+            kv => kv.Key, kv => CongeSansShiftLeWeekEnd(kv.Value)
+                ? ToPlanningJour(kv.Value, regimeParUser.GetValueOrDefault(kv.Key.UserId)) with { Conge = false, Planifie = false }
+                : ToPlanningJour(kv.Value, regimeParUser.GetValueOrDefault(kv.Key.UserId)));
         var communication = await CommunicationAsync(ligneParJour, ct);
 
         var conges = await db.Conges.AsNoTracking()
@@ -557,6 +562,11 @@ public sealed class PointageQueryService(
         EncadrementStatuts.Conge => PlanningItStatuts.Conge,
         _ => null,
     };
+
+    /// <summary>v179 — Ligne de congé sans shift (ni horaire saisi) un samedi ou un dimanche.</summary>
+    public static bool CongeSansShiftLeWeekEnd(ShiftAssignment a) =>
+        a.IsOnLeave && !a.IsHoliday && a.SubServiceShiftConfigId is null && a.ShiftId is null && !a.HorairesManuels
+        && a.AssignedDate.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
 
     private PlanningJour ToPlanningJour(ShiftAssignment a, RegimeEffectif? regime) =>
         new(

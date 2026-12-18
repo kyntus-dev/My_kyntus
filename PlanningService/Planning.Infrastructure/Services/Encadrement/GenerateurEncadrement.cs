@@ -116,7 +116,9 @@ public static class GenerateurEncadrement
 
                 if (ferie)
                     cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Ferie, false));
-                else if (conges.Contains((m.UserId, jour)))
+                // v179 : un samedi où le membre ne travaille pas reste « Repos », même en congé (le congé n'y est
+                // pas compté) ; un samedi travaillé passe en congé.
+                else if (conges.Contains((m.UserId, jour)) && !(samedi && !TravailleLeSamedi(m, groupeDuJour, tourSamediUserId)))
                     cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Conge, false));
                 else if (samedi && !TravailleLeSamedi(m, groupeDuJour, tourSamediUserId))
                     cases.Add(new Case(m.UserId, jour, null, EncadrementStatuts.Repos, false));
