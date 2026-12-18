@@ -96,6 +96,8 @@ public static class PilotPlanningEmailComposer
         sb.Append("<table cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:14px;\">");
         sb.Append("<thead><tr>");
         sb.Append(Th("Nom"));
+        // v178 : une colonne nomme les deux lignes — « Arrivée » puis « Pause » (début de la pause).
+        sb.Append(Th(string.Empty));
         for (var i = 0; i < 6; i++)
             sb.Append(Th(FormatHtelDateHeader(weekStart.AddDays(i))));
         sb.Append("</tr></thead><tbody>");
@@ -103,9 +105,11 @@ public static class PilotPlanningEmailComposer
         sb.Append("<tr>");
         sb.Append("<td rowspan=\"2\" style=\"").Append(CellStyle(header: false, bold: true)).Append("\">")
             .Append(Enc(name)).Append("</td>");
+        sb.Append(Libelle("Arrivée"));
         for (var i = 0; i < 6; i++)
             sb.Append(Td(StartDisplay(CellFor(byDate, weekStart.AddDays(i))), boldCode: true));
         sb.Append("</tr><tr>");
+        sb.Append(Libelle("Pause"));
         for (var i = 0; i < 6; i++)
             sb.Append(Td(BreakDisplay(CellFor(byDate, weekStart.AddDays(i))), boldCode: false));
         sb.Append("</tr>");
@@ -136,6 +140,10 @@ public static class PilotPlanningEmailComposer
         if (day is null || day.IsOnLeave || day.IsHoliday) return string.Empty;
         return (day.BreakTime ?? string.Empty).Trim();
     }
+
+    /// <summary>v178 — Nom de la ligne (« Arrivée », « Pause »).</summary>
+    private static string Libelle(string text) =>
+        "<td style=\"" + CellStyle(header: true, bold: true) + "text-align:left;\">" + Enc(text) + "</td>";
 
     private static string Th(string text) =>
         "<th style=\"" + CellStyle(header: true, bold: true) + "\">" + Enc(text) + "</th>";

@@ -84,18 +84,25 @@ public static class PresenceCodes
 
 /// <summary>
 /// v168 — Jours d'un congé payé : le dimanche, un jour férié et un samedi où l'agent n'était pas planifié ne sont
-/// pas des jours de congé (ni « CP » au tableau de présence, ni comptés en paie). Les autres absences (arrêt
-/// maladie, maternité, congés exceptionnels…) courent tous les jours.
+/// pas des jours de congé (ni « CP » au tableau de présence, ni comptés en paie). v178 : il en va de même pour
+/// toutes les autres absences (arrêt maladie, maternité, congés exceptionnels…).
 /// </summary>
 public static class CongeJours
 {
     /// <param name="samediTravaille">L'agent était planifié ce samedi-là (planning des pilotes, IT ou managérial).</param>
     /// <param name="ferie">Jour férié.</param>
+    /// <remarks>v178 — Même règle pour toutes les absences (arrêt maladie, congé exceptionnel, sans solde…) : un samedi
+    /// ou un dimanche où l'agent n'était pas planifié, ou un férié, n'est pas compté. Le dimanche, seul un agent
+    /// planifié ce jour-là le voit compté ; jamais pour un congé payé.</remarks>
     public static bool Compte(AbsenceType type, DateOnly jour, bool samediTravaille, bool ferie)
     {
-        if (type != AbsenceType.CongesPayes) return true;
-        if (jour.DayOfWeek == DayOfWeek.Sunday || ferie) return false;
-        return jour.DayOfWeek != DayOfWeek.Saturday || samediTravaille;
+        if (ferie) return false;
+        return jour.DayOfWeek switch
+        {
+            DayOfWeek.Sunday => type != AbsenceType.CongesPayes && samediTravaille,
+            DayOfWeek.Saturday => samediTravaille,
+            _ => true,
+        };
     }
 }
 

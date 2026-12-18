@@ -432,10 +432,10 @@ public sealed class PresenceService(
                     ? jBrut with { Statut = PointageJourStatuts.HorsContrat }
                     : jBrut;
                 // v168 — Un congé payé ne s'affiche (ni ne se compte) que sur ses jours décomptés : le pointage les a
-                // marqués « Congé » (ni dimanche, ni samedi non travaillé, ni férié). Les autres absences : chaque jour.
-                var conge = congesParAgent.TryGetValue(s.UserId, out var siens)
-                    ? siens.FirstOrDefault(c => c.StartDate <= j.Jour && c.EndDate >= j.Jour
-                                                && (c.AbsenceType != AbsenceType.CongesPayes || jBrut.Statut == PointageJourStatuts.Conge))
+                // marqués « Congé » (ni dimanche, ni samedi non travaillé, ni férié).
+                // v178 — Même règle pour toutes les absences (arrêt maladie, congé exceptionnel…).
+                var conge = congesParAgent.TryGetValue(s.UserId, out var siens) && jBrut.Statut == PointageJourStatuts.Conge
+                    ? siens.FirstOrDefault(c => c.StartDate <= j.Jour && c.EndDate >= j.Jour)
                     : null;
                 var codeAuto = PresenceRegles.CodeAuto(
                     j,
