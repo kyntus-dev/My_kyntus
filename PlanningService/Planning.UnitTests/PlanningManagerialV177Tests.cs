@@ -26,7 +26,7 @@ public class PlanningManagerialV177Tests
         {
             Assert.True(D.VoitPlanning(admin, e));
             Assert.True(D.VoitLigne(admin, e, 50, Vide, D.Categorie.ChefDeProjet));
-            Assert.True(D.ModifieLigne(admin, e, D.Categorie.ChefDeProjet, Vide, dansPerimetre: false));
+            Assert.True(D.ModifieLigne(admin, e, D.Categorie.ChefDeProjet, Vide));
             Assert.True(D.Genere(admin, e));
             Assert.True(D.Configure(admin, e));
         }
@@ -43,18 +43,20 @@ public class PlanningManagerialV177Tests
     }
 
     [Fact]
-    public void Rp_modifie_son_equipe_et_ailleurs_seulement_son_perimetre()
+    public void V182_un_rp_par_contrat_seule_son_equipe_est_modifiable()
     {
-        var rpBytel = L("RP", 2, responsable: [EquipeBytel], membre: [EquipeCp]);
-        Assert.True(D.ModifieLigne(rpBytel, EquipeBytel, D.Categorie.Superviseur, Vide, dansPerimetre: false));
-        // Équipe Tisseo : ni génération, ni configuration ; une ligne hors de son périmètre est en lecture seule.
-        Assert.False(D.Genere(rpBytel, EquipeTisseo));
-        Assert.False(D.Configure(rpBytel, EquipeTisseo));
-        Assert.False(D.ModifieLigne(rpBytel, EquipeTisseo, D.Categorie.Superviseur, Vide, dansPerimetre: false));
-        // Un superviseur de son périmètre placé dans l'équipe Tisseo : modifiable.
-        Assert.True(D.ModifieLigne(rpBytel, EquipeTisseo, D.Categorie.Superviseur, Vide, dansPerimetre: true));
-        // Jamais un autre chef de projet (même rang), même dans le planning des RP.
-        Assert.False(D.ModifieLigne(rpBytel, EquipeCp, D.Categorie.ChefDeProjet, Vide, dansPerimetre: true));
+        // Salima, responsable de KYNTUS TISSEO : elle gère Tisseo, consulte Bytel sans pouvoir y toucher.
+        var rpTisseo = L("RP", 2, responsable: [EquipeTisseo], membre: [EquipeCp]);
+        Assert.True(D.Genere(rpTisseo, EquipeTisseo));
+        Assert.True(D.ModifieLigne(rpTisseo, EquipeTisseo, D.Categorie.Superviseur, Vide));
+        Assert.True(D.VoitPlanning(rpTisseo, EquipeBytel));
+        Assert.False(D.Genere(rpTisseo, EquipeBytel));
+        Assert.False(D.Configure(rpTisseo, EquipeBytel));
+        Assert.False(D.ModifieLigne(rpTisseo, EquipeBytel, D.Categorie.Superviseur, Vide));
+        Assert.False(D.ModifieLigne(rpTisseo, EquipeBytel, D.Categorie.Referent, Vide));
+        // Le planning des RP (sans responsable désigné) : Admin seulement.
+        Assert.False(D.ModifieLigne(rpTisseo, EquipeCp, D.Categorie.ChefDeProjet, Vide));
+        Assert.False(D.Genere(rpTisseo, EquipeCp));
     }
 
     [Fact]
@@ -67,6 +69,6 @@ public class PlanningManagerialV177Tests
         Assert.False(D.VoitLigne(sup, EquipeBytel, 2, Vide, D.Categorie.ChefDeProjet));
         Assert.True(D.VoitLigne(referent, EquipeBytel, 5, Vide, D.Categorie.Referent));
         Assert.False(D.VoitLigne(referent, EquipeBytel, 7, Vide, D.Categorie.Referent));
-        Assert.False(D.ModifieLigne(referent, EquipeBytel, D.Categorie.Referent, Vide, dansPerimetre: true));
+        Assert.False(D.ModifieLigne(referent, EquipeBytel, D.Categorie.Referent, Vide));
     }
 }
