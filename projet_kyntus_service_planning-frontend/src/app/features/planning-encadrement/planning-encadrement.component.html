@@ -32,7 +32,7 @@
     @if (aucuneEquipe()) {
       <div class="ku-empty"><strong>Aucune équipe pour l’instant</strong>Créez votre équipe avec « + Nouvelle équipe », ajoutez-y les personnes de votre périmètre, puis générez son planning.</div>
     }
-    @if (estEquipe() && peutConfigurer()) {
+    @if (estEquipe() && peutGererEquipe()) {
       <p class="pen-note pen-equipe-ops">
         <button type="button" class="ku-btn" (click)="renommerEquipe()" [disabled]="occupe()">Renommer l’équipe</button>
         <button type="button" class="ku-btn" (click)="supprimerEquipe()" [disabled]="occupe()">Supprimer l’équipe</button>

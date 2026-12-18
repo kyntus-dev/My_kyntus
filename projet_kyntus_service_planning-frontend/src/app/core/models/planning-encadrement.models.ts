@@ -135,6 +135,8 @@ export interface SemaineEncadrementDto {
   /** v116 — Générer / publier et configurer ce planning. */
   peutGenerer?: boolean;
   peutConfigurer?: boolean;
+  /** v181 — Renommer / supprimer l'équipe (Admin et responsables désignés). */
+  peutGererEquipe?: boolean;
   /** v116 — Toutes les lignes sont affichées (sinon les effectifs par horaire ne sont pas montrés). */
   complet?: boolean;
   /** v151 : e-mails mis en file à la publication. */
