@@ -496,9 +496,11 @@ public sealed class PointageQueryService(
                                        ?? planning.RecupMinutes,
                     };
                 // v168 — Congé payé : ni le dimanche, ni un férié, ni un samedi où l'agent n'était pas planifié.
+                // v178 — Même règle pour toutes les absences.
+                var jourPlanifie = planning is { Planifie: true };
                 if (congesParUser.TryGetValue(user.Id, out var siens)
                     && siens.Any(c => c.StartDate <= jour && c.EndDate >= jour
-                                      && CongeJours.Compte(c.AbsenceType, jour, planning is { Planifie: true }, JoursFeries.Nom(jour) is not null)))
+                                      && CongeJours.Compte(c.AbsenceType, jour, jourPlanifie, JoursFeries.Nom(jour) is not null)))
                     planning = (planning ?? new PlanningJour(null, 0, false, false, null)) with { Conge = true };
                 pointagesParJour.TryGetValue((user.Id, jour), out var bruts);
                 // v65 : le délai de double badgeage est plafonné par la pause minimale — un retour de
@@ -517,7 +519,7 @@ public sealed class PointageQueryService(
                     jour, fusionnes, planning, today, O.ToleranceMinutes, 0,
                     O.PauseSelonShift ? O.PauseParDefautMinutes : O.PauseAutoriseeMinutes,
                     retardCompte);
-                jours.Add(ToDto(r, planning?.Libelle, planning?.Source, !retardCompte, envoyeLe));
+                jours.Add(ToDto(r, planning?.Libelle, planning?.Source, !retardCompte, envoyeLe, jourPlanifie));
             }
 
             var totaux = PointageCalculator.Totaliser(jours.Select(FromDto));
@@ -611,7 +613,7 @@ public sealed class PointageQueryService(
     }
 
     private static PointageJourDto ToDto(PointageJourResult r, string? libelle, string? source,
-        bool retardArriveeNonCompte = false, DateTime? planningEnvoyeLe = null) =>
+        bool retardArriveeNonCompte = false, DateTime? planningEnvoyeLe = null, bool jourPlanifie = true) =>
         new(
             r.Jour,
             r.Statut,
@@ -634,7 +636,8 @@ public sealed class PointageQueryService(
             r.RecupMinutes,
             r.ProductionPointeeMinutes,
             retardArriveeNonCompte,
-            planningEnvoyeLe);
+            planningEnvoyeLe,
+            jourPlanifie);
 
     private static PointageJourResult FromDto(PointageJourDto d) =>
         new(d.Jour, d.Statut, null, d.PauseAutoriseeMinutes, null, null, [], d.PauseMinutes, d.RetardEntreeMinutes, d.RetardPauseMinutes,

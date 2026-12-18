@@ -442,7 +442,10 @@ public sealed class PresenceService(
                     conge is null ? null : PresenceCodes.DepuisConge(conge.AbsenceType),
                     EnFormation(profil, j.Jour));
                 saisies.TryGetValue((s.UserId, j.Jour), out var saisie);
-                var code = saisie?.Code ?? codeAuto;
+                // v179 — Motif d'absence saisi à la main (souvent sur toute une période) un samedi ou un dimanche
+                // où l'agent n'était pas planifié, ou un jour férié : il ne compte pas (même règle que les congés).
+                var saisieHorsDecompte = PresenceRegles.AbsenceHorsDecompte(saisie?.Code, j.Jour, jBrut.JourPlanifie, j.Pointages.Count > 0);
+                var code = saisieHorsDecompte ? codeAuto : saisie?.Code ?? codeAuto;
                 var entreeOk = saisie?.RetardAutorise ?? false;
                 var pauseOk = saisie?.RetardPauseAutorise ?? false;
                 var hs = PresenceRegles.HeuresSupplementaires(
@@ -450,7 +453,7 @@ public sealed class PresenceService(
                 return new PresenceJourDto(
                     j.Jour,
                     code,
-                    saisie?.Code is null,
+                    saisie?.Code is null || saisieHorsDecompte,
                     codeAuto,
                     j.Statut,
                     j.Planning,

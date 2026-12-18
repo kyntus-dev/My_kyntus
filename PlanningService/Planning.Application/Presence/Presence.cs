@@ -110,6 +110,15 @@ public static class CongeJours
 public static class PresenceRegles
 {
     /// <summary>
+    /// v179 — Motif d'absence saisi à la main un jour qui ne se compte pas (samedi ou dimanche où l'agent n'était
+    /// pas planifié, jour férié) : ignoré au tableau de présence et en paie. Un jour pointé garde son motif.
+    /// </summary>
+    public static bool AbsenceHorsDecompte(string? codeSaisi, DateOnly jour, bool jourPlanifie, bool pointe) =>
+        !pointe
+        && PresenceCodes.VersAbsenceType(codeSaisi) is AbsenceType type
+        && !CongeJours.Compte(type, jour, jourPlanifie, Planning.Application.Pointage.JoursFeries.Nom(jour) is not null);
+
+    /// <summary>
     /// Code calculé d'une journée, sans saisie du responsable :
     /// congé validé → son code ; férié → F ; en formation → FOR ; pointée → P ;
     /// journée planifiée passée sans pointage → ABS N (à requalifier si besoin) ; sinon vide.
