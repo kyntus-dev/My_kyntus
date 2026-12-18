@@ -18,6 +18,10 @@ namespace Planning.Infrastructure.Services.Encadrement;
 /// planning ; les membres le consultent.</item>
 /// <item><b>RH</b> : consultation seulement. Générer, publier, configurer le planning Encadrement :
 /// l'Admin.</item>
+/// <item><b>v177 — Équipes</b> : l'Admin voit et modifie tout ; un chef de projet (RP) consulte les équipes de
+/// tous les contrats, en entier ; il modifie ses équipes et, ailleurs, les lignes de rang inférieur de son
+/// périmètre (celui du tableau de présence). Il ajoute à son équipe les superviseurs et référents de ce même
+/// périmètre.</item>
 /// </list>
 /// </summary>
 public static class DroitsManagerial
@@ -113,6 +117,9 @@ public static class DroitsManagerial
     public static bool VoitPlanning(Lecteur l, int planning)
     {
         if (l.Global || EstAdmin(l) || l.MembreDe.Contains(planning) || l.Responsable.Contains(planning)) return true;
+        // v177 : un chef de projet (RP) consulte les plannings managériaux de tous les contrats (lecture) ;
+        // il ne modifie que ceux de son périmètre (voir ModifieLigne).
+        if (EstEquipe(planning) && CategorieDe(l.Role) == Categorie.ChefDeProjet) return true;
         return PlanningDe(l.Role) == planning;
     }
 
@@ -127,9 +134,13 @@ public static class DroitsManagerial
     /// </summary>
     public static bool VoitLigne(Lecteur l, int planning, int userId, IReadOnlySet<int> perimetreMembre, Categorie membre)
     {
-        // v147 : équipe — ses responsables voient tout ; un membre voit sa ligne et celles de rang inférieur.
+        // v147 : équipe — un membre voit sa ligne et celles de rang inférieur.
+        // v177 : l'Admin, la vue globale, les responsables de l'équipe et les chefs de projet (RP) la voient en
+        // entier (ex. un RP voit tout le planning des RP, et les équipes des autres contrats). Ce qu'ils peuvent
+        // modifier dépend de ModifieLigne.
         if (EstEquipe(planning))
             return l.Global || EstAdmin(l) || l.Responsable.Contains(planning) || userId == l.Id
+                || CategorieDe(l.Role) == Categorie.ChefDeProjet
                 || Rang(membre) < Rang(CategorieDe(l.Role));
         if (l.Global || EstAdmin(l) || planning != Encadrement || userId == l.Id) return true;
         if (!perimetreMembre.Overlaps(l.Perimetre)) return false;
@@ -139,6 +150,20 @@ public static class DroitsManagerial
             Categorie.ChefDeProjet => membre is Categorie.Superviseur or Categorie.Referent,
             _ => true,
         };
+    }
+
+    /// <summary>
+    /// v177 — Équipe : l'Admin et les responsables de l'équipe modifient toutes ses lignes ; un chef de projet ou un
+    /// superviseur modifie aussi les lignes de rang inférieur au sien des personnes de son périmètre
+    /// (<paramref name="dansPerimetre"/> : même périmètre que le tableau de présence). Les autres plannings : règle v116.
+    /// </summary>
+    public static bool ModifieLigne(Lecteur l, int planning, Categorie membre, IReadOnlySet<int> perimetreMembre, bool dansPerimetre)
+    {
+        if (!EstEquipe(planning)) return ModifieLigne(l, planning, membre, perimetreMembre);
+        if (EstAdmin(l) || l.Responsable.Contains(planning)) return true;
+        return dansPerimetre
+            && CategorieDe(l.Role) is Categorie.ChefDeProjet or Categorie.Superviseur
+            && Rang(membre) < Rang(CategorieDe(l.Role));
     }
 
     public static bool ModifieLigne(Lecteur l, int planning, Categorie membre, IReadOnlySet<int> perimetreMembre)

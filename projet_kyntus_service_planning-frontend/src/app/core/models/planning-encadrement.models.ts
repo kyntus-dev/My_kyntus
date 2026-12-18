@@ -72,6 +72,8 @@ export interface CandidatEncadrementDto {
   rattachement: string;
   duPole: boolean;
   activite?: string | null;
+  /** v177 — Équipe dans laquelle la personne figure déjà (seul l'Admin l'en déplace). */
+  autreEquipe?: string | null;
 }
 
 export interface ConfigEncadrementDto {

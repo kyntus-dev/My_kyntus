@@ -36,7 +36,9 @@ public sealed record ResponsableEncadrementDto(int UserId, string Nom, string? R
 public sealed record ResponsablesEncadrementDto(IReadOnlyList<ResponsableEncadrementDto> Responsables, IReadOnlyList<ResponsableEncadrementDto> Candidats);
 
 /// <summary>Personne d'encadrement qu'on peut ajouter au pôle ; <see cref="DuPole"/> si elle y est rattachée.</summary>
-public sealed record CandidatEncadrementDto(int UserId, string Nom, string? Role, string Rattachement, bool DuPole, string? Activite = null);
+/// <param name="AutreEquipe">v177 — Déjà membre de cette autre équipe : montré, mais seul l'Admin peut l'y prendre.</param>
+public sealed record CandidatEncadrementDto(int UserId, string Nom, string? Role, string Rattachement, bool DuPole, string? Activite = null,
+    string? AutreEquipe = null);
 
 public sealed record ConfigEncadrementDto(int PoleId, IReadOnlyList<HoraireEncadrementDto> Horaires, IReadOnlyList<MembreEncadrementDto> Membres);
 
@@ -97,7 +99,8 @@ public sealed class EncadrementException(string message) : Exception(message);
 /// </summary>
 public sealed class PlanningEncadrementService(
     AppDbContext db, IPlanningPerimeterResolver perimetre, IDirectoryOrgWriteClient? annuaire = null,
-    INotificationEmailQueue? emails = null, ILogger<PlanningEncadrementService>? logger = null)
+    INotificationEmailQueue? emails = null, ILogger<PlanningEncadrementService>? logger = null,
+    Planning.Application.Presence.IPresenceService? presences = null)
 {
     /// <summary>Statut spécial d'une case : rendre la case à la génération (« Auto »).</summary>
     public const string StatutAuto = "Auto";
@@ -231,11 +234,14 @@ public sealed class PlanningEncadrementService(
     {
         var ids = s.Lignes.Select(x => x.UserId).ToList();
         var perimetres = await PerimetresAsync(ids, ct);
+        // v177 : équipe ouverte par un RP / superviseur qui n'en est pas responsable — il ne modifie que les lignes
+        // des personnes de son périmètre (celui du tableau de présence).
+        var zone = DoitCalculerZone(l, s.PoleId) ? await PersonnesDuPerimetreAsync(l, ids, ct) : new HashSet<int>();
         var lignes = s.Lignes
             .Where(x => DroitsManagerial.VoitLigne(l, s.PoleId, x.UserId, perimetres[x.UserId], DroitsManagerial.CategorieDe(x.Role)))
             .Select(x => x with
             {
-                Modifiable = DroitsManagerial.ModifieLigne(l, s.PoleId, DroitsManagerial.CategorieDe(x.Role), perimetres[x.UserId]),
+                Modifiable = DroitsManagerial.ModifieLigne(l, s.PoleId, DroitsManagerial.CategorieDe(x.Role), perimetres[x.UserId], zone.Contains(x.UserId)),
             })
             .ToList();
         return s with
@@ -246,6 +252,10 @@ public sealed class PlanningEncadrementService(
             Complet = lignes.Count == s.Lignes.Count,
         };
     }
+
+    private static bool DoitCalculerZone(DroitsManagerial.Lecteur l, int pole) =>
+        DroitsManagerial.EstEquipe(pole) && !DroitsManagerial.EstAdmin(l) && !l.Responsable.Contains(pole)
+        && DroitsManagerial.CategorieDe(l.Role) is DroitsManagerial.Categorie.ChefDeProjet or DroitsManagerial.Categorie.Superviseur;
 
     private static void Exiger(bool autorise, string message)
     {
@@ -453,12 +463,23 @@ public sealed class PlanningEncadrementService(
             && (!DroitsManagerial.EstPlanning(pole) || DroitsManagerial.AccepteMembre(pole, g.Role))).ToList();
         // v149 : un RP / superviseur ne propose que les personnes de rang inférieur de son périmètre, libres
         // (dans aucune autre équipe). L'Admin voit tout le monde (il déplace).
+        // v177 : périmètre = celui du tableau de présence (superviseurs et référents placés dans ses unités ou désignés
+        // sur la fiche de ses agents, personnes dont la fiche le désigne). Celles déjà dans une autre équipe sont
+        // montrées avec son nom (l'Admin seul les déplace) au lieu de disparaître.
+        var autreEquipe = new Dictionary<int, string>();
         if (DroitsManagerial.EstEquipe(pole) && !DroitsManagerial.EstAdmin(l))
         {
             candidats = candidats.Where(c => DroitsManagerial.PeutAjouter(l, DroitsManagerial.CategorieDe(c.Role))).ToList();
-            var prises = (await MembresAilleursAsync(candidats.Select(c => c.Id).ToList(), pole, ct)).Select(m => m.UserId).ToHashSet();
-            var dansZone = await DansPerimetreAsync(l, candidats.Where(c => !prises.Contains(c.Id)).Select(c => c.Id).ToList(), ct);
+            var dansZone = await PersonnesDuPerimetreAsync(l, candidats.Select(c => c.Id).ToList(), ct);
             candidats = candidats.Where(c => dansZone.Contains(c.Id)).ToList();
+            var ailleurs = await MembresAilleursAsync(candidats.Select(c => c.Id).ToList(), pole, ct);
+            if (ailleurs.Count > 0)
+            {
+                var numeros = ailleurs.Select(a => a.FloorId).Distinct().ToList();
+                var noms = await db.EncadrementEquipes.AsNoTracking().Where(e => numeros.Contains(e.Numero))
+                    .ToDictionaryAsync(e => e.Numero, e => e.Nom, ct);
+                foreach (var a in ailleurs) autreEquipe[a.UserId] = noms.GetValueOrDefault(a.FloorId, "une autre équipe");
+            }
         }
         if (candidats.Count == 0) return [];
 
@@ -481,9 +502,9 @@ public sealed class PlanningEncadrementService(
                 var duPole = c.PoleService == pole || gerePole.Contains(c.Id);
                 var rattachement = duPole ? "du pôle" : c.NomPole is { Length: > 0 } p ? p : "sans rattachement";
                 return new CandidatEncadrementDto(c.Id, UserDisplayName.Format(c.FirstName, c.LastName), c.Role, rattachement, duPole,
-                    activites.GetValueOrDefault(c.Id));
+                    activites.GetValueOrDefault(c.Id), autreEquipe.GetValueOrDefault(c.Id));
             })
-            .OrderByDescending(c => c.DuPole).ThenBy(c => c.Nom, StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(c => c.AutreEquipe is not null).ThenByDescending(c => c.DuPole).ThenBy(c => c.Nom, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
 
@@ -520,7 +541,7 @@ public sealed class PlanningEncadrementService(
             var rangTropHaut = nouveaux.FirstOrDefault(r => !DroitsManagerial.PeutAjouter(l, DroitsManagerial.CategorieDe(r.Role)));
             if (rangTropHaut is not null)
                 throw new EncadrementException($"{nomDe.GetValueOrDefault(rangTropHaut.Id, "Une personne")} : vous ne pouvez ajouter que des personnes de rang inférieur au vôtre.");
-            var dansZone = await DansPerimetreAsync(l, nouveaux.Select(r => r.Id).ToList(), ct);
+            var dansZone = await PersonnesDuPerimetreAsync(l, nouveaux.Select(r => r.Id).ToList(), ct);
             var hors = nouveaux.FirstOrDefault(r => !dansZone.Contains(r.Id));
             if (hors is not null)
                 throw new EncadrementException($"{nomDe.GetValueOrDefault(hors.Id, "Une personne")} ne fait pas partie de votre périmètre.");
@@ -718,9 +739,13 @@ public sealed class PlanningEncadrementService(
         // Formation / Qualité = Admin et leurs responsables.
         var roleMembre = await db.Users.AsNoTracking().Where(u => u.Id == r.UserId).Select(u => u.Role != null ? u.Role.Name : null).FirstOrDefaultAsync(ct);
         var perimetreMembre = (await PerimetresAsync([r.UserId], ct))[r.UserId];
-        Exiger(DroitsManagerial.ModifieLigne(l, r.PoleId, DroitsManagerial.CategorieDe(roleMembre), perimetreMembre),
-            "Vous ne pouvez pas modifier cette ligne : lignes des chefs de projet et des superviseurs réservées à l'Admin, "
-            + "référents techniques modifiables par leur chef de projet ou leur superviseur.");
+        var dansZone = DoitCalculerZone(l, r.PoleId) && (await PersonnesDuPerimetreAsync(l, [r.UserId], ct)).Contains(r.UserId);
+        Exiger(DroitsManagerial.ModifieLigne(l, r.PoleId, DroitsManagerial.CategorieDe(roleMembre), perimetreMembre, dansZone),
+            DroitsManagerial.EstEquipe(r.PoleId)
+                ? "Vous ne pouvez pas modifier cette ligne : ce planning est modifié par l'Admin et ses responsables ; "
+                  + "ailleurs, vous ne modifiez que les personnes de votre périmètre, de rang inférieur au vôtre."
+                : "Vous ne pouvez pas modifier cette ligne : lignes des chefs de projet et des superviseurs réservées à l'Admin, "
+                  + "référents techniques modifiables par leur chef de projet ou leur superviseur.");
         if (!DateOnly.TryParseExact(r.Lundi, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lundi)
             || !DateOnly.TryParseExact(r.Jour, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var jour))
             throw new EncadrementException("Dates au format aaaa-mm-jj.");
@@ -975,6 +1000,24 @@ public sealed class PlanningEncadrementService(
             .Where(m => ids.Contains(m.UserId) && m.FloorId != pole && m.FloorId <= DroitsManagerial.PremiereEquipe
                         && db.EncadrementEquipes.Any(e => e.Numero == m.FloorId && e.Actif))
             .ToListAsync(ct);
+
+    /// <summary>
+    /// v177 — Personnes du périmètre du lecteur, parmi <paramref name="ids"/> : le même que son tableau de présence
+    /// (agents de ses unités, superviseurs et référents placés dans ses unités ou désignés sur la fiche de ses
+    /// agents, personnes dont la fiche le désigne, de rang inférieur). Sans le service des présences (tests) :
+    /// règle v149.
+    /// </summary>
+    private async Task<HashSet<int>> PersonnesDuPerimetreAsync(DroitsManagerial.Lecteur l, IReadOnlyCollection<int> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0 || l.Id is not int moiId) return new HashSet<int>();
+        if (presences is null) return await DansPerimetreAsync(l, ids, ct);
+        var moi = await db.Users.AsNoTracking().Where(u => u.Id == moiId)
+            .Select(u => new { u.AuthUserId, u.Guid, u.Email }).FirstOrDefaultAsync(ct);
+        if (moi is null) return new HashSet<int>();
+        var auteur = await presences.ResoudreAsync(new Planning.Application.Presence.PresenceViewer(
+            moi.AuthUserId, moi.Guid == Guid.Empty ? null : moi.Guid, moi.Email, l.Role, Global: false, EncadrementVoir: true), ct);
+        return auteur.Agents is null ? ids.ToHashSet() : ids.Where(auteur.Agents.Contains).ToHashSet();
+    }
 
     /// <summary>
     /// v149 — Personnes du périmètre du lecteur : placées dans ses unités (ou les gérant), dont la fiche le désigne
