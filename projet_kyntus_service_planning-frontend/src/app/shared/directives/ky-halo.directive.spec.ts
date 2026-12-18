@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KY_HALO_CIBLES, KY_TILT_CIBLES, boutonSurvole, carteSurvolee } from './ky-halo.directive';
+import { KY_HALO_CIBLES, KY_TILT_CIBLES, boutonSurvole, carteSurvolee, curseurFleche, curseurMain } from './ky-halo.directive';
 
 function zone(html: string): HTMLElement {
   const div = document.createElement('div');
@@ -60,5 +60,21 @@ describe('boutonSurvole (v170)', () => {
   it("n'incline que des cartes d'indicateurs déjà couvertes par le halo", () => {
     const halo = KY_HALO_CIBLES.split(',');
     for (const s of KY_TILT_CIBLES.split(',')) expect(halo).toContain(s);
+  });
+});
+
+describe('curseur coloré (v175)', () => {
+  it('dessine la flèche et la main à la couleur demandée, avec repli sur le curseur du système', () => {
+    const f = curseurFleche('#3b6fb6');
+    expect(f.startsWith('url("data:image/svg+xml,')).toBe(true);
+    expect(decodeURIComponent(f)).toContain('fill="#3b6fb6"');
+    expect(f.endsWith(', auto')).toBe(true);
+    expect(curseurMain('#f59e0b').endsWith(', pointer')).toBe(true);
+  });
+
+  it("n'injecte rien d'autre qu'une couleur dans le dessin", () => {
+    const f = decodeURIComponent(curseurFleche('red"/><script>'));
+    expect(f).not.toContain('<script');
+    expect(f).not.toContain('"/>"');
   });
 });

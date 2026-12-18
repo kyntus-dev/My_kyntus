@@ -352,16 +352,34 @@ body.theme-dark .ks-content :is(.ky-btn-primary, .ku-btn--primary, .btn-primary,
 .ks-content .ky-badge--neutral { --ky-accent: #94a3b8; }
 .ks-content :is(.pjw, .acc-kpi--une) { --ky-accent: #2dd4bf; }
 
-/* L'anneau du curseur */
-.ky-curseur {
-  position: fixed; left: 0; top: 0; z-index: 9990; width: 26px; height: 26px; margin: -13px 0 0 -13px;
-  border: 2px solid var(--ky-curseur-couleur, #14b8a6); border-radius: 50%;
-  background: color-mix(in srgb, var(--ky-curseur-couleur, #14b8a6) 12%, transparent);
-  pointer-events: none; opacity: 0;
-  transition: opacity 0.2s ease, width 0.18s ease, height 0.18s ease, margin 0.18s ease, border-color 0.2s ease, background-color 0.2s ease;
+/* Curseur coloré (v175) : flèche et main dessinées par KyHaloDirective à la couleur survolée.
+   Les champs de saisie gardent le curseur texte du système. */
+.ks-content[kyhalo] { cursor: var(--ky-curseur-fleche, auto); }
+.ks-content[kyhalo] :is(a[href], button:not(:disabled), [role='button'], summary, label[for], select, .ky-tt-puce) { cursor: var(--ky-curseur-main, pointer); }
+.ks-content[kyhalo] :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), textarea, [contenteditable='true']) { cursor: text; }
+.ks-content[kyhalo] :is(button:disabled, [aria-disabled='true']) { cursor: not-allowed; }
+.ks-content[kyhalo] :is([tabindex='0'], .pt-row:not(.is-off), .ce-cal-day:not(:disabled), .cc-day) { cursor: var(--ky-curseur-main, pointer); }
+
+/* v175 — Couleurs sur toutes les pages : les autres cartes d'indicateurs (ku-kpi, kpi-card,
+   ky-stat-card, ky-kpi-card) reçoivent la même barre de couleur et la même teinte que l'accueil,
+   et transmettent leur couleur au curseur et au halo. L'état d'une carte (alerte, attention,
+   ok) garde sa couleur. */
+.ks-content :is(.ku-kpi, .kpi-card, .ky-stat-card, .ky-kpi-card) { position: relative; }
+.ks-content :is(.ku-kpi, .kpi-card, .ky-stat-card, .ky-kpi-card):nth-child(5n + 1) { --ky-accent: #14b8a6; }
+.ks-content :is(.ku-kpi, .kpi-card, .ky-stat-card, .ky-kpi-card):nth-child(5n + 2) { --ky-accent: #3b6fb6; }
+.ks-content :is(.ku-kpi, .kpi-card, .ky-stat-card, .ky-kpi-card):nth-child(5n + 3) { --ky-accent: #f59e0b; }
+.ks-content :is(.ku-kpi, .kpi-card, .ky-stat-card, .ky-kpi-card):nth-child(5n + 4) { --ky-accent: #8b5cf6; }
+.ks-content :is(.ku-kpi, .kpi-card, .ky-stat-card, .ky-kpi-card):nth-child(5n + 5) { --ky-accent: #f2704f; }
+.ks-content .ku-kpi--ok { --ky-accent: var(--success); }
+.ks-content .ku-kpi--warn { --ky-accent: var(--warning); }
+.ks-content .ku-kpi--danger { --ky-accent: var(--danger); }
+.ks-content .ku-kpi { --ku-accent: var(--ky-accent); }
+.ks-content :is(.ku-kpi, .kpi-card, .ky-stat-card, .ky-kpi-card)::after {
+  content: ''; position: absolute; top: 0; left: 18px; right: 18px; height: 3px; border-radius: 0 0 3px 3px;
+  background: var(--ky-accent); pointer-events: none;
 }
-.ky-curseur.ky-curseur--on { opacity: 1; }
-.ky-curseur.ky-curseur--actif { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
-.ky-curseur.ky-curseur--appui { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
-@media (prefers-reduced-motion: reduce) { .ky-curseur { transition: opacity 0.2s ease; } }
-@media print { .ky-curseur { display: none; } }
+.ks-content :is(.ku-kpi, .kpi-card, .ky-stat-card, .ky-kpi-card):not(.ku-kpi--danger) {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--ky-accent) 6%, transparent) 0%, transparent 55%);
+}
+/* Cartes de contenu des écrans refondus sans couleur choisie : marine discret par défaut. */
+.ks-content .kh-carte:not([data-couleur]) { --ky-accent: #3b6fb6; }

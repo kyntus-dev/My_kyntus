@@ -55,6 +55,50 @@
     }
   </section>
 
+  <!-- ── Raccourcis : pages du menu du compte (personnalisables) ──────────────────────────────── -->
+  @if (!loadingKpis()) {
+    <section class="acc-bloc" aria-labelledby="acc-raccourcis-titre">
+      <div class="acc-bloc-tete">
+        <h2 id="acc-raccourcis-titre" class="acc-h2">Raccourcis</h2>
+        <span class="acc-bloc-actions">
+          @if (editionRaccourcis()) {
+            <button type="button" class="acc-lien" (click)="raccourcisParDefaut()">Par défaut</button>
+          }
+          <button type="button" class="acc-lien" (click)="basculerEditionRaccourcis()" [attr.aria-pressed]="editionRaccourcis()">
+            {{ editionRaccourcis() ? 'Terminer' : 'Personnaliser' }}
+          </button>
+        </span>
+      </div>
+      <div class="acc-raccourcis" [class.is-edition]="editionRaccourcis()">
+        @for (r of raccourcis(); track r.module + r.label; let i = $index) {
+          <div class="acc-raccourci-place">
+            <button type="button" class="acc-raccourci" [attr.title]="r.label + ' — ' + r.module" (click)="ouvrirRaccourci(r)" [disabled]="editionRaccourcis()">
+              <span class="acc-raccourci-icone" [innerHTML]="svg(r.icone)"></span>
+              <strong>{{ r.label }}</strong>
+              <small>{{ r.module }}</small>
+            </button>
+            @if (editionRaccourcis() && r.page) {
+              <button type="button" class="acc-raccourci-retirer" (click)="retirerRaccourci(r)" [attr.aria-label]="'Retirer le raccourci ' + r.label">×</button>
+            }
+          </div>
+        } @empty {
+          <p class="acc-discret">Aucun raccourci. « Personnaliser » pour en ajouter.</p>
+        }
+      </div>
+      @if (editionRaccourcis()) {
+        <label class="acc-ajout">
+          <span>Ajouter une page de votre menu</span>
+          <select class="ky-input" (change)="ajouterDepuisListe($event)">
+            <option value="">Choisir une page…</option>
+            @for (p of pagesAjoutables(); track p.module + p.label) {
+              <option [value]="clePage(p)">{{ p.module }} › {{ p.label }}</option>
+            }
+          </select>
+        </label>
+      }
+    </section>
+  }
+
   <!-- ── Indicateurs ──────────────────────────────────────────────────────────────────────────── -->
   <section class="acc-bloc" aria-labelledby="acc-kpis-titre">
     <div class="acc-bloc-tete">
@@ -248,50 +292,6 @@
 
     </div>
   </div>
-
-  <!-- ── Raccourcis : pages du menu du compte (personnalisables) ──────────────────────────────── -->
-  @if (!loadingKpis()) {
-    <section class="acc-bloc" aria-labelledby="acc-raccourcis-titre">
-      <div class="acc-bloc-tete">
-        <h2 id="acc-raccourcis-titre" class="acc-h2">Raccourcis</h2>
-        <span class="acc-bloc-actions">
-          @if (editionRaccourcis()) {
-            <button type="button" class="acc-lien" (click)="raccourcisParDefaut()">Par défaut</button>
-          }
-          <button type="button" class="acc-lien" (click)="basculerEditionRaccourcis()" [attr.aria-pressed]="editionRaccourcis()">
-            {{ editionRaccourcis() ? 'Terminer' : 'Personnaliser' }}
-          </button>
-        </span>
-      </div>
-      <div class="acc-raccourcis" [class.is-edition]="editionRaccourcis()">
-        @for (r of raccourcis(); track r.module + r.label; let i = $index) {
-          <div class="acc-raccourci-place">
-            <button type="button" class="acc-raccourci" [attr.title]="r.label + ' — ' + r.module" (click)="ouvrirRaccourci(r)" [disabled]="editionRaccourcis()">
-              <span class="acc-raccourci-icone" [innerHTML]="svg(r.icone)"></span>
-              <strong>{{ r.label }}</strong>
-              <small>{{ r.module }}</small>
-            </button>
-            @if (editionRaccourcis() && r.page) {
-              <button type="button" class="acc-raccourci-retirer" (click)="retirerRaccourci(r)" [attr.aria-label]="'Retirer le raccourci ' + r.label">×</button>
-            }
-          </div>
-        } @empty {
-          <p class="acc-discret">Aucun raccourci. « Personnaliser » pour en ajouter.</p>
-        }
-      </div>
-      @if (editionRaccourcis()) {
-        <label class="acc-ajout">
-          <span>Ajouter une page de votre menu</span>
-          <select class="ky-input" (change)="ajouterDepuisListe($event)">
-            <option value="">Choisir une page…</option>
-            @for (p of pagesAjoutables(); track p.module + p.label) {
-              <option [value]="clePage(p)">{{ p.module }} › {{ p.label }}</option>
-            }
-          </select>
-        </label>
-      }
-    </section>
-  }
 
 </div>
 
