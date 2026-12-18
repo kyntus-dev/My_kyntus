@@ -121,7 +121,7 @@ public class FichesReferenceV64Tests
         Assert.Empty(FicheReference.ChampsManquants(fiche));
 
         fiche.NumeroCarteAutoentrepreneur = null;
-        Assert.Single(FicheReference.ChampsManquants(fiche)); // le registre national est exigé
+        Assert.Empty(FicheReference.ChampsManquants(fiche)); // v176 : le registre national est facultatif
     }
 
     [Theory]

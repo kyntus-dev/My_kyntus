@@ -29,8 +29,8 @@ export const CHAMPS_OBLIGATOIRES: readonly ChampObligatoire[] = [
 
 /**
  * v64 — Sous-traitants (fichier « entrepreneurs ») : pas de CNSS ni de contrat ; la pièce d'identité
- * peut être la CIN, la carte d'immatriculation ou le passeport ; le N° d'inscription au registre
- * national (carte auto-entrepreneur) est exigé. Miroir de FicheReference.ChampsObligatoiresSousTraitant.
+ * peut être la CIN, la carte d'immatriculation ou le passeport. v176 : le N° d'inscription au registre
+ * national (carte auto-entrepreneur) est facultatif. Miroir de FicheReference.ChampsObligatoiresSousTraitant.
  */
 export const CLE_PIECE_IDENTITE = 'pieceIdentite' as const;
 export const LIBELLE_PIECE_IDENTITE = "Pièce d'identité (CIN, carte d'immatriculation ou passeport)";
@@ -43,7 +43,6 @@ export const CHAMPS_OBLIGATOIRES_SOUS_TRAITANT: readonly (ChampObligatoire | typ
   { cle: 'sexe', libelle: 'Sexe' },
   { cle: 'situationFamiliale', libelle: 'Situation familiale' },
   CLE_PIECE_IDENTITE,
-  { cle: 'numeroCarteAutoentrepreneur', libelle: "N° d'inscription au registre national" },
   { cle: 'dateNaissance', libelle: 'Date de naissance' },
   { cle: 'adresse', libelle: 'Adresse' },
   { cle: 'telephone1', libelle: 'TEL 1' },

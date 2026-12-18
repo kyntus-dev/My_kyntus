@@ -126,11 +126,11 @@ describe('complétude de la fiche — sous-traitant (v64)', () => {
     expect(champsManquants({ ...base, numeroPasseport: 'P0000001' })).toEqual([]);
   });
 
-  it('exige une pièce d’identité et le N° du registre national', () => {
+  it('exige une pièce d’identité ; le N° du registre national est facultatif (v176)', () => {
     expect(champsManquants({ ...base, numeroCarteAutoentrepreneur: '' })).toEqual([
       "Pièce d'identité (CIN, carte d'immatriculation ou passeport)",
-      "N° d'inscription au registre national",
     ]);
+    expect(champsManquants({ ...base, typeEmploye: 'SOUS_TRAITANT', numeroCarteAutoentrepreneur: '', cin: 'ZZ1' })).toEqual([]);
   });
 
   it('déduit le type de la carte auto-entrepreneur quand il est absent (fiches antérieures)', () => {
