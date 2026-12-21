@@ -424,8 +424,8 @@
 .employee-action-panel{position:fixed;width:min(264px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:8px;border-radius:12px;border:1px solid var(--border-color);background:var(--bg-card,white);color:var(--text-primary);box-shadow:0 12px 40px #14263b33}
 .employee-action-panel>button{display:block;width:100%;padding:12px 10px;text-align:left;border-radius:6px;font-size:13px}.employee-action-panel>button:hover{background:var(--bg-input)}.employee-action-panel>button:disabled{opacity:.5;cursor:not-allowed}
 .action-panel-heading{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border-color);padding:4px 6px 10px;font-size:13px}.action-panel-heading strong{flex:1;overflow-wrap:anywhere}.action-panel-heading button{flex:0 0 32px;height:32px;font-size:22px}
-.employee-action-panel .danger-action{color:var(--danger-text,#b42318);border-top:1px solid var(--border-color)}
-.employees-page button:focus-visible,.employees-page summary:focus-visible,.employee-action-panel button:focus-visible,.table-wrapper:focus-visible{outline:2px solid var(--electric-blue,#2563eb);outline-offset:2px}
+.employee-action-panel .danger-action{color:var(--danger-text,#b93a20);border-top:1px solid var(--border-color)}
+.employees-page button:focus-visible,.employees-page summary:focus-visible,.employee-action-panel button:focus-visible,.table-wrapper:focus-visible{outline:2px solid var(--electric-blue,#3b6fb6);outline-offset:2px}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:700px){
 .employees-page{padding:12px;gap:12px}.employee-heading{align-items:flex-start;gap:10px}.employee-heading .ky-page-title{font-size:24px}.toolbar-actions{justify-content:flex-start;gap:8px}.employee-filters{gap:8px}.employee-filters .search-box{min-width:150px}
@@ -443,7 +443,7 @@
 
 /* v64 : type d'employé */
 .type-counts{color:var(--text-muted);font-weight:500}
-.type-employe-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:color-mix(in srgb,var(--primary,#2563eb) 10%,transparent);color:var(--primary,#2563eb)}
+.type-employe-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:color-mix(in srgb,var(--primary,#3b6fb6) 10%,transparent);color:var(--primary,#3b6fb6)}
 .type-employe-badge[data-type="SOUS_TRAITANT"]{background:color-mix(in srgb,#d97706 14%,transparent);color:var(--kyd-amber, #b45309)}
 
 /* v131 — Mot de passe commun de première connexion */

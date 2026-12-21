@@ -12,6 +12,7 @@ import { getScopedReferrals } from '../../lib/scoping';
   template: `
     <section class="flex-1 space-y-6">
       <div class="ky-entete">
+        <p class="ky-tr-ariane">Parrainage › Tableau de bord équipe</p>
         <h1 class="prime-page-title">Tableau de bord équipe</h1>
         <p class="ky-page-subtitle">Vue d'ensemble des parrainages de votre équipe.</p>
       </div>

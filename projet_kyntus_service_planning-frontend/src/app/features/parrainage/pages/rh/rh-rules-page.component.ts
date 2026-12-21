@@ -16,6 +16,7 @@ import type { ReferralRule, ReferralRuleStatus, ReferralRuleType } from '../../m
         </div>
       }
       <div class="ky-entete">
+        <p class="ky-tr-ariane">Parrainage › Règles de parrainage</p>
         <h1 class="prime-page-title">Règles de parrainage</h1>
         <p class="text-sm text-muted mt-1">Gérez les règles métier (hors configuration système).</p>
       </div>

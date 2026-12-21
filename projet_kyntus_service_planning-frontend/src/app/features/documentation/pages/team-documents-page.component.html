@@ -1,17 +1,9 @@
 @if (role$ | async; as role) {
   <div class="space-y-6">
-    @if (role === 'Manager' || role === 'RP') {
-      <app-doc-drill-bar [role]="role"></app-doc-drill-bar>
-    }
-    @if (loading) {
-      <p class="text-muted text-sm">Chargement…</p>
-    } @else if (error) {
-      <p class="text-red-400 text-sm">{{ error }}</p>
-    }
-
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="ky-entete flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
-        <h3 class="text-xl font-bold text-primary">Documents de l’équipe</h3>
+        <p class="ky-tr-ariane">Documentation › Documents de l’équipe</p>
+        <h1>Documents de l’équipe</h1>
         <p class="text-sm text-muted">
           Consulter et valider les documents de vos collaborateurs directs
         </p>
@@ -30,6 +22,15 @@
         </div>
       </div>
     </div>
+
+    @if (role === 'Manager' || role === 'RP') {
+      <app-doc-drill-bar [role]="role"></app-doc-drill-bar>
+    }
+    @if (loading) {
+      <p class="text-muted text-sm">Chargement…</p>
+    } @else if (error) {
+      <p class="text-red-400 text-sm">{{ error }}</p>
+    }
 
     <div class="card-navy">
       <div class="overflow-x-auto">

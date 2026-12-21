@@ -11,6 +11,7 @@ import type { Referral } from '../../models/referral.model';
   template: `
     <div class="space-y-4">
       <div class="ky-entete">
+        <p class="ky-tr-ariane">Parrainage › Suivi des primes</p>
         <h1 class="prime-page-title">Suivi des primes</h1>
         <p class="ky-page-subtitle">Montants engagés, éligibilité et versements.</p>
       </div>

@@ -144,6 +144,7 @@ export type StructureLogEntry = {
     } @else {
       <div class="ky-page-shell org-page">
         <app-kyntus-page-header
+      fil="Pilotage › Organisation RH"
           title="Organisation RH"
           subtitle="Départements de production, pôles, cellules et services — affectations alignées sur le même cadre visuel que les autres modules."
         >

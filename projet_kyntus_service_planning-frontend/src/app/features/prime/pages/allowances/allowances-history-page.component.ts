@@ -20,6 +20,7 @@ import { allowanceApiErrorMessage } from '../../lib/allowance-api-error';
     <div class="history-page">
       <header class="ky-entete history-page__header">
         <div>
+          <p class="ky-tr-ariane">Prime › Historique des primes</p>
           <h1 class="history-page__title">Historique des primes</h1>
           <p class="history-page__subtitle">Demandes passées de votre équipe Support</p>
         </div>

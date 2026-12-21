@@ -1,3 +1,4 @@
+import { KyntusPageHeaderComponent } from '../../../shared/components/ui/kyntus-page-header.component';
 ﻿import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -23,7 +24,7 @@ const TYPE_PREFIX = 'type:';
 @Component({
   standalone: true,
   selector: 'app-request-document-page',
-  imports: [CommonModule, FormsModule, DocIconComponent],
+  imports: [CommonModule, FormsModule, DocIconComponent, KyntusPageHeaderComponent],
   templateUrl: './request-document-page.component.html',
 })
 export class RequestDocumentPageComponent implements OnInit {

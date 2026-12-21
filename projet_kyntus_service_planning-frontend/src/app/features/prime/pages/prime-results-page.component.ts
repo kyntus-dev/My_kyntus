@@ -79,6 +79,7 @@ const VALIDATION_STATUSES: { value: PrimeFicheValidationStatus; label: string }[
     <div class="prime-page-shell">
       <div class="ky-entete flex justify-between items-start gap-4">
         <div>
+          <p class="ky-tr-ariane">Prime › Résultats PRIME</p>
           <h1 class="prime-page-title">Résultats PRIME</h1>
           <p class="prime-page-subtitle">
             Suivi des fiches PRIME calculées et de leur statut de validation.

@@ -101,6 +101,7 @@ function resolveCelluleLabel(
     } @else {
       <div class="prime-page-shell">
         <div class="ky-entete">
+          <p class="ky-tr-ariane">Prime › Périmètre Superviseur</p>
           <h1 class="prime-page-title">Périmètre Superviseur</h1>
           <p class="prime-page-subtitle">
             Collaborateurs rattachés à la cellule que vous supervisez (référents techniques, pilotes).

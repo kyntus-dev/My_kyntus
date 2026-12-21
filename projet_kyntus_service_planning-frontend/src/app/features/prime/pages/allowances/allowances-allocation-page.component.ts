@@ -37,6 +37,7 @@ import { BodyPortalDirective } from '../../../../shared/directives/body-portal.d
     <div class="allocation-page">
       <header class="ky-entete allocation-page__header">
         <div>
+          <p class="ky-tr-ariane">Prime › Affectation Primes Support</p>
           <h1 class="allocation-page__title">Affectation Primes Support</h1>
           <p class="allocation-page__subtitle">
             Période → équipe → choisissez un ou plusieurs types par collaborateur

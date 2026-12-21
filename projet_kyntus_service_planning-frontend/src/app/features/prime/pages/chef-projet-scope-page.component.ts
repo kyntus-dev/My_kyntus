@@ -56,6 +56,7 @@ function resolvePoleLabel(
     } @else {
       <div class="prime-page-shell">
         <div class="ky-entete">
+          <p class="ky-tr-ariane">Prime › Périmètre Chef de projet</p>
           <h1 class="prime-page-title">Périmètre Chef de projet</h1>
           <p class="prime-page-subtitle">
             Collaborateurs du même pôle que votre affectation (superviseurs, référents techniques, pilotes).

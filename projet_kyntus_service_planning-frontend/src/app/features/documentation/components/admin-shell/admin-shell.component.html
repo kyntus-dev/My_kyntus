@@ -1,12 +1,4 @@
 <div class="space-y-6">
-  <div class="flex items-center gap-4">
-    <div class="w-12 h-12 bg-blue-600/10 rounded-xl flex items-center justify-center text-blue-500">
-      <app-doc-icon [name]="iconName" klass="w-6 h-6"></app-doc-icon>
-    </div>
-    <div>
-      <h3 class="text-xl font-bold text-primary">{{ title }}</h3>
-      <p class="text-sm text-muted">{{ description }}</p>
-    </div>
-  </div>
+  <app-kyntus-page-header fil="Documentation › Administration" [title]="title" [subtitle]="description" />
   <ng-content></ng-content>
 </div>

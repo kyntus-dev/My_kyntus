@@ -70,6 +70,7 @@ function resolveServiceLabel(
     } @else {
       <div class="prime-page-shell">
         <div class="ky-entete">
+          <p class="ky-tr-ariane">Prime › Périmètre référent technique</p>
           <h1 class="prime-page-title">Périmètre référent technique</h1>
           <p class="prime-page-subtitle">
             Collaborateurs rattachés au service dont vous êtes référent technique (pilotes du périmètre).

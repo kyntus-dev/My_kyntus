@@ -39,6 +39,7 @@ interface ChartPoint {
     } @else {
       <div class="prime-page-shell">
         <div class="ky-entete">
+          <p class="ky-tr-ariane">Prime › Ma performance PRIME</p>
           <h1 class="text-3xl font-bold text-primary">Ma performance PRIME</h1>
           <p class="text-muted mt-1">
             Évolution de vos scores de prime et comparaison à la moyenne de votre équipe (données PRIME).

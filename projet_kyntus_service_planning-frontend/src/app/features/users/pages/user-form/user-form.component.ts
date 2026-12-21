@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { messageHttpLisible } from '../../../../shared/utils/message-erreur';
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, inject } from '@angular/core';
 import { libelleRole } from '../../../../core/org/role-libelle';
 import { CommonModule } from '@angular/common';
@@ -2804,7 +2806,7 @@ export class UserFormComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
       },
       error: (err) => {
-        this.error = `Erreur: ${err.status}`;
+        this.error = err instanceof HttpErrorResponse ? messageHttpLisible(err, 'Impossible de charger la fiche de l’employé.') : 'Impossible de charger la fiche de l’employé.';
         this.loading = false;
         this.cdr.detectChanges();
       }

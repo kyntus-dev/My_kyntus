@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { messageHttpLisible } from '../../../../shared/utils/message-erreur';
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ElementRef, inject } from '@angular/core';
 import { JournalActionsService } from '../../../../core/services/journal-actions.service';
 import { CommonModule } from '@angular/common';
@@ -168,7 +170,7 @@ export class UserListComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
       },
       error: (err) => {
-        this.error = `Erreur: ${err?.status ?? ''}`.trim();
+        this.error = err instanceof HttpErrorResponse ? messageHttpLisible(err, 'Impossible de charger la liste des employés.') : 'Impossible de charger la liste des employés.';
         this.loading = false;
         this.cdr.detectChanges();
       },

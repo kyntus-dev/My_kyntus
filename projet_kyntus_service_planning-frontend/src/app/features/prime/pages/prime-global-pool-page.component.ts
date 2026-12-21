@@ -72,6 +72,7 @@ type LineStatusFilter = 'all' | 'PendingReview' | 'Approved' | 'LineRejected';
       <!-- Header -->
       <div class="ky-entete flex flex-wrap justify-between items-start gap-4">
         <div>
+          <p class="ky-tr-ariane">Prime › Synthèse globale PRIME</p>
           <h1 class="text-2xl lg:text-3xl font-bold text-primary tracking-tight">Synthèse globale PRIME</h1>
           @if (isComptaOnly()) {
             <p class="text-muted mt-1 max-w-3xl text-sm leading-relaxed">

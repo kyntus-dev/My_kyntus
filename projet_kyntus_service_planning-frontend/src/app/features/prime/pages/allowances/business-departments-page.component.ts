@@ -62,6 +62,7 @@ type ContextPanelTab = 'apercu' | 'journal';
   template: `
     <div class="ky-page-shell dept-page">
       <app-kyntus-page-header
+      fil="Organisation › Structure support"
         title="Structure support"
         subtitle="Équipes plates Support (sans pôle, cellule ni service) — créez les départements, affectez le manager et l’équipe."
       >

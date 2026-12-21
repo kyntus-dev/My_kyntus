@@ -18,6 +18,7 @@ import type { OperationalDepartmentNode } from '../models/org-tree.types';
       <div class="prime-page-shell">
         <div class="ky-entete flex justify-between items-center">
           <div>
+            <p class="ky-tr-ariane">Prime › Configuration</p>
             <h1 class="prime-page-title">Configuration</h1>
             <p class="prime-page-subtitle">
               Manage organizational structure and system settings.

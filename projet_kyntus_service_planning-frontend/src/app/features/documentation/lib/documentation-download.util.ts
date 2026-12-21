@@ -1,3 +1,4 @@
+import { messageHttpLisible } from '../../../shared/utils/message-erreur';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 
 /** Téléchargement fiable (certains navigateurs exigent l’élément dans le DOM). */
@@ -69,14 +70,14 @@ export async function formatDocumentationHttpError(e: unknown): Promise<string> 
       } catch {
         /* pas du JSON */
       }
-      return text.trim().slice(0, 300) || e.message || 'Téléchargement refusé.';
+      return text.trim().slice(0, 300) || messageHttpLisible(e, 'Téléchargement refusé.');
     } catch {
-      return e.message || 'Téléchargement refusé.';
+      return messageHttpLisible(e, 'Téléchargement refusé.');
     }
   }
   const body = e.error;
   if (body && typeof body === 'object' && 'message' in body) {
     return String((body as { message?: string }).message);
   }
-  return e.message || 'Action refusée par le serveur.';
+  return messageHttpLisible(e, 'Action refusée par le serveur.');
 }

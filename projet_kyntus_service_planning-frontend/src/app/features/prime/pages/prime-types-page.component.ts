@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
       <div class="prime-page-shell">
         <div class="ky-entete flex justify-between items-center">
           <div>
+            <p class="ky-tr-ariane">Prime › Types de prime</p>
             <h1 class="prime-page-title">Types de prime</h1>
             <p class="text-muted mt-1">Gérer les catégories et définitions de primes.</p>
           </div>

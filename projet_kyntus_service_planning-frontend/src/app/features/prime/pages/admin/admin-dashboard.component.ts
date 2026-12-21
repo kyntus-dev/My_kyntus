@@ -51,6 +51,7 @@ type DashboardPayload = Awaited<ReturnType<typeof AdminPrimeService.getDashboard
         @let d = data()!;
         <div class="prime-page-shell space-y-8">
           <div class="ky-entete">
+            <p class="ky-tr-ariane">Prime › Tableau de bord administrateur</p>
             <h1 class="prime-page-title">Tableau de bord administrateur</h1>
             <p class="text-muted mt-1">Supervision technique, gouvernance et controle du moteur PRIME.</p>
           </div>

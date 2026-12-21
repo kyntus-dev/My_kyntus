@@ -1,3 +1,4 @@
+import { messageHttpLisible } from '../../../shared/utils/message-erreur';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -90,7 +91,7 @@ function httpErrMessage(err: unknown): string {
   if (err instanceof HttpErrorResponse) {
     const b = err.error as { error?: string } | undefined;
     if (b?.error) return b.error;
-    return err.message;
+    return messageHttpLisible(err, 'Erreur inattendue.');
   }
   return err instanceof Error ? err.message : 'Erreur inattendue.';
 }
@@ -105,6 +106,7 @@ function httpErrMessage(err: unknown): string {
         class="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-default bg-app/95 px-4 py-3 backdrop-blur-sm sm:px-6"
       >
         <div class="flex min-w-0 flex-1 flex-col gap-1">
+          <p class="ky-tr-ariane">Prime › Saisie de la partie commune</p>
           <h1 class="truncate text-lg font-bold tracking-tight text-primary sm:text-xl">
             Partie commune (RACC / SAV)
           </h1>

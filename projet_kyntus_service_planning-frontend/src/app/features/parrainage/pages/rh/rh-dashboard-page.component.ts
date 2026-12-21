@@ -25,6 +25,7 @@ import {
       } @else {
         <div class="space-y-6">
           <div class="ky-entete">
+            <p class="ky-tr-ariane">Parrainage › Pilotage parrainage (RH)</p>
             <h1 class="prime-page-title">Pilotage parrainage (RH)</h1>
             <p class="text-sm text-muted mt-1">Vue d'ensemble pour le pilotage et la décision.</p>
           </div>

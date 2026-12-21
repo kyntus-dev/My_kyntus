@@ -10,6 +10,7 @@ import type { ReferralHistoryEntry } from '../../models/referral.model';
   template: `
     <section class="flex-1 min-w-0 space-y-6">
       <div class="ky-entete">
+        <p class="ky-tr-ariane">Parrainage › Historique des parrainages</p>
         <h1 class="prime-page-title">Historique des parrainages</h1>
         <p class="text-sm text-muted mt-1">Historique des actions enregistrées par le processus RH.</p>
       </div>

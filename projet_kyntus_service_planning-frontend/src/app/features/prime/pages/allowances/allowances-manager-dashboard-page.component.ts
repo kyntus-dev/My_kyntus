@@ -21,6 +21,7 @@ import { currentAllowancePeriod } from '../../lib/allowance-status';
     <div class="mgr-dash">
       <header class="ky-entete mgr-dash__header">
         <div>
+          <p class="ky-tr-ariane">Prime › Tableau de bord — Primes Support</p>
           <h1 class="mgr-dash__title">Tableau de bord — Primes Support</h1>
           <p class="mgr-dash__subtitle">{{ dept.managedDepartmentLabel() }} · {{ dept.directReportCount() }} collaborateur(s) N-1</p>
         </div>

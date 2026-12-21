@@ -88,6 +88,7 @@ export class TierEditorBlockComponent {
     } @else {
       <section class="flex-1 space-y-6 max-w-4xl">
         <div class="ky-entete">
+          <p class="ky-tr-ariane">Parrainage › Configuration système</p>
           <h1 class="prime-page-title">Configuration système</h1>
           <p class="text-sm text-muted mt-1">
             {{ role === 'RH'

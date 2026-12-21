@@ -7,6 +7,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     <div class="prime-page-shell supervision-shell">
       <header class="ky-entete supervision-shell__header">
         <div class="supervision-shell__titles">
+          <p class="ky-tr-ariane">Prime › {{ title() }}</p>
           <h1 class="prime-page-title">{{ title() }}</h1>
           @if (subtitle()) {
             <p class="prime-page-subtitle">{{ subtitle() }}</p>
