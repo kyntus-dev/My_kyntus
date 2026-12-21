@@ -1,5 +1,5 @@
 .guide-page {
-  max-width: 1120px;
+  max-width: 1440px; /* v176 — même largeur que les autres écrans */
   margin: 0 auto;
   padding: 28px 24px 48px;
 }

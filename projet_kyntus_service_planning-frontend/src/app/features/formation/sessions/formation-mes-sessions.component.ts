@@ -23,7 +23,7 @@ import { KyntusEmptyStateComponent } from '../../../shared/components/ui/kyntus-
   imports: [CommonModule, FormsModule, RouterLink, KyntusPageHeaderComponent, KyntusEmptyStateComponent],
   template: `
     <section class="ky-page-shell">
-      <app-kyntus-page-header
+      <app-kyntus-page-header fil="Formation › Mes sessions"
         title="Mes sessions"
         subtitle="Présences, compte rendu et quiz pour vos séances"
       />

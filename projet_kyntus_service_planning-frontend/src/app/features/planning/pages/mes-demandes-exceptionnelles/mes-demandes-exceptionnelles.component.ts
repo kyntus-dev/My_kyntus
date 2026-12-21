@@ -41,7 +41,8 @@ function apiMessage(err: unknown): string {
   const e = err as { error?: { message?: string } | string; message?: string };
   if (typeof e?.error === 'string' && e.error.trim()) return e.error;
   if (e?.error && typeof e.error === 'object' && e.error.message) return e.error.message;
-  if (typeof e?.message === 'string' && e.message.trim()) return e.message;
+  // v176 — Jamais le message technique d'Angular (« Http failure response for … ») à l'écran.
+  if (typeof e?.message === 'string' && e.message.trim() && !/^Http failure/i.test(e.message)) return e.message;
   return '';
 }
 

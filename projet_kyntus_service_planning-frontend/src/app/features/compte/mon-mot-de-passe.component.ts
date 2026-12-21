@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { formatHttpErrorMessage } from '../../core/lib/http-error-message.util';
 import { readJwtDoitChangerMotDePasse, readStoredAccessToken } from '../../core/session/kyntus-auth-token.util';
+import { KyntusPageHeaderComponent } from '../../shared/components/ui/kyntus-page-header.component';
 
 /**
  * v56 — « Changer mon mot de passe », pour tout le monde.
@@ -17,17 +18,14 @@ import { readJwtDoitChangerMotDePasse, readStoredAccessToken } from '../../core/
 @Component({
   selector: 'app-mon-mot-de-passe',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, KyntusPageHeaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="ky-card mdp">
-      <header>
-        <h1>Changer mon mot de passe</h1>
-        <p class="mdp-sous">
-          Votre mot de passe actuel est demandé pour confirmer que c'est bien vous.
-          Après le changement, vos autres sessions sont fermées : reconnectez-vous avec le nouveau.
-        </p>
-      </header>
+    <!-- v176 — En-tête commun (carte, fil d'Ariane), formulaire dans une carte -->
+    <div class="ky-page-shell">
+    <app-kyntus-page-header fil="Mon compte › Mot de passe" title="Changer mon mot de passe"
+      subtitle="Votre mot de passe actuel est demandé pour confirmer que c'est bien vous. Après le changement, vos autres sessions sont fermées : reconnectez-vous avec le nouveau." />
+    <section class="kh-carte mdp" data-couleur="marine">
 
       @if (premiere) {
         <div class="mdp-alerte mdp-alerte--info">
@@ -68,11 +66,10 @@ import { readJwtDoitChangerMotDePasse, readStoredAccessToken } from '../../core/
         </button>
       </div>
     </section>
+    </div>
   `,
   styles: [`
-    .mdp { display: flex; flex-direction: column; gap: 14px; max-width: 520px; }
-    .mdp h1 { margin: 0; font-size: 1.1rem; }
-    .mdp-sous { margin: 6px 0 0; font-size: 0.85rem; color: var(--text-muted); }
+    .mdp { display: flex; flex-direction: column; gap: 14px; max-width: 560px; }
     .mdp-champ { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }
     .mdp-regles { margin: 0; font-size: 0.78rem; color: var(--text-muted); }
     .mdp-actions { display: flex; gap: 10px; }

@@ -1,5 +1,5 @@
 <div class="guide-page">
-  <app-kyntus-page-header title="Guide de l’application" [subtitle]="'Parcours pour le rôle ' + roleLabel()">
+  <app-kyntus-page-header fil="Aide › Guide de l’application" title="Guide de l’application" [subtitle]="'Parcours pour le rôle ' + roleLabel()">
     <div actions class="guide-actions">
       @if (my(); as m) {
         <span class="guide-progress" [class.guide-progress--done]="m.total > 0 && m.viewedCount === m.total">

@@ -1,8 +1,11 @@
 .ks-settings-page {
-  max-width: 720px;
+  /* v176 — en-tête pleine largeur comme les autres écrans ; réglages sur une colonne lisible */
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 28px 24px 48px;
+  padding: 24px clamp(16px, 3vw, 32px) 48px;
 }
+.ks-settings-page > app-kyntus-page-header { display: block; margin-bottom: 24px; }
+.ks-settings-page > .ks-settings-section { max-width: 820px; }
 
 /* v81 — en-tête en bandeau (maquette) : l'espace sous le bandeau remplace la marge du paragraphe. */
 .ks-settings-page-head { margin-bottom: 24px; }
