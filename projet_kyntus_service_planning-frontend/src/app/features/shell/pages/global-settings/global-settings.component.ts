@@ -14,6 +14,7 @@ import { DesktopPushService } from '../../../../core/notifications/desktop-push.
 import { NotificationEmailService } from '../../../../core/notifications/notification-email.service';
 import { KyntusToastService } from '../../../../shared/components/ui/kyntus-toast.service';
 import { Moon, Sun, Shield, ExternalLink, Bell, Mail } from 'lucide';
+import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kyntus-page-header.component';
 
 interface AdminLink {
   label: string;
@@ -38,7 +39,7 @@ const NOTIF_PREF_LABELS: { key: keyof KyntusNotificationPreferences; label: stri
 @Component({
   selector: 'app-global-settings',
   standalone: true,
-  imports: [RouterLink, LucideIconComponent, DatePipe],
+  imports: [RouterLink, LucideIconComponent, DatePipe, KyntusPageHeaderComponent],
   templateUrl: './global-settings.component.html',
   styleUrl: './global-settings.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

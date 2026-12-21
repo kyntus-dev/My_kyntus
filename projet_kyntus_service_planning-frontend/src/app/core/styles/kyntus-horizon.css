@@ -383,3 +383,8 @@ body.theme-dark .ks-content :is(.ky-btn-primary, .ku-btn--primary, .btn-primary,
 }
 /* Cartes de contenu des écrans refondus sans couleur choisie : marine discret par défaut. */
 .ks-content .kh-carte:not([data-couleur]) { --ky-accent: #3b6fb6; }
+
+/* v176 — Lot 3b : libellés d'indicateurs en écriture normale, comme les maquettes (plus de MAJUSCULES). */
+.ks-content :is(.kpi-label, .ky-kpi-label, .ku-kpi-label, .kh-kpi-label) {
+  text-transform: none; letter-spacing: 0; font-size: 0.8rem; font-weight: 600; color: var(--text-muted);
+}

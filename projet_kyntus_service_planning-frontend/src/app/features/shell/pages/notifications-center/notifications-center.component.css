@@ -1,8 +1,10 @@
 .ks-notif-center {
-  max-width: 920px;
+  /* v176 — pleine largeur comme les autres écrans ; en-tête commun */
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 28px 24px 48px;
+  padding: 24px clamp(16px, 3vw, 32px) 48px;
 }
+.ks-notif-center > app-kyntus-page-header { display: block; margin-bottom: 20px; }
 
 .ks-notif-center-head {
   display: flex;

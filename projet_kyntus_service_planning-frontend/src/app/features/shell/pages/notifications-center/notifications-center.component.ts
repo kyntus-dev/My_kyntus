@@ -11,6 +11,7 @@ import { LucideIconComponent } from '../../../../shared/lucide-icon.component';
 import { Bell, CheckCheck } from 'lucide';
 import { KyntusSessionService } from '../../../../core/session/kyntus-session.service';
 import { KyNotificationLigneComponent } from '../../../../shared/shell-controls/notification-ligne.component';
+import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kyntus-page-header.component';
 
 const SOURCE_LABELS: Record<KyntusNotificationSource, string> = {
   planning: 'Planning',
@@ -42,7 +43,7 @@ const ALL_FILTER_OPTIONS: { id: KyntusNotificationSource | 'all'; label: string 
 @Component({
   selector: 'app-notifications-center',
   standalone: true,
-  imports: [RouterLink, LucideIconComponent, KyNotificationLigneComponent],
+  imports: [RouterLink, LucideIconComponent, KyNotificationLigneComponent, KyntusPageHeaderComponent],
   templateUrl: './notifications-center.component.html',
   styleUrl: './notifications-center.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

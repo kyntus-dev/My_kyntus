@@ -1,16 +1,14 @@
 <div class="ks-notif-center">
-  <header class="ky-entete ks-notif-center-head">
-    <div>
-      <h1>Centre de notifications</h1>
-      <p>Toutes vos alertes My-Kyntus, regroupées au même endroit.</p>
-    </div>
-    <div class="ks-notif-center-actions">
-      <button type="button" class="ks-btn-secondary" (click)="markAllRead()">
+  <!-- v176 — En-tête commun (carte, fil d'Ariane) -->
+  <app-kyntus-page-header fil="Mon compte › Notifications" title="Centre de notifications"
+    subtitle="Toutes vos alertes My-Kyntus, regroupées au même endroit.">
+    <div actions>
+      <button type="button" class="ky-btn-secondary" (click)="markAllRead()">
         <app-lucide-icon [icon]="icons.markAll" className="w-4 h-4" />
         Tout marquer comme lu
       </button>
     </div>
-  </header>
+  </app-kyntus-page-header>
 
   <div class="ks-notif-filters">
     @for (opt of filterOptions(); track opt.id) {
