@@ -18,7 +18,7 @@ import { PlatformAccessService } from '../../../../core/platform-access/platform
   imports: [CommonModule, FormsModule, KyntusPageHeaderComponent],
   template: `
     <div class="ky-page-shell">
-      <app-kyntus-page-header
+      <app-kyntus-page-header fil="Congés et absences › Quotas par service"
         title="Quotas congés (cellules / services)"
         subtitle="Nombre max d’employés absents le même jour, par cellule et/ou par service. Superviseur : ses cellules ; chef de projet : tout son département ; RH : toute l’entreprise. Seuls les congés validés superviseur (en attente RH) et validés RH comptent.">
         <div actions>

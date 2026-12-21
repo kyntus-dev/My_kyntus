@@ -26,6 +26,7 @@ export const KY_HALO_CIBLES = [
   '.ku-hero',
   '.ky-entete',
   '.kyntus-dashboard-header',
+  '.pv-header',
   '.acc-tete-texte',
   '.kh-kpi',
   '.kh-carte',

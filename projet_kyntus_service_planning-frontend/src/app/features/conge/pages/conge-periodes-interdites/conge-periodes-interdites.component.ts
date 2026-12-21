@@ -27,7 +27,7 @@ type ScopeKind = 'General' | 'Department' | 'Pole' | 'Cellule' | 'Service';
   imports: [CommonModule, FormsModule, KyntusPageHeaderComponent, KyntusSelectSyncDirective],
   template: `
     <div class="ky-page-shell">
-      <app-kyntus-page-header
+      <app-kyntus-page-header fil="Congés et absences › Périodes interdites"
         title="Périodes interdites"
         subtitle="Mois où les demandes de congé sont refusées (chaque année). Config générale, puis exceptions par département, pôle, cellule ou service (le plus précis l’emporte).">
         <div actions>
