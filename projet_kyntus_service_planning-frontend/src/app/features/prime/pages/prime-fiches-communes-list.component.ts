@@ -106,6 +106,7 @@ function httpErrMessage(err: unknown): string {
         class="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-default bg-app/95 px-4 py-3 backdrop-blur-sm sm:px-6"
       >
         <div class="flex min-w-0 flex-1 flex-col gap-1">
+          <p class="ky-tr-ariane">Prime › Saisie de la partie commune</p>
           <h1 class="truncate text-lg font-bold tracking-tight text-primary sm:text-xl">
             Partie commune (RACC / SAV)
           </h1>

@@ -1,7 +1,9 @@
 <div class="max-w-4xl mx-auto space-y-6">
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <div class="ky-entete flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+    <p class="ky-tr-ariane">Documentation › Notifications</p>
     <div class="flex items-center gap-3">
-      <h2 class="text-xl font-bold text-primary">Notifications</h2>
+      <h1>Notifications</h1>
       @if (unreadCount() > 0) {
         <span
           class="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 text-xs font-bold border border-blue-500/30"
@@ -9,6 +11,7 @@
           {{ unreadCount() }} Non lues
         </span>
       }
+    </div>
     </div>
     <button
       type="button"
