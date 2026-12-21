@@ -67,6 +67,7 @@ function lineStatusLabel(status?: string | null): string {
       <div class="prime-page-shell">
         <div class="ky-entete flex flex-wrap justify-between items-start gap-4">
           <div>
+            <p class="ky-tr-ariane">Prime › Suivi des fiches de synthèse PRIME</p>
             <h1 class="prime-page-title">Suivi des fiches de synthèse PRIME</h1>
             <p class="prime-page-subtitle">
               Statut par périmètre et historique des actions. Pour approuver ou rejeter des lignes,

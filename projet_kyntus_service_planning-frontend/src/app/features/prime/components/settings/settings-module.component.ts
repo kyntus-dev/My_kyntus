@@ -42,6 +42,7 @@ const ROLE_LABEL: Record<Role, string> = {
   template: `
     <div class="max-w-4xl mx-auto space-y-8 p-8 min-h-full bg-app">
       <div class="ky-entete">
+        <p class="ky-tr-ariane">Prime › Paramètres</p>
         <h1 class="text-2xl font-semibold text-primary">Paramètres</h1>
         <p class="text-sm text-muted mt-1">Profil, notifications et préférences.</p>
       </div>

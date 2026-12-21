@@ -1,3 +1,4 @@
+import { messageHttpLisible } from '../../../shared/utils/message-erreur';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -396,7 +397,7 @@ export function parseParrainageApiError(error: unknown, fallback: string): strin
     const body = error.error as { error?: string } | string | null;
     if (body && typeof body === 'object' && typeof body.error === 'string') return body.error;
     if (typeof body === 'string' && body.trim()) return body;
-    if (error.message) return error.message;
+    return messageHttpLisible(error, fallback);
   }
   if (error instanceof Error) return error.message || fallback;
   return fallback;

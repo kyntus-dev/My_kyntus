@@ -30,6 +30,7 @@ import { primeValidationStatusShortLabel } from '../lib/prime-workflow-labels';
       <div class="prime-page-shell">
         <div class="ky-entete flex justify-between items-center">
           <div>
+            <p class="ky-tr-ariane">Prime › Historique des primes</p>
             <h1 class="prime-page-title">Historique des primes</h1>
             <p class="text-muted mt-1">Journal de toutes les primes traitées.</p>
           </div>

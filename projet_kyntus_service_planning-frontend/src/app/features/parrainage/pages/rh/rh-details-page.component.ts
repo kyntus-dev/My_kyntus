@@ -34,6 +34,7 @@ type ToastType = 'success' | 'error' | 'info';
       <div class="space-y-2">
         <div class="ky-entete flex flex-wrap items-center justify-between gap-3">
           <div>
+            <p class="ky-tr-ariane">Parrainage › Décision RH</p>
             <h1 class="prime-page-title">Décision RH</h1>
             <p class="text-sm text-muted mt-1">Validation uniquement depuis l'écran de détail.</p>
           </div>

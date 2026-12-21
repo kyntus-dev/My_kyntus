@@ -162,7 +162,7 @@ function isPreWorkflowSubmissionStatus(status: string): boolean {
     } @else {
       <div class="prime-page-shell">
         <!-- v86 — en-tête de la maquette : compteurs + actions existantes -->
-        <ky-tr-entete ariane="Primes" titre="Fiches à valider" [compteurs]="compteursTr()" (actualiser)="actualiserTr()"
+        <ky-tr-entete ariane="Prime" titre="Fiches à valider" [compteurs]="compteursTr()" (actualiser)="actualiserTr()"
                       sousTitre="Contrôlez puis approuvez ou rejetez les fiches qui attendent votre décision.">
           <button kyTrTexte type="button" (click)="goToValidationHistory()" class="ky-tr-btn" style="margin-top:8px">Consulter le suivi</button>
           @if (canBulkApprove()) {

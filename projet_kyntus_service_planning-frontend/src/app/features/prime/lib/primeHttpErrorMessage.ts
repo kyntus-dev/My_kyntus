@@ -1,3 +1,4 @@
+import { messageHttpLisible } from '../../../shared/utils/message-erreur';
 import { HttpErrorResponse } from '@angular/common/http';
 
 /** Message générique affiché si le chargement des fiches échoue. */
@@ -34,7 +35,7 @@ export function primeHttpErrorMessage(err: unknown, fallback = 'Erreur'): string
     if (err.status >= 500) {
       return `Erreur serveur (${err.status}). Réessayez ou contactez l’administrateur.`;
     }
-    if (err.message.trim()) return err.message;
+    return messageHttpLisible(err, fallback === 'Erreur' ? PRIME_USER_LOAD_ERROR : fallback);
   }
   if (err instanceof Error && err.message.trim()) return err.message;
   return fallback;

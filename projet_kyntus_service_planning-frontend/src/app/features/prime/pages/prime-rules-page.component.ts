@@ -30,6 +30,7 @@ import type { Department, PrimeRule, PrimeType } from '../models';
       <div class="prime-page-shell">
         <div class="ky-entete flex justify-between items-center">
           <div>
+            <p class="ky-tr-ariane">Prime › Règles de prime</p>
             <h1 class="prime-page-title">Règles de prime</h1>
             <p class="text-muted mt-1">Configurer la logique et les conditions des primes.</p>
           </div>

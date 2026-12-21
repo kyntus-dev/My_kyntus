@@ -57,6 +57,7 @@ function mapRoleForApi(role: string): string {
       <div class="prime-page-shell">
         <div class="ky-entete flex flex-wrap justify-between items-start gap-4">
           <div>
+            <p class="ky-tr-ariane">Prime › Historique des validations</p>
             <h1 class="prime-page-title">Historique des validations</h1>
             <p class="prime-page-subtitle">
               Consultez les soumissions, approbations et rejets de chaque fiche. Pour prendre une décision, ouvrez

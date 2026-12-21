@@ -38,6 +38,7 @@ echarts.use([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
     } @else {
       <div class="prime-page-shell">
         <div class="ky-entete">
+          <p class="ky-tr-ariane">Prime › Mon espace</p>
           <h1 class="text-3xl font-bold text-primary">Bonjour, {{ user().firstName }}</h1>
           <p class="text-muted mt-1">
             Votre espace PRIME personnel — consultation seule, centré sur vos résultats.

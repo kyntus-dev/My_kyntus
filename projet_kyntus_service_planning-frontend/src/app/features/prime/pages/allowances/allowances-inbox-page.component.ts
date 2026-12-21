@@ -34,7 +34,7 @@ import {
     <!-- v86 — File de validation des primes : écran de traitement de la maquette. Mêmes appels, mêmes droits. -->
     <app-allowance-reject-dialog />
     <div class="prime-page-shell ky-tr-page">
-      <ky-tr-entete ariane="Primes Support" [titre]="pageTitle()" [sousTitre]="pageSubtitle()"
+      <ky-tr-entete ariane="Prime › Primes Support" [titre]="pageTitle()" [sousTitre]="pageSubtitle()"
                     [compteurs]="compteurs()" (actualiser)="load()"></ky-tr-entete>
       @if (error()) {
         <div class="ky-alert ky-alert-error">{{ error() }}</div>

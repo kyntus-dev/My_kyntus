@@ -1,3 +1,4 @@
+import { messageHttpLisible } from '../../../shared/utils/message-erreur';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -49,6 +50,7 @@ import { toPreviewStoredTemplate, type StoredPrimeTemplate } from '../models/pri
     <div class="flex flex-col min-h-0 p-3 sm:p-4 xl:p-5 space-y-6 w-full max-w-none pb-16">
       @if (!embeddedInShell) {
       <div class="ky-entete">
+        <p class="ky-tr-ariane">Prime › Importer une fiche remplie</p>
         <h1 class="text-xl font-bold tracking-tight text-primary sm:text-2xl">
           Importer une fiche remplie
         </h1>
@@ -604,7 +606,7 @@ export class PrimeFicheImportComponent implements OnInit {
     if (err instanceof HttpErrorResponse) {
       const b = err.error as { error?: string } | undefined;
       if (b?.error) return b.error;
-      return err.message;
+      return messageHttpLisible(err, 'Erreur inattendue.');
     }
     return err instanceof Error ? err.message : 'Erreur inattendue.';
   }

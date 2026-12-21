@@ -42,6 +42,7 @@ function friendlyPeriod(period: string): string {
     <div class="prime-page-shell space-y-6">
       <header class="ky-entete flex flex-wrap items-end justify-between gap-3">
         <div>
+          <p class="ky-tr-ariane">Prime › Tableau de bord superviseur</p>
           <h1 class="prime-page-title">Tableau de bord superviseur</h1>
           <p class="mt-1 text-sm text-muted">
             Suivi du mois {{ friendlyPeriod(scope.period()) }} — une action principale pour continuer.

@@ -23,6 +23,7 @@ import { sortMembersByPriority } from '../../lib/allowance-treatment-status';
     <div class="progress-page">
       <header class="ky-entete progress-page__header">
         <div>
+          <p class="ky-tr-ariane">Prime › Avancement de traitement</p>
           <h1 class="progress-page__title">Avancement de traitement</h1>
           <p class="progress-page__subtitle">Suivi collaborateur par collaborateur pour la période sélectionnée</p>
         </div>

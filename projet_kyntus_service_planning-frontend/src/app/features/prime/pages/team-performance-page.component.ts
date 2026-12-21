@@ -52,6 +52,7 @@ echarts.use([LineChart, BarChart, GridComponent, TooltipComponent, LegendCompone
       <div class="prime-page-shell">
         <div class="ky-entete flex justify-between items-center">
           <div>
+            <p class="ky-tr-ariane">Prime › Performance service</p>
             <h1 class="prime-page-title">Performance service</h1>
             <p class="prime-page-subtitle">
               Synthèse des fiches PRIME et montants pour votre périmètre (pas de tâches externes / ticketing).

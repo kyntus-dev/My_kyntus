@@ -37,6 +37,7 @@ echarts.use([LineChart, BarChart, GridComponent, TooltipComponent, CanvasRendere
       <div class="prime-page-shell space-y-8">
         <div class="ky-entete flex justify-between items-end">
           <div>
+            <p class="ky-tr-ariane">Prime › {{ dashboardTitle() }}</p>
             <h1 class="prime-page-title">
               {{ dashboardTitle() }}
             </h1>

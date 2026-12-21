@@ -9,5 +9,5 @@
 .team-table-card { padding: 0; overflow: hidden; }
 .team-table-wrapper { overflow-x: auto; }
 .team-state { padding: 16px; color: var(--text-muted); }
-.team-state--error { color: var(--danger-text, #b91c1c); }
+.team-state--error { color: var(--danger-text, #b93a20); }
 @media (max-width: 640px) { .team-filters label { flex: 1 1 100%; } }

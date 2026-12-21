@@ -1,3 +1,4 @@
+import { messageHttpLisible } from '../../../shared/utils/message-erreur';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -90,7 +91,7 @@ function httpErrMessage(err: unknown): string {
   if (err instanceof HttpErrorResponse) {
     const b = err.error as { error?: string } | undefined;
     if (b?.error) return b.error;
-    return err.message;
+    return messageHttpLisible(err, 'Erreur inattendue.');
   }
   return err instanceof Error ? err.message : 'Erreur inattendue.';
 }

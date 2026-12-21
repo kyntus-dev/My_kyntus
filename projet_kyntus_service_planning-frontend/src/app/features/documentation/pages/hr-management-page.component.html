@@ -4,7 +4,7 @@
 -->
 @if (role$ | async; as role) {
   <div class="ky-tr-page">
-    <ky-tr-entete ariane="Documents" titre="File des demandes RH"
+    <ky-tr-entete ariane="Documentation" titre="File des demandes RH"
                   sousTitre="Toutes les demandes non encore générées, y compris les nouvelles demandes à traiter."
                   [compteurs]="compteurs(role)" (actualiser)="reloadQueue()">
       <button type="button" class="ky-tr-btn" style="align-self:center;height:40px" (click)="goGeneratedHistory()">Historique des documents</button>

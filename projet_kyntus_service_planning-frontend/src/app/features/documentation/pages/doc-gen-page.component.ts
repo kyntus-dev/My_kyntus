@@ -1,3 +1,4 @@
+import { messageHttpLisible } from '../../../shared/utils/message-erreur';
 ﻿import { CommonModule } from '@angular/common';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -1096,7 +1097,7 @@ export class DocGenPageComponent implements OnInit, OnDestroy {
       if (body && typeof body === 'object' && 'message' in body) {
         return String((body as { message?: string }).message);
       }
-      return e.message || 'Action refusée par le serveur.';
+      return messageHttpLisible(e, 'Action refusée par le serveur.');
     }
     return 'Erreur réseau ou serveur.';
   }

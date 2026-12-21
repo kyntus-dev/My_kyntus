@@ -1,5 +1,6 @@
 @if (role$ | async; as role) {
   @if (displayRole(role)) {
+    <app-kyntus-page-header fil="Documentation › Tableau de bord" title="Documentation" [subtitle]="sousTitre(role)" />
     @if (dashboardComponent(); as comp) {
       <ng-container *ngComponentOutlet="comp; inputs: dashboardInputs()" />
     } @else {

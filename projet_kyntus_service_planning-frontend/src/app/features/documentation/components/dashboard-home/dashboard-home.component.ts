@@ -5,6 +5,7 @@ import { Subscription } from 'rxjs';
 
 import type { DocumentationRole } from '../../interfaces/documentation-role';
 import { DocumentationNavigationService } from '../../services/documentation-navigation.service';
+import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kyntus-page-header.component';
 
 type DashboardLoader = () => Promise<Type<unknown>>;
 
@@ -24,7 +25,7 @@ const DASHBOARD_LOADERS: Partial<Record<DocumentationRole, DashboardLoader>> = {
 @Component({
   selector: 'app-dashboard-home',
   standalone: true,
-  imports: [CommonModule, NgComponentOutlet],
+  imports: [CommonModule, NgComponentOutlet, KyntusPageHeaderComponent],
   templateUrl: './dashboard-home.component.html',
 })
 export class DashboardHomeComponent implements OnInit, OnDestroy {
@@ -47,6 +48,19 @@ export class DashboardHomeComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
+  }
+
+  /** v178 — Sous-titre de l'en-tête commun, selon le tableau de bord affiché pour le rôle. */
+  sousTitre(role: DocumentationRole): string {
+    switch (role) {
+      case 'Pilote': return 'Vos documents et vos demandes en un coup d’œil.';
+      case 'Coach':
+      case 'Manager': return 'Documents et demandes de votre équipe.';
+      case 'RH': return 'Demandes de documents à traiter et documents générés.';
+      case 'RP': return 'Documents et demandes de votre périmètre.';
+      case 'Admin': return 'Configuration du module et utilisation des documents.';
+      default: return '';
+    }
   }
 
   displayRole(role: DocumentationRole | null): role is DocumentationRole {

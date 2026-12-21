@@ -23,7 +23,7 @@
 
 .fr-onglets button.actif {
   color: var(--text-primary);
-  border-bottom-color: var(--soft-blue, #3b82f6);
+  border-bottom-color: var(--soft-blue, #3b6fb6);
 }
 
 .card {
@@ -111,8 +111,8 @@
 }
 
 .fr-alert--error {
-  background: color-mix(in srgb, var(--danger, #dc2626) 9%, var(--bg-card));
-  border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 35%, var(--border-color));
+  background: color-mix(in srgb, var(--danger, #e0482a) 9%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--danger, #e0482a) 35%, var(--border-color));
   color: var(--text-primary);
 }
 
@@ -153,15 +153,15 @@
   color: var(--text-muted);
 }
 
-.fr-stat--ok { border-color: color-mix(in srgb, var(--success, #16a34a) 35%, var(--border-color)); }
+.fr-stat--ok { border-color: color-mix(in srgb, var(--success, #0d9488) 35%, var(--border-color)); }
 .fr-stat--info { border-color: color-mix(in srgb, var(--soft-blue) 45%, var(--border-color)); }
 .fr-stat--warn {
   border-color: color-mix(in srgb, var(--warning) 40%, var(--border-color));
   background: color-mix(in srgb, var(--warning) 5%, var(--bg-card));
 }
 .fr-stat--error {
-  border-color: color-mix(in srgb, var(--danger, #dc2626) 35%, var(--border-color));
-  background: color-mix(in srgb, var(--danger, #dc2626) 4%, var(--bg-card));
+  border-color: color-mix(in srgb, var(--danger, #e0482a) 35%, var(--border-color));
+  background: color-mix(in srgb, var(--danger, #e0482a) 4%, var(--bg-card));
 }
 
 /* ── Colonnes ── */
@@ -194,7 +194,7 @@
   border: 1px solid var(--border-color);
 }
 
-.fr-col--ok { background: color-mix(in srgb, var(--success, #16a34a) 8%, var(--bg-card)); }
+.fr-col--ok { background: color-mix(in srgb, var(--success, #0d9488) 8%, var(--bg-card)); }
 .fr-col--manque { background: color-mix(in srgb, var(--warning) 12%, var(--bg-card)); }
 
 /* ── Filtres ── */
@@ -293,7 +293,7 @@
 }
 
 .fr-row--conflit td {
-  background: color-mix(in srgb, var(--danger, #dc2626) 6%, transparent);
+  background: color-mix(in srgb, var(--danger, #e0482a) 6%, transparent);
 }
 
 .name {
@@ -320,7 +320,7 @@
   font: inherit;
   font-size: 0.84rem;
   font-weight: 600;
-  color: var(--soft-blue, #2563eb);
+  color: var(--soft-blue, #3b6fb6);
   cursor: pointer;
   text-decoration: underline;
 }
@@ -339,7 +339,7 @@
 .fr-badge--identifie,
 .fr-res--mis-a-jour,
 .fr-res--cree,
-.fr-res--desactive { background: color-mix(in srgb, var(--success, #16a34a) 13%, var(--bg-card)); }
+.fr-res--desactive { background: color-mix(in srgb, var(--success, #0d9488) 13%, var(--bg-card)); }
 .fr-badge--nouveau { background: color-mix(in srgb, var(--soft-blue) 16%, var(--bg-card)); }
 .fr-badge--a-verifier,
 .fr-badge--ambigu { background: color-mix(in srgb, var(--warning) 18%, var(--bg-card)); }
@@ -348,7 +348,7 @@
 .fr-badge--ignore,
 .fr-res--ignore,
 .fr-res--sans-changement { background: color-mix(in srgb, var(--text-muted) 10%, var(--bg-card)); }
-.fr-res--erreur { background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-card)); }
+.fr-res--erreur { background: color-mix(in srgb, var(--danger, #e0482a) 14%, var(--bg-card)); }
 
 .fr-controles {
   display: flex;
@@ -368,7 +368,7 @@
 }
 
 .fr-tag--warn { background: color-mix(in srgb, var(--warning) 16%, var(--bg-card)); }
-.fr-tag--error { background: color-mix(in srgb, var(--danger, #dc2626) 12%, var(--bg-card)); }
+.fr-tag--error { background: color-mix(in srgb, var(--danger, #e0482a) 12%, var(--bg-card)); }
 
 .fr-detail td {
   background: color-mix(in srgb, var(--soft-blue) 4%, var(--bg-card));
@@ -483,7 +483,7 @@
 }
 
 .txt-warn { color: var(--warning-text, #b45309); }
-.txt-error { color: var(--danger, #dc2626); font-size: 0.82rem; }
+.txt-error { color: var(--danger, #e0482a); font-size: 0.82rem; }
 
 .btn-sm {
   padding: 0.3rem 0.6rem;
@@ -501,6 +501,6 @@
 
 .fr-progression-barre {
   height: 100%;
-  background: var(--soft-blue, #3b82f6);
+  background: var(--soft-blue, #3b6fb6);
   transition: width 0.4s ease;
 }

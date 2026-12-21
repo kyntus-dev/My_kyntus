@@ -20,6 +20,7 @@ import { ParrainageNavService, ParrainageView } from '../../state/parrainage-nav
       <section class="flex-1 space-y-6">
         <div class="ky-entete flex flex-col md:flex-row md:items-start md:justify-between gap-4">
           <div>
+            <p class="ky-tr-ariane">Parrainage › Centre opérationnel</p>
             <h1 class="prime-page-title flex items-center gap-2">
               <app-lucide-icon [icon]="activityIcon" className="w-7 h-7 text-blue-500" />
               Centre opérationnel

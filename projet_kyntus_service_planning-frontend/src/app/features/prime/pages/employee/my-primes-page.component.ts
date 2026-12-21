@@ -35,6 +35,7 @@ import { RoleService } from '../../state/role.service';
       <div class="prime-page-shell">
         <div class="ky-entete flex items-start justify-between">
           <div>
+            <p class="ky-tr-ariane">Prime › Mes primes</p>
             <h1 class="text-3xl font-bold text-primary">Mes primes</h1>
             <p class="text-muted mt-1">Fiche de prime et suivi du paiement par période.</p>
           </div>
