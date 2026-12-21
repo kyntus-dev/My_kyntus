@@ -450,6 +450,9 @@ public sealed class PresenceService(
                 var pauseOk = saisie?.RetardPauseAutorise ?? false;
                 var hs = PresenceRegles.HeuresSupplementaires(
                     j.Jour, j.Statut, code, j.Planning, j.PauseAutoriseeMinutes, j.ProductionPrevueMinutes, j.Pointages);
+                // v184 : le pointage ne compte plus les retards autorisés ; le tableau garde les minutes d'origine.
+                var retardEntreeBrut = j.RetardEntreeMinutes + j.RetardEntreeAutoriseMinutes;
+                var retardPauseBrut = j.RetardPauseMinutes + j.RetardPauseAutoriseMinutes;
                 return new PresenceJourDto(
                     j.Jour,
                     code,
@@ -460,13 +463,13 @@ public sealed class PresenceService(
                     j.Arrivee,
                     j.Depart,
                     j.Pointages,
-                    j.RetardEntreeMinutes,
-                    j.RetardPauseMinutes,
+                    retardEntreeBrut,
+                    retardPauseBrut,
                     entreeOk,
                     pauseOk,
                     saisie?.MotifAutorisation,
-                    PresenceRegles.RetardRetenu(code, j.RetardEntreeMinutes, j.RetardPauseMinutes, entreeOk, pauseOk),
-                    PresenceRegles.RetardAutorise(code, j.RetardEntreeMinutes, j.RetardPauseMinutes, entreeOk, pauseOk),
+                    PresenceRegles.RetardRetenu(code, retardEntreeBrut, retardPauseBrut, entreeOk, pauseOk),
+                    PresenceRegles.RetardAutorise(code, retardEntreeBrut, retardPauseBrut, entreeOk, pauseOk),
                     j.Statut == PointageJourStatuts.PointageManquant,
                     saisie?.Commentaire,
                     saisie?.UpdatedByNom,

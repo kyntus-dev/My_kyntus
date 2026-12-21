@@ -3,8 +3,10 @@ using Planning.Domain.Entities;
 
 namespace Planning.Application.PlanningIt;
 
-/// <summary>Case d'un jour. <see cref="Ferie"/> (v31) : nom du jour férié français, sinon null.</summary>
-public sealed record PlanningItJourDto(DateOnly Jour, string? Statut, string? Arrivee, DateTime? UpdatedAt, string? ModifiePar, string? Ferie = null);
+/// <summary>Case d'un jour. <see cref="Ferie"/> (v31) : nom du jour férié français, sinon null.
+/// <see cref="Absence"/> (v184) : absence du jour (« AM », « CP »…) saisie au tableau de présence ou congé validé.</summary>
+public sealed record PlanningItJourDto(DateOnly Jour, string? Statut, string? Arrivee, DateTime? UpdatedAt, string? ModifiePar,
+    string? Ferie = null, string? Absence = null);
 
 public sealed record PlanningItMembreDto(
     int UserId,

@@ -239,6 +239,12 @@ export class MesPlanningsComponent implements OnInit, OnDestroy {
     return 'cell-work';
   }
 
+  /** v184 — Début de la pause (« 12:30 »), affiché sous les horaires du jour. */
+  pauseDe(d: DayAssignment): string | null {
+    const b = (d.breakTime ?? '').trim();
+    return /^\d{1,2}:\d{2}/.test(b) ? b.slice(0, b.indexOf(':') + 3).padStart(5, '0') : null;
+  }
+
   cellLabel(d: DayAssignment): string {
     if (d.isHoliday) return d.holidayName || 'Férié';
     if (d.isOnLeave) // v62 : libellé lisible (« Arrêt maladie »…), aussi pour les motifs saisis dans Présence.

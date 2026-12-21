@@ -650,10 +650,13 @@ public sealed class PlanningEncadrementService(
             // v151 : un congé validé ou un motif d'absence saisi dans Présence (arrêt maladie…) après la
             // génération s'affiche en congé ce jour-là, sans toucher au planning enregistré.
             var absents = await AbsencesAsync(ids, lundi, ct);
+            // v184 : un jour de repos (samedi non travaillé…) reste « Repos » : l'absence n'y compte pas.
             cases = cases.Select(c => absents.Contains((c.UserId, c.Jour)) && c.Statut != EncadrementStatuts.Conge
+                                      && c.Statut != EncadrementStatuts.Repos
                 ? c with { HoraireId = null, Statut = EncadrementStatuts.Conge }
                 : c).ToList();
-            foreach (var a in absents) heures.Remove(a);
+            foreach (var a in absents.Where(a => cases.Any(c => c.UserId == a.UserId && c.Jour == a.Jour && c.Statut == EncadrementStatuts.Conge)))
+                heures.Remove(a);
             precedents = (await HistoriqueAsync(pole, lundi, horaires, ids, ct)).ToDictionary(h => h.UserId, h => h.HorairePrecedent);
         }
         return Composer(pole, lundi, planning?.Statut, horaires, await HorairesDtoAsync(pole, ct), membres, cases, heures, precedents,

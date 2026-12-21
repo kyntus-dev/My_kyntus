@@ -267,7 +267,9 @@ public static class PointageCalculator
         int toleranceMinutes = 5,
         int doubleBadgeSecondes = 120,
         int pauseParDefautMinutes = 60,
-        bool retardArriveeCompte = true)
+        bool retardArriveeCompte = true,
+        // v184 — Retard au retour de pause autorisé par un responsable (tableau de présence) : non compté.
+        bool retardPauseCompte = true)
     {
         var pointages = FusionnerDoublesBadgeages(pointagesBruts, doubleBadgeSecondes);
         var heures = pointages.Select(TimeOnly.FromDateTime).ToList();
@@ -359,7 +361,7 @@ public static class PointageCalculator
             if (!jourTravaille)
                 return Result(PointageJourStatuts.SansPlanning, pauseMinutes, production: production);
             // Sans heure d'arrivée : pas de retard d'arrivée, mais le dépassement de pause compte.
-            var retardPauseSeul = RetardAvecTolerance(pauseMinutes - pauseAutorisee, toleranceMinutes);
+            var retardPauseSeul = retardPauseCompte ? RetardAvecTolerance(pauseMinutes - pauseAutorisee, toleranceMinutes) : 0;
             return Result(
                 retardPauseSeul > 0 ? PointageJourStatuts.Retard : PointageJourStatuts.SansPlanning,
                 pauseMinutes,
@@ -373,7 +375,7 @@ public static class PointageCalculator
         // le retard d'arrivée n'est pas compté. Le dépassement de pause, lui, ne dépend pas du planning.
         if (retardEntree <= toleranceMinutes || !retardArriveeCompte)
             retardEntree = 0;
-        var retardPause = RetardAvecTolerance(pauseMinutes - pauseAutorisee, toleranceMinutes);
+        var retardPause = retardPauseCompte ? RetardAvecTolerance(pauseMinutes - pauseAutorisee, toleranceMinutes) : 0;
 
         return Result(
             retardEntree + retardPause > 0 ? PointageJourStatuts.Retard : PointageJourStatuts.AHeure,

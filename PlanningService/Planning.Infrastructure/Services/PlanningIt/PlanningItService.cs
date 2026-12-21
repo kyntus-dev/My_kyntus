@@ -3,6 +3,8 @@ using Kyntus.Messaging.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Planning.Application.PlanningIt;
 using Planning.Application.Pointage;
+using Planning.Application.Presence;
+using Planning.Domain.Enums;
 using Planning.Domain.Entities;
 using Planning.Infrastructure.Persistence;
 
@@ -60,6 +62,8 @@ public sealed class PlanningItService(AppDbContext db, IPointageQueryService? po
         var auteurs = await db.Users.AsNoTracking().Where(u => auteurIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => $"{u.FirstName} {u.LastName}".Trim(), ct);
         var parCle = horaires.ToDictionary(h => (h.UserId, h.Jour));
+        // v184 — Absences (motif saisi au tableau de présence, sinon congé validé) affichées sur la case.
+        var absences = await AbsencesAsync(ids, du, au, parCle, ct);
 
         var lignes = membres
             .OrderByDescending(m => m.Id == viewerUserId)
@@ -75,15 +79,46 @@ public sealed class PlanningItService(AppDbContext db, IPointageQueryService? po
                     var d = du.AddDays(i);
                     // v31 : jours fériés français affichés d'office (une saisie reste possible).
                     var ferie = JoursFeries.Nom(d);
+                    var absence = absences.GetValueOrDefault((m.Id, d));
                     return parCle.TryGetValue((m.Id, d), out var h)
                         ? new PlanningItJourDto(d, h.Statut, h.Arrivee?.ToString("HH:mm", CultureInfo.InvariantCulture), h.UpdatedAt,
-                            h.UpdatedBy is int by ? auteurs.GetValueOrDefault(by) : null, ferie)
-                        : new PlanningItJourDto(d, null, null, null, null, ferie);
+                            h.UpdatedBy is int by ? auteurs.GetValueOrDefault(by) : null, ferie, absence)
+                        : new PlanningItJourDto(d, null, null, null, null, ferie, absence);
                 }).ToList(),
                 commentaires.GetValueOrDefault(m.Id)))
             .ToList();
 
         return new PlanningItSemaineDto(du, au, droits.ModifierTout, DateTime.UtcNow, lignes);
+    }
+
+    /// <summary>
+    /// v184 — Code d'absence par membre et par jour : motif saisi au tableau de présence (prioritaire), sinon congé
+    /// validé. Un samedi ou un dimanche non travaillé et un férié n'en portent pas (règle v178).
+    /// </summary>
+    private async Task<Dictionary<(int UserId, DateOnly Jour), string>> AbsencesAsync(
+        List<int> ids, DateOnly du, DateOnly au, IReadOnlyDictionary<(int, DateOnly), PlanningItHoraire> saisies, CancellationToken ct)
+    {
+        var res = new Dictionary<(int, DateOnly), string>();
+        var saisis = await db.PresenceJours.AsNoTracking()
+            .Where(p => ids.Contains(p.UserId) && p.Jour >= du && p.Jour <= au && p.Code != null && !p.AbsencePartielle)
+            .Select(p => new { p.UserId, p.Jour, p.Code })
+            .ToListAsync(ct);
+        var valides = await db.Conges.AsNoTracking()
+            .Where(c => ids.Contains(c.UserId) && c.Status == CongeStatus.Approved && c.StartDate <= au && c.EndDate >= du)
+            .Select(c => new { c.UserId, c.StartDate, c.EndDate, c.AbsenceType })
+            .ToListAsync(ct);
+        bool Compte(int userId, DateOnly jour, AbsenceType type) =>
+            CongeJours.Compte(type, jour,
+                saisies.TryGetValue((userId, jour), out var h) && h.Statut == PlanningItStatuts.Travail,
+                JoursFeries.Nom(jour) is not null);
+        foreach (var c in valides)
+            for (var d = c.StartDate < du ? du : c.StartDate; d <= c.EndDate && d <= au; d = d.AddDays(1))
+                if (Compte(c.UserId, d, c.AbsenceType))
+                    res[(c.UserId, d)] = PresenceCodes.DepuisConge(c.AbsenceType);
+        foreach (var p in saisis)
+            if (PresenceCodes.VersAbsenceType(p.Code) is AbsenceType type && Compte(p.UserId, p.Jour, type))
+                res[(p.UserId, p.Jour)] = p.Code!.Trim().ToUpperInvariant();
+        return res;
     }
 
     public async Task SaisirAsync(int? viewerUserId, PlanningItDroits droits, PlanningItCaseRequest request, CancellationToken ct = default)

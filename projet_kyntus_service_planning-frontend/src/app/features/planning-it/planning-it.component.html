@@ -56,6 +56,7 @@
         <span><i class="pit-lg pit-lg--travail"></i>Heure d’arrivée</span>
         <span><i class="pit-lg pit-lg--repos"></i>Repos</span>
         <span><i class="pit-lg pit-lg--conge"></i>Congé</span>
+        <span><b class="pit-abs pit-abs--legende">AM</b>Absence saisie (présence) ou congé validé</span>
         <span><i class="pit-lg pit-lg--recup"></i>Récup (déduite des heures sup.)</span>
         <span><i class="pit-lg pit-lg--ferie"></i>Férié (calendrier français, d’office)</span>
         <span><i class="pit-lg pit-lg--flash"></i>Modifié à l’instant par un collègue</span>
@@ -109,6 +110,7 @@
                       } @else {
                         <span class="pit-ro">{{ libelle(j) || '—' }}</span>
                       }
+                      @if (j.absence) { <small class="pit-abs" title="Absence (tableau de présence ou congé validé)">{{ j.absence }}</small> }
                     </td>
                   }
                   <td class="pit-com">

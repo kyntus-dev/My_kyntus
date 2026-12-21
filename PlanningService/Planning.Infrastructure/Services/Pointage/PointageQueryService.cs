@@ -412,8 +412,18 @@ public sealed class PointageQueryService(
             .Where(c => userIds.Contains(c.UserId) && c.Status == CongeStatus.Approved && c.StartDate <= au && c.EndDate >= du)
             .Select(c => new { c.UserId, c.StartDate, c.EndDate, c.AbsenceType })
             .ToListAsync(ct);
+        // v184 — Motifs d'absence saisis au tableau de présence (arrêt maladie, absence…) : pris en compte au pointage
+        // comme un congé validé, aussi pour l'encadrement et l'équipe IT (sans ligne de planning des pilotes).
+        var saisis = (await PresenceAbsencesPlanning.CongesVirtuelsAsync(db, userIds, du, au, ct))
+            .Select(c => new { c.UserId, c.StartDate, c.EndDate, c.AbsenceType });
 
-        var congesParUser = conges.GroupBy(c => c.UserId).ToDictionary(g => g.Key, g => g.ToList());
+        var congesParUser = conges.Concat(saisis).GroupBy(c => c.UserId).ToDictionary(g => g.Key, g => g.ToList());
+        // v184 — Retards autorisés au tableau de présence (arrivée, retour de pause) : non comptés au pointage non plus.
+        var autorises = (await db.PresenceJours.AsNoTracking()
+                .Where(p => userIds.Contains(p.UserId) && p.Jour >= du && p.Jour <= au && (p.RetardAutorise || p.RetardPauseAutorise))
+                .Select(p => new { p.UserId, p.Jour, p.RetardAutorise, p.RetardPauseAutorise })
+                .ToListAsync(ct))
+            .ToDictionary(p => (p.UserId, p.Jour), p => (Entree: p.RetardAutorise, Pause: p.RetardPauseAutorise));
 
         // v44 : production prévue = choix du jour dans « Heure de sortie » (07h40 ou 08h40), sinon l'horaire
         // de base du compte ; elle remplace celle du planning ou du régime (plus de 07h40 imposé le vendredi).
@@ -520,11 +530,22 @@ public sealed class PointageQueryService(
                                                && communication.TryGetValue((user.Id, jour), out var com)
                     ? com
                     : (true, null);
+                var autorise = autorises.GetValueOrDefault((user.Id, jour));
                 var r = PointageCalculator.CalculerJour(
                     jour, fusionnes, planning, today, O.ToleranceMinutes, 0,
                     O.PauseSelonShift ? O.PauseParDefautMinutes : O.PauseAutoriseeMinutes,
-                    retardCompte);
-                jours.Add(ToDto(r, planning?.Libelle, planning?.Source, !retardCompte, envoyeLe, jourPlanifie));
+                    retardCompte && !autorise.Entree,
+                    retardPauseCompte: !autorise.Pause);
+                var (entreeAutorisee, pauseAutorisee) = (0, 0);
+                if (autorise.Entree || autorise.Pause)
+                {
+                    var brut = PointageCalculator.CalculerJour(
+                        jour, fusionnes, planning, today, O.ToleranceMinutes, 0,
+                        O.PauseSelonShift ? O.PauseParDefautMinutes : O.PauseAutoriseeMinutes,
+                        retardCompte);
+                    (entreeAutorisee, pauseAutorisee) = (brut.RetardEntreeMinutes - r.RetardEntreeMinutes, brut.RetardPauseMinutes - r.RetardPauseMinutes);
+                }
+                jours.Add(ToDto(r, planning?.Libelle, planning?.Source, !retardCompte, envoyeLe, jourPlanifie, entreeAutorisee, pauseAutorisee));
             }
 
             var totaux = PointageCalculator.Totaliser(jours.Select(FromDto));
@@ -623,7 +644,8 @@ public sealed class PointageQueryService(
     }
 
     private static PointageJourDto ToDto(PointageJourResult r, string? libelle, string? source,
-        bool retardArriveeNonCompte = false, DateTime? planningEnvoyeLe = null, bool jourPlanifie = true) =>
+        bool retardArriveeNonCompte = false, DateTime? planningEnvoyeLe = null, bool jourPlanifie = true,
+        int retardEntreeAutorise = 0, int retardPauseAutorise = 0) =>
         new(
             r.Jour,
             r.Statut,
@@ -647,7 +669,9 @@ public sealed class PointageQueryService(
             r.ProductionPointeeMinutes,
             retardArriveeNonCompte,
             planningEnvoyeLe,
-            jourPlanifie);
+            jourPlanifie,
+            retardEntreeAutorise,
+            retardPauseAutorise);
 
     private static PointageJourResult FromDto(PointageJourDto d) =>
         new(d.Jour, d.Statut, null, d.PauseAutoriseeMinutes, null, null, [], d.PauseMinutes, d.RetardEntreeMinutes, d.RetardPauseMinutes,

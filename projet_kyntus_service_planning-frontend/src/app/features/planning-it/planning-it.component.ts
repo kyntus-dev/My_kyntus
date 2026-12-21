@@ -155,7 +155,8 @@ export class PlanningItComponent implements OnInit {
   }
 
   titre(m: PlanningItMembreDto, j: PlanningItJourDto): string {
-    const base = `${m.collaborateur} — ${enteteJour(j.jour).jour} ${enteteJour(j.jour).date}${j.ferie ? ` (férié : ${j.ferie})` : ''}`;
+    const base = `${m.collaborateur} — ${enteteJour(j.jour).jour} ${enteteJour(j.jour).date}${j.ferie ? ` (férié : ${j.ferie})` : ''}`
+      + (j.absence ? `\nAbsence : ${j.absence}` : '');
     if (!j.updatedAt) return base;
     const quand = new Date(j.updatedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
     return `${base}\nModifié le ${quand}${j.modifiePar ? ' par ' + j.modifiePar : ''}`;

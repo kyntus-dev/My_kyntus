@@ -266,3 +266,11 @@
 .mp-btn-primary { background: var(--text-primary); color: #fff; }
 .mp-btn-secondary { background: var(--bg-input); color: var(--text-primary); }
 .req { color: var(--danger-text); }
+
+/* v184 — Heure de pause sous les horaires du jour. */
+.mp-day-break {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
