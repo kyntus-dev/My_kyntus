@@ -87,7 +87,11 @@
 }
 .pcr-approve { background: var(--success-bg); color: var(--success-text); }
 .pcr-reject { background: var(--danger-bg); color: var(--danger-text); }
-.pcr-error { color: var(--danger-text); margin-bottom: 8px; }
+.pcr-error {
+  /* v177 — message d'erreur en bandeau, comme les autres écrans */
+  margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--danger-border); border-radius: 12px;
+  background: var(--danger-bg); color: var(--danger-text); font-size: 0.84rem;
+}
 .pcr-toast {
   position: fixed;
   top: 1rem;

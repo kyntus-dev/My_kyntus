@@ -84,6 +84,7 @@ body .ks-content .kyntus-page-header,
 body .ks-content .ku-hero,
 body .ks-content .ky-entete,
 body .ks-content .kyntus-dashboard-header,
+body .ks-content .pv-header,
 body.theme-light .ks-content header.ku-hero:not(.kyntus-page-header),
 body.theme-light .ks-content header.ky-entete:not(.kyntus-page-header) {
   padding: 20px 24px !important;
@@ -94,10 +95,10 @@ body.theme-light .ks-content header.ky-entete:not(.kyntus-page-header) {
   box-shadow: var(--kh-ombre) !important;
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
-body.theme-dark .ks-content :is(.kyntus-page-header, .ku-hero, .ky-entete, .kyntus-dashboard-header) {
+body.theme-dark .ks-content :is(.kyntus-page-header, .ku-hero, .ky-entete, .kyntus-dashboard-header, .pv-header) {
   background-image: radial-gradient(120% 160% at 100% 0%, rgb(45 212 191 / 0.1) 0%, transparent 55%) !important;
 }
-body .ks-content :is(.kyntus-page-header, .ku-hero, .ky-entete, .kyntus-dashboard-header):hover {
+body .ks-content :is(.kyntus-page-header, .ku-hero, .ky-entete, .kyntus-dashboard-header, .pv-header):hover {
   box-shadow: var(--kh-ombre-survol) !important;
   border-color: color-mix(in srgb, var(--kh-lagon) 35%, var(--border-color)) !important;
 }
@@ -388,3 +389,13 @@ body.theme-dark .ks-content :is(.ky-btn-primary, .ku-btn--primary, .btn-primary,
 .ks-content :is(.kpi-label, .ky-kpi-label, .ku-kpi-label, .kh-kpi-label) {
   text-transform: none; letter-spacing: 0; font-size: 0.8rem; font-weight: 600; color: var(--text-muted);
 }
+
+/* v177 — Lot 4a (écrans d'équipe) : les en-têtes « charte v11 » (.ku-hero) et « écran de traitement »
+   (ky-tr-entete) affichent leur fil d'Ariane comme l'en-tête commun ; la pastille des indicateurs
+   ku-kpi laisse la place à la barre de couleur (même information, une seule fois). */
+.ks-content .ku-hero-eyebrow,
+.ks-content .ky-tr-ariane {
+  margin: 0 0 4px; text-transform: none; letter-spacing: 0; font-size: 0.78rem; font-weight: 500; color: var(--text-muted);
+}
+.ks-content .ky-tr-ariane strong { font-weight: 600; color: var(--text-primary); }
+.ks-content .ku-kpi::before { display: none; }

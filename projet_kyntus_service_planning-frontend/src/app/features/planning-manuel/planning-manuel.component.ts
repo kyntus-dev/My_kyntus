@@ -35,7 +35,7 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
   <div class="ku-page pm">
     <header class="ku-hero">
       <div>
-        <p class="ku-hero-eyebrow">Planification · saisi à la main</p>
+        <p class="ku-hero-eyebrow">Planification › saisi à la main</p>
         <h1 class="ku-hero-title">Planning {{ equipe()?.nom ?? 'Facturation' }}</h1>
         <p class="ku-hero-sub">{{ mois()?.journee ?? '' }} Congés, arrêts maladie et absences s'affichent en orange : l'agent n'est pas
           attendu ces jours-là. Le planning publié sert aux retards, aux heures et à la paie, comme les autres plannings.</p>
