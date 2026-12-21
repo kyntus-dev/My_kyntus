@@ -59,6 +59,28 @@ export const STATUT_LABELS: Record<PointageJourStatut, string> = {
   Recup: 'Récup',
 };
 
+/** v185 — Libellé des motifs d'absence (tableau de présence, congés). */
+export const ABSENCE_LABELS: Record<string, string> = {
+  ABS: 'Absence autorisée',
+  'ABS N': 'Absence non autorisée',
+  AM: 'Arrêt maladie',
+  AR: 'Ne travaille plus',
+  AT: 'Accident du travail',
+  CP: 'Congé payé',
+  CSS: 'Congé sans solde',
+  DF: 'Deuil familial',
+  ENF: 'Enfant malade',
+  MAT: 'Maternité',
+  PAT: 'Paternité',
+  REC: 'Récupération',
+};
+
+/** v185 — Libellé du statut d'un jour : le motif d'absence remplace « Congé » quand il est connu. */
+export function libelleStatut(j: { statut: PointageJourStatut; absence?: string | null }): string {
+  if (j.statut === 'Conge' && j.absence) return ABSENCE_LABELS[j.absence] ?? j.absence;
+  return STATUT_LABELS[j.statut];
+}
+
 export function statutClass(statut: PointageJourStatut): string {
   switch (statut) {
     case 'Retard': return 'pt-s-retard';

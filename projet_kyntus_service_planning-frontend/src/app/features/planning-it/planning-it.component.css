@@ -84,6 +84,6 @@ body.theme-dark .pit-cell.s-Ferie { background: #1e3a5f !important; }
 .pit-solde b.is-neg { color: var(--danger, #b91c1c); } /* v70 */
 
 /* v184 — Absence du jour (tableau de présence ou congé validé). */
-.pit-abs { display: inline-block; margin-top: 2px; padding: 0 5px; border-radius: 6px; font-size: 10px; font-weight: 700;
+.pit-abs { position: absolute; top: 2px; right: 24px; padding: 0 5px; border-radius: 6px; font-size: 10px; font-weight: 700; pointer-events: none;
   background: var(--warning-bg, #fff4e5); color: var(--warning, #b45309); border: 1px solid currentColor; }
-.pit-abs--legende { margin: 0 4px 0 0; }
+.pit-abs--legende { position: static; margin: 0 4px 0 0; }

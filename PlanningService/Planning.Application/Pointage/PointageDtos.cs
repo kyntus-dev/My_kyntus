@@ -36,7 +36,11 @@ public sealed record PointageJourDto(
     // v184 — Minutes de retard autorisées au tableau de présence (arrivée, retour de pause) : déjà retirées des
     // retards ci-dessus, gardées pour l'information du tableau de présence.
     int RetardEntreeAutoriseMinutes = 0,
-    int RetardPauseAutoriseMinutes = 0);
+    int RetardPauseAutoriseMinutes = 0,
+    // v185 — Motif d'absence du jour (« AM », « CP »…) quand le jour est un congé ; motif saisi au tableau de
+    // présence pour un retard autorisé.
+    string? Absence = null,
+    string? MotifRetardAutorise = null);
 
 public sealed record PointageTotauxDto(
     int RetardTotalMinutes,

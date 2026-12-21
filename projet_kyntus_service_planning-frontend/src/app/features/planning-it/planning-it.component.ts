@@ -146,11 +146,15 @@ export class PlanningItComponent implements OnInit {
     if (j.statut === 'Conge') return 'Congé';
     if (j.statut === 'Recup') return 'Récup';
     if (!j.statut && j.ferie) return 'Férié';
+    // v185 : absence du jour (arrêt maladie saisi au tableau de présence, congé validé…) sans saisie IT.
+    if (!j.statut && j.absence) return j.absence;
     return j.arrivee ?? '';
   }
 
   /** Classe de la case : statut saisi, sinon « Ferie » pour un jour férié, sinon vide. */
   classeCase(j: PlanningItJourDto): string {
+    // v185 : une absence colore la case comme un congé, sauf un jour de repos ou de récup.
+    if (j.absence && j.statut !== 'Repos' && j.statut !== 'Recup') return 's-Conge';
     return 's-' + (j.statut ?? (j.ferie ? 'Ferie' : 'vide'));
   }
 

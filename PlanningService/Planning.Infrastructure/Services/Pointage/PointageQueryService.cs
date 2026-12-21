@@ -417,13 +417,14 @@ public sealed class PointageQueryService(
         var saisis = (await PresenceAbsencesPlanning.CongesVirtuelsAsync(db, userIds, du, au, ct))
             .Select(c => new { c.UserId, c.StartDate, c.EndDate, c.AbsenceType });
 
-        var congesParUser = conges.Concat(saisis).GroupBy(c => c.UserId).ToDictionary(g => g.Key, g => g.ToList());
+        // v185 : le motif saisi au tableau de présence passe avant le congé validé (c'est lui qui s'affiche).
+        var congesParUser = saisis.Concat(conges).GroupBy(c => c.UserId).ToDictionary(g => g.Key, g => g.ToList());
         // v184 — Retards autorisés au tableau de présence (arrivée, retour de pause) : non comptés au pointage non plus.
         var autorises = (await db.PresenceJours.AsNoTracking()
                 .Where(p => userIds.Contains(p.UserId) && p.Jour >= du && p.Jour <= au && (p.RetardAutorise || p.RetardPauseAutorise))
-                .Select(p => new { p.UserId, p.Jour, p.RetardAutorise, p.RetardPauseAutorise })
+                .Select(p => new { p.UserId, p.Jour, p.RetardAutorise, p.RetardPauseAutorise, p.MotifAutorisation })
                 .ToListAsync(ct))
-            .ToDictionary(p => (p.UserId, p.Jour), p => (Entree: p.RetardAutorise, Pause: p.RetardPauseAutorise));
+            .ToDictionary(p => (p.UserId, p.Jour), p => (Entree: p.RetardAutorise, Pause: p.RetardPauseAutorise, Motif: p.MotifAutorisation));
 
         // v44 : production prévue = choix du jour dans « Heure de sortie » (07h40 ou 08h40), sinon l'horaire
         // de base du compte ; elle remplace celle du planning ou du régime (plus de 07h40 imposé le vendredi).
@@ -513,9 +514,11 @@ public sealed class PointageQueryService(
                 // v168 — Congé payé : ni le dimanche, ni un férié, ni un samedi où l'agent n'était pas planifié.
                 // v178 — Même règle pour toutes les absences.
                 var jourPlanifie = planning is { Planifie: true };
-                if (congesParUser.TryGetValue(user.Id, out var siens)
-                    && siens.Any(c => c.StartDate <= jour && c.EndDate >= jour
-                                      && CongeJours.Compte(c.AbsenceType, jour, jourPlanifie, JoursFeries.Nom(jour) is not null)))
+                var congeDuJour = congesParUser.TryGetValue(user.Id, out var siens)
+                    ? siens.FirstOrDefault(c => c.StartDate <= jour && c.EndDate >= jour
+                                                && CongeJours.Compte(c.AbsenceType, jour, jourPlanifie, JoursFeries.Nom(jour) is not null))
+                    : null;
+                if (congeDuJour is not null)
                     planning = (planning ?? new PlanningJour(null, 0, false, false, null)) with { Conge = true };
                 pointagesParJour.TryGetValue((user.Id, jour), out var bruts);
                 // v65 : le délai de double badgeage est plafonné par la pause minimale — un retour de
@@ -545,7 +548,11 @@ public sealed class PointageQueryService(
                         retardCompte);
                     (entreeAutorisee, pauseAutorisee) = (brut.RetardEntreeMinutes - r.RetardEntreeMinutes, brut.RetardPauseMinutes - r.RetardPauseMinutes);
                 }
-                jours.Add(ToDto(r, planning?.Libelle, planning?.Source, !retardCompte, envoyeLe, jourPlanifie, entreeAutorisee, pauseAutorisee));
+                jours.Add(ToDto(r, planning?.Libelle, planning?.Source, !retardCompte, envoyeLe, jourPlanifie, entreeAutorisee, pauseAutorisee) with
+                {
+                    Absence = r.Statut == PointageJourStatuts.Conge && congeDuJour is not null ? PresenceCodes.DepuisConge(congeDuJour.AbsenceType) : null,
+                    MotifRetardAutorise = autorise.Entree || autorise.Pause ? autorise.Motif : null,
+                });
             }
 
             var totaux = PointageCalculator.Totaliser(jours.Select(FromDto));

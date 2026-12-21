@@ -15,6 +15,7 @@ import { HeureSortieAccessService } from '../../../../core/services/heure-sortie
 import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kyntus-page-header.component';
 import {
   STATUT_LABELS,
+  libelleStatut,
   barresRetard,
   formatDuree,
   estAnomalie,
@@ -59,6 +60,7 @@ export class PointageSuiviComponent implements OnInit {
 
   readonly statutLabels = STATUT_LABELS;
   readonly statutClass = statutClass;
+  readonly libelleStatut = libelleStatut;
   readonly formatDuree = formatDuree;
   readonly jourLabel = jourLabel;
   readonly formatEcart = formatEcart;
