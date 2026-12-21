@@ -98,6 +98,8 @@ export class PlanningEncadrementComponent implements OnInit {
   /** v116 — Droits du planning affiché : générer / publier, configurer (renvoyés avec la semaine). */
   readonly peutGenerer = computed(() => !!this.semaine()?.peutGenerer);
   readonly peutConfigurer = computed(() => !!this.semaine()?.peutConfigurer);
+  /** v181 — Un RP qui pilote l'équipe par son périmètre ne la renomme ni ne la supprime. */
+  readonly peutGererEquipe = computed(() => !!this.semaine()?.peutGererEquipe);
   /** v149 — « + Nouvelle équipe » : Admin, RP et superviseurs (renommer, supprimer, responsables : peutConfigurer). */
   readonly peutDesignerResponsables = signal(false);
   /** v116 — Toutes les lignes affichées : les effectifs par horaire et les minimums se lisent. */

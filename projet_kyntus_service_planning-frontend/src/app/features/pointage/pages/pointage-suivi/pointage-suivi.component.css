@@ -59,6 +59,7 @@
 .pt-row.is-off .pt-chevron { visibility: hidden; }
 .pt-plan { display: block; margin: 2px 0 0 16px; font-size: 0.7rem; color: var(--text-muted); }
 .pt-plan--tardif { color: var(--warning-text); }
+.pt-plan--autorise { display: block; margin-left: 0; color: var(--success-text, var(--text-muted)); } /* v185 */
 .pt-warn { display: block; margin-top: 3px; color: var(--warning-text); font-size: 0.68rem; font-weight: 600; }
 
 /* Statut du jour : couleurs communes (statutClass de pointage.util) */

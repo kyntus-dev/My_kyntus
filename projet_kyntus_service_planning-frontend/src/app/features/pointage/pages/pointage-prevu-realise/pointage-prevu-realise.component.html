@@ -78,7 +78,7 @@
                       <div class="pr-day" [ngClass]="statutClass(j.statut)" [class.is-anomalie]="estAnomalie(j)">
                         <span class="pr-prevu">
                           @if (j.planning) { {{ j.planning }}@if (j.productionPrevueMinutes) { · {{ formatHeuresMinutes(j.productionPrevueMinutes) }} } }
-                          @else { {{ statutLabels[j.statut] }} }
+                          @else { {{ libelleStatut(j) }} }
                         </span>
                         <span class="pr-reel">
                           @if (j.arrivee) {

@@ -54,6 +54,13 @@ export interface PointageJourDto {
   productionPointeeMinutes?: number | null;
   /** v167 — Planning envoyé à l'agent après ce jour (ou jamais) : retard d'arrivée non compté. */
   retardArriveeNonCompte?: boolean;
+  /** v184 — Minutes de retard autorisées au tableau de présence (déjà retirées des retards). */
+  retardEntreeAutoriseMinutes?: number;
+  retardPauseAutoriseMinutes?: number;
+  /** v185 — Motif d'absence du jour (« AM », « CP »…) quand le jour est un congé. */
+  absence?: string | null;
+  /** v185 — Motif saisi pour un retard autorisé. */
+  motifRetardAutorise?: string | null;
   /** v167 — Date d'envoi de ce planning à l'agent (heure locale, ISO), quand elle est connue. */
   planningEnvoyeLe?: string | null;
 }

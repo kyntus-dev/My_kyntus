@@ -84,13 +84,14 @@ public static partial class FicheReference
 
     /// <summary>
     /// v64 : champs exigés pour un sous-traitant (fichier des entrepreneurs). Pas de CNSS, de type de
-    /// contrat ni de poste : à la place, l'inscription au registre national et une pièce d'identité
-    /// (CIN, carte d'immatriculation ou passeport : <see cref="ChampPieceIdentite"/>).
+    /// contrat ni de poste : à la place, une pièce d'identité (CIN, carte d'immatriculation ou passeport :
+    /// <see cref="ChampPieceIdentite"/>). v176 : l'inscription au registre national (carte auto-entrepreneur)
+    /// est facultative — lue et enregistrée quand elle est fournie, jamais exigée.
     /// </summary>
     public static readonly IReadOnlyList<string> ChampsObligatoiresSousTraitant =
     [
         "immatriculationInterne", "dateAnciennete", "dateEntree", "nationalite", "sexe", "situationFamiliale",
-        ChampPieceIdentite, "registreNational", "dateNaissance", "adresse", "telephone1",
+        ChampPieceIdentite, "dateNaissance", "adresse", "telephone1",
     ];
 
     /// <summary>Champ virtuel : au moins une pièce d'identité (CIN, carte d'immatriculation ou passeport).</summary>

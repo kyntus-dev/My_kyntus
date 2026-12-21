@@ -210,9 +210,20 @@ describe('export paie v61 : mois civil + décalage (absences du 24 au 23)', () =
     expect(l.absencesAvantMois).toBe(1);
     expect(l.jrsTravailles).toBe(24);
     const i25 = joursOuvres(mois.du, mois.au).indexOf('2026-11-25');
-    expect(l.jours[i25]).toBe('P');
+    expect(l.jours[i25]).toBe('ABS N'); // v184 : jour passé → code réel (pas de « P » s'il n'était pas là)
     expect(l.presentsParDefaut).toBe(6); // 24, 25, 26, 27, 28, 30
     expect(l.statutPaie).toBe('Production');
+  });
+
+  it('v184 : du 24 à la fin du mois, rien n’est affiché pour un jour à venir, mais le jour reste compté', () => {
+    const { ref, civ } = grilles({ '2026-11-24': 'P', '2026-11-25': 'AM' });
+    const l = lignePaie(ref, [], du, au, undefined, { mois, agentMois: civ, aujourdhui: '2026-11-25' });
+    const col = joursOuvres(mois.du, mois.au);
+    expect(l.jours[col.indexOf('2026-11-24')]).toBe('P');
+    expect(l.jours[col.indexOf('2026-11-25')]).toBe('AM');
+    expect(l.jours[col.indexOf('2026-11-26')]).toBe('');
+    expect(l.jours[col.indexOf('2026-11-30')]).toBe('');
+    expect(l.presentsParDefaut).toBe(6);
   });
 
   it('nouvel entrant le 10/11 : jours de production depuis son arrivée réelle, absences d’avant ignorées', () => {
@@ -274,7 +285,7 @@ describe('export paie v61 : mois civil + décalage (absences du 24 au 23)', () =
     const n = nomsExport(du, au, mois);
     expect(n).toEqual({ feuille: 'Récap 11-2026 abs 24-10→23-11', fichier: 'recap_paie_2026-11_absences_2026-10-24_2026-11-23.xlsx' });
     expect(n.feuille.length).toBeLessThanOrEqual(31);
-    expect(reglesExport(du, au, mois)[2]).toContain('Du 24/11/2026 au 30/11/2026 : présent par défaut');
+    expect(reglesExport(du, au, mois)[2]).toContain('Du 24/11/2026 au 30/11/2026 : compté présent par défaut');
   });
 });
 

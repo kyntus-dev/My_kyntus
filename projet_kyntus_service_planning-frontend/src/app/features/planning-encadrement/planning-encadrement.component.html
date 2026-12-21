@@ -32,7 +32,7 @@
     @if (aucuneEquipe()) {
       <div class="ku-empty"><strong>Aucune équipe pour l’instant</strong>Créez votre équipe avec « + Nouvelle équipe », ajoutez-y les personnes de votre périmètre, puis générez son planning.</div>
     }
-    @if (estEquipe() && peutConfigurer()) {
+    @if (estEquipe() && peutGererEquipe()) {
       <p class="pen-note pen-equipe-ops">
         <button type="button" class="ku-btn" (click)="renommerEquipe()" [disabled]="occupe()">Renommer l’équipe</button>
         <button type="button" class="ku-btn" (click)="supprimerEquipe()" [disabled]="occupe()">Supprimer l’équipe</button>
@@ -296,7 +296,7 @@
               @case (-2) { Qualiticiens actifs. }
               @default {
                 Chefs de projet, superviseurs et référents techniques actifs, de toutes les activités.
-                @if (estEquipe() && !estAdmin()) { Les personnes de votre périmètre, de rang inférieur au vôtre, qui ne sont dans aucune autre équipe. }
+                @if (estEquipe() && !estAdmin()) { Les superviseurs et référents techniques de votre périmètre (celui du tableau de présence), de rang inférieur au vôtre. Ceux qui sont déjà dans une autre équipe sont indiqués : l’Admin les déplace. }
                 @if (estAdmin()) { Une personne déjà dans une autre équipe y est déplacée. }
               }
             }
@@ -305,8 +305,12 @@
           <ul class="pen-cands">
             @for (c of candidatsFiltres(); track c.userId) {
               <li>
-                <span>{{ c.nom }}<small class="pen-sub">{{ libelleRole(c.role) }} · {{ c.activite || c.rattachement }}@if (c.activite && !c.duPole) { ({{ c.rattachement }}) }</small></span>
-                <button type="button" class="ku-btn" (click)="ajouterMembre(c)">Ajouter</button>
+                <span>{{ c.nom }}<small class="pen-sub">{{ libelleRole(c.role) }} · {{ c.activite || c.rattachement }}@if (c.activite && !c.duPole) { ({{ c.rattachement }}) }@if (c.autreEquipe) { · déjà dans « {{ c.autreEquipe }} » }</small></span>
+                @if (c.autreEquipe && !estAdmin()) {
+                  <button type="button" class="ku-btn" disabled title="Déjà dans une autre équipe : l’Admin peut l’en déplacer.">Dans une autre équipe</button>
+                } @else {
+                  <button type="button" class="ku-btn" (click)="ajouterMembre(c)">Ajouter</button>
+                }
               </li>
             } @empty {
               <li class="pen-vide">Personne à ajouter.</li>

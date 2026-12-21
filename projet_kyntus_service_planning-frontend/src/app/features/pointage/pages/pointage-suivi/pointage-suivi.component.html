@@ -150,7 +150,11 @@
                     }
                   }
                 </td>
-                <td><span class="ky-badge pt-statut" [ngClass]="statutClass(j.statut)">{{ statutLabels[j.statut] }}</span></td>
+                <td><span class="ky-badge pt-statut" [ngClass]="statutClass(j.statut)">{{ libelleStatut(j) }}</span>
+                  @if ((j.retardEntreeAutoriseMinutes ?? 0) + (j.retardPauseAutoriseMinutes ?? 0) > 0) {
+                    <small class="pt-plan pt-plan--autorise" [title]="j.motifRetardAutorise ?? ''">retard autorisé</small>
+                  }
+                </td>
                 <td class="pt-col-frise">
                   @if (j.pointages.length) {
                     <div class="pt-frise" [attr.aria-label]="'Pointages : ' + j.pointages.join(', ')">
@@ -221,8 +225,10 @@
                       <dl class="pt-detail-facts">
                         <div><dt>Prévu</dt><dd>{{ j.planning ? j.planning + (j.source === 'Regime' ? ' (régime)' : j.source === 'PlanningIT' ? ' (planning IT)' : j.source === 'PlanningManagerial' ? ' (planning managérial)' : ' (planning)') : 'Aucun planning' }}</dd></div>
                         <div><dt>Arrivée / départ</dt><dd>{{ j.arrivee ?? '—' }} → {{ j.depart ?? '—' }}</dd></div>
-                        <div><dt>Retard d’entrée</dt><dd [class.ku-neg]="j.retardEntreeMinutes > 0">@if (j.retardArriveeNonCompte) { non compté — {{ envoiTardif(j) }} } @else { {{ formatDuree(j.retardEntreeMinutes) }} }</dd></div>
-                        <div><dt>Retard pause</dt><dd [class.ku-neg]="j.retardPauseMinutes > 0">{{ formatDuree(j.retardPauseMinutes) }}</dd></div>
+                        <div><dt>Retard d’entrée</dt><dd [class.ku-neg]="j.retardEntreeMinutes > 0">@if (j.retardArriveeNonCompte) { non compté — {{ envoiTardif(j) }} } @else if (j.retardEntreeAutoriseMinutes) { {{ formatDuree(j.retardEntreeAutoriseMinutes) }} — autorisé, non compté } @else { {{ formatDuree(j.retardEntreeMinutes) }} }</dd></div>
+                        <div><dt>Retard pause</dt><dd [class.ku-neg]="j.retardPauseMinutes > 0">@if (j.retardPauseAutoriseMinutes) { {{ formatDuree(j.retardPauseAutoriseMinutes) }} — autorisé, non compté } @else { {{ formatDuree(j.retardPauseMinutes) }} }</dd></div>
+                        @if (j.motifRetardAutorise) { <div><dt>Motif de l’autorisation</dt><dd>{{ j.motifRetardAutorise }}</dd></div> }
+                        @if (j.absence) { <div><dt>Absence</dt><dd>{{ libelleStatut(j) }} ({{ j.absence }})</dd></div> }
                         <div><dt>Pauses prises</dt><dd>{{ formatDuree(j.pauseMinutes) }}@if (j.pauseAutoriseeMinutes) { sur {{ formatDuree(j.pauseAutoriseeMinutes) }} autorisées }</dd></div>
                         <div><dt>Production</dt><dd>{{ j.productionMinutes != null ? formatDuree(j.productionMinutes) : j.productionPointeeMinutes != null ? formatDuree(j.productionPointeeMinutes) + ' pointées (hors solde)' : 'non calculée' }}@if (j.productionPrevueMinutes) { / {{ formatDuree(j.productionPrevueMinutes) }} prévues }</dd></div>
                       </dl>

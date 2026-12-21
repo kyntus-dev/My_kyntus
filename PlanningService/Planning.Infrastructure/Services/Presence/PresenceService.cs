@@ -432,38 +432,44 @@ public sealed class PresenceService(
                     ? jBrut with { Statut = PointageJourStatuts.HorsContrat }
                     : jBrut;
                 // v168 — Un congé payé ne s'affiche (ni ne se compte) que sur ses jours décomptés : le pointage les a
-                // marqués « Congé » (ni dimanche, ni samedi non travaillé, ni férié). Les autres absences : chaque jour.
-                var conge = congesParAgent.TryGetValue(s.UserId, out var siens)
-                    ? siens.FirstOrDefault(c => c.StartDate <= j.Jour && c.EndDate >= j.Jour
-                                                && (c.AbsenceType != AbsenceType.CongesPayes || jBrut.Statut == PointageJourStatuts.Conge))
+                // marqués « Congé » (ni dimanche, ni samedi non travaillé, ni férié).
+                // v178 — Même règle pour toutes les absences (arrêt maladie, congé exceptionnel…).
+                var conge = congesParAgent.TryGetValue(s.UserId, out var siens) && jBrut.Statut == PointageJourStatuts.Conge
+                    ? siens.FirstOrDefault(c => c.StartDate <= j.Jour && c.EndDate >= j.Jour)
                     : null;
                 var codeAuto = PresenceRegles.CodeAuto(
                     j,
                     conge is null ? null : PresenceCodes.DepuisConge(conge.AbsenceType),
                     EnFormation(profil, j.Jour));
                 saisies.TryGetValue((s.UserId, j.Jour), out var saisie);
-                var code = saisie?.Code ?? codeAuto;
+                // v179 — Motif d'absence saisi à la main (souvent sur toute une période) un samedi ou un dimanche
+                // où l'agent n'était pas planifié, ou un jour férié : il ne compte pas (même règle que les congés).
+                var saisieHorsDecompte = PresenceRegles.AbsenceHorsDecompte(saisie?.Code, j.Jour, jBrut.JourPlanifie, j.Pointages.Count > 0);
+                var code = saisieHorsDecompte ? codeAuto : saisie?.Code ?? codeAuto;
                 var entreeOk = saisie?.RetardAutorise ?? false;
                 var pauseOk = saisie?.RetardPauseAutorise ?? false;
                 var hs = PresenceRegles.HeuresSupplementaires(
                     j.Jour, j.Statut, code, j.Planning, j.PauseAutoriseeMinutes, j.ProductionPrevueMinutes, j.Pointages);
+                // v184 : le pointage ne compte plus les retards autorisés ; le tableau garde les minutes d'origine.
+                var retardEntreeBrut = j.RetardEntreeMinutes + j.RetardEntreeAutoriseMinutes;
+                var retardPauseBrut = j.RetardPauseMinutes + j.RetardPauseAutoriseMinutes;
                 return new PresenceJourDto(
                     j.Jour,
                     code,
-                    saisie?.Code is null,
+                    saisie?.Code is null || saisieHorsDecompte,
                     codeAuto,
                     j.Statut,
                     j.Planning,
                     j.Arrivee,
                     j.Depart,
                     j.Pointages,
-                    j.RetardEntreeMinutes,
-                    j.RetardPauseMinutes,
+                    retardEntreeBrut,
+                    retardPauseBrut,
                     entreeOk,
                     pauseOk,
                     saisie?.MotifAutorisation,
-                    PresenceRegles.RetardRetenu(code, j.RetardEntreeMinutes, j.RetardPauseMinutes, entreeOk, pauseOk),
-                    PresenceRegles.RetardAutorise(code, j.RetardEntreeMinutes, j.RetardPauseMinutes, entreeOk, pauseOk),
+                    PresenceRegles.RetardRetenu(code, retardEntreeBrut, retardPauseBrut, entreeOk, pauseOk),
+                    PresenceRegles.RetardAutorise(code, retardEntreeBrut, retardPauseBrut, entreeOk, pauseOk),
                     j.Statut == PointageJourStatuts.PointageManquant,
                     saisie?.Commentaire,
                     saisie?.UpdatedByNom,

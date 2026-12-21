@@ -1012,7 +1012,7 @@ export class UserFormComponent implements OnInit, OnDestroy {
     return this.showSituationEnfantsChoice && this.situationAvecEnfants === 'OUI';
   }
 
-  /** v64 : la carte auto-entrepreneur (registre national) est exigée pour un sous-traitant. */
+  /** v64 : la carte auto-entrepreneur (registre national) est proposée pour un sous-traitant (facultative depuis v176). */
   get showRequiresAutoentrepreneur(): boolean {
     return this.hrProfile.typeEmploye === 'SOUS_TRAITANT';
   }
@@ -3662,9 +3662,8 @@ export class UserFormComponent implements OnInit, OnDestroy {
     if (this.showNationaliteAutre && !this.nationaliteAutre.trim()) {
       return 'Précisez la nationalité lorsque « Autre » est sélectionné.';
     }
-    if (this.showRequiresAutoentrepreneur && !this.hrProfile.numeroCarteAutoentrepreneur.trim()) {
-      return 'Le N° d\'inscription au registre national (carte auto-entrepreneur) est obligatoire pour un sous-traitant.';
-    }
+    // v176 : le N° d'inscription au registre national (carte auto-entrepreneur) est facultatif — il ne bloque
+    // plus la création ni la modification d'un sous-traitant.
     return null;
   }
 

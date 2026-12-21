@@ -245,6 +245,14 @@ export interface OptionsMoisCivil {
   mois: { du: string; au: string };
   /** Agent lu sur la grille du mois civil (jours affichés du 1er au 23) ; à défaut, celui de la période. */
   agentMois?: PresenceAgentDto | null;
+  /** v184 — Date du jour (AAAA-MM-JJ, heure locale) : les jours à venir restent vides. Défaut : aujourd'hui. */
+  aujourdhui?: string;
+}
+
+/** v184 — Date locale du jour au format AAAA-MM-JJ. */
+export function aujourdhuiIso(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 const heures = (minutes: number) => Math.round((minutes / 60) * 100) / 100;
@@ -302,10 +310,14 @@ export function lignePaie(
   const plage = plageFormation(agent);
   /** Mois civil : jours après la période de référence (24 → fin du mois), présents par défaut. */
   const parDefaut = (j: string) => !!civil && j > au;
+  // v184 : ces jours restent COMPTÉS présents par défaut, mais la case montre la réalité — le code réel une fois
+  // le jour passé (P seulement s'il était présent), rien tant que le jour n'est pas arrivé.
+  const aujourdhui = civil?.aujourdhui ?? aujourdhuiIso();
+  const reelDe = (j: string) => parJourMois.get(j)?.code ?? parJour.get(j)?.code ?? '';
   const codes = colonnes.map((j) => {
-    const reel = parJourMois.get(j)?.code ?? parJour.get(j)?.code ?? '';
+    const reel = reelDe(j);
     if (!parDefaut(j)) return reel;
-    if (estJourProduction(agent, j, plage)) return reel === 'F' ? 'F' : 'P';
+    if (estJourProduction(agent, j, plage)) return reel === 'F' ? 'F' : j > aujourdhui ? '' : reel;
     return estJourFormation(agent, j, plage) ? 'FOR' : '';
   });
   const production = colonnes.map((j) => estJourProduction(agent, j, plage));
@@ -348,7 +360,7 @@ export function lignePaie(
   const afficherEntree = !!entree && (formation > 0 || (entree >= debut && entree <= fin));
   const absencesAvantMois = civil ? CODES_DEDUITS.reduce((n, c) => n + compte(c, civil.mois.du), 0) : 0;
   const joursPresents = colonnes.filter((j, i) => production[i] && !parDefaut(j) && codes[i] === 'P').length;
-  const presentsParDefaut = colonnes.filter((j, i) => production[i] && parDefaut(j) && codes[i] === 'P').length;
+  const presentsParDefaut = colonnes.filter((j, i) => production[i] && parDefaut(j) && reelDe(j) !== 'F').length;
 
   // v61 : heures supplémentaires de la période de référence, jours de production seulement.
   const joursHs = agent.jours.filter((j) => {
@@ -551,7 +563,7 @@ export function reglesExport(du: string, au: string, mois?: { du: string; au: st
     ? [
       `Mois civil + décalage. Colonnes de jours : du ${ddmmyyyy(mois.du)} au ${ddmmyyyy(mois.au)}, du lundi au samedi.`,
       `Absences, EVP, retards et heures supplémentaires : période de référence du ${ddmmyyyy(du)} au ${ddmmyyyy(au)} (y compris les jours avant le 1er, colonne « Abs. déduites avant le 1er »).`,
-      `Du ${ddmmyyyy(addJour(au, 1))} au ${ddmmyyyy(mois.au)} : présent par défaut ; les absences de ces jours seront déduites le mois suivant (période du 24 au 23). Aucun jour n’est compté deux fois.`,
+      `Du ${ddmmyyyy(addJour(au, 1))} au ${ddmmyyyy(mois.au)} : compté présent par défaut ; la case montre le code réel une fois le jour passé (vide s’il est à venir) ; les absences de ces jours seront déduites le mois suivant (période du 24 au 23). Aucun jour n’est compté deux fois.`,
       ...(joursAvantMois(du, mois).length
         ? [`Colonnes « abs. » (fond gris) : jours du ${ddmmyyyy(du)} au ${ddmmyyyy(addJour(mois.du, -1))}, affichés uniquement pour vérifier les absences déduites de cette période ; ils ne comptent ni dans les jours travaillés, ni dans les présences, ni dans les autres calculs.`]
         : []),

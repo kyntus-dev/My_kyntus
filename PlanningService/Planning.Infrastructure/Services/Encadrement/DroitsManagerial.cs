@@ -18,6 +18,11 @@ namespace Planning.Infrastructure.Services.Encadrement;
 /// planning ; les membres le consultent.</item>
 /// <item><b>RH</b> : consultation seulement. Générer, publier, configurer le planning Encadrement :
 /// l'Admin.</item>
+/// <item><b>v177 — Équipes</b> : l'Admin voit et modifie tout ; un chef de projet (RP) consulte les équipes de
+/// tous les contrats, en entier. Il ajoute à son équipe les superviseurs et référents de son périmètre (celui du
+/// tableau de présence).</item>
+/// <item><b>v182 — Un RP par contrat</b> : seuls l'Admin et les responsables désignés d'une équipe (le RP de son
+/// contrat) la génèrent, la publient et la modifient ; les autres RP la consultent.</item>
 /// </list>
 /// </summary>
 public static class DroitsManagerial
@@ -113,6 +118,9 @@ public static class DroitsManagerial
     public static bool VoitPlanning(Lecteur l, int planning)
     {
         if (l.Global || EstAdmin(l) || l.MembreDe.Contains(planning) || l.Responsable.Contains(planning)) return true;
+        // v177 : un chef de projet (RP) consulte les plannings managériaux de tous les contrats (lecture) ;
+        // v182 : il ne gère que les équipes dont il est responsable désigné (voir ModifieLigne, Genere).
+        if (EstEquipe(planning) && CategorieDe(l.Role) == Categorie.ChefDeProjet) return true;
         return PlanningDe(l.Role) == planning;
     }
 
@@ -127,9 +135,13 @@ public static class DroitsManagerial
     /// </summary>
     public static bool VoitLigne(Lecteur l, int planning, int userId, IReadOnlySet<int> perimetreMembre, Categorie membre)
     {
-        // v147 : équipe — ses responsables voient tout ; un membre voit sa ligne et celles de rang inférieur.
+        // v147 : équipe — un membre voit sa ligne et celles de rang inférieur.
+        // v177 : l'Admin, la vue globale, les responsables de l'équipe et les chefs de projet (RP) la voient en
+        // entier (ex. un RP voit tout le planning des RP, et les équipes des autres contrats). Ce qu'ils peuvent
+        // modifier dépend de ModifieLigne.
         if (EstEquipe(planning))
             return l.Global || EstAdmin(l) || l.Responsable.Contains(planning) || userId == l.Id
+                || CategorieDe(l.Role) == Categorie.ChefDeProjet
                 || Rang(membre) < Rang(CategorieDe(l.Role));
         if (l.Global || EstAdmin(l) || planning != Encadrement || userId == l.Id) return true;
         if (!perimetreMembre.Overlaps(l.Perimetre)) return false;

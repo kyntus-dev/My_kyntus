@@ -39,6 +39,7 @@
           <span class="mp-day-hours" *ngIf="!d.isOnLeave && !d.isHoliday && d.startTime">
             {{ d.startTime }}<ng-container *ngIf="d.endTime"> – {{ d.endTime }}</ng-container>
           </span>
+          <span class="mp-day-break" *ngIf="!d.isOnLeave && !d.isHoliday && pauseDe(d) as pause">Pause {{ pause }}</span>
           <button type="button"
                   class="mp-change-btn"
                   *ngIf="canRequestChange(d)"
@@ -71,6 +72,7 @@
             <span class="mp-day-hours" *ngIf="!d.isOnLeave && !d.isHoliday && d.startTime">
               {{ d.startTime }}<ng-container *ngIf="d.endTime"> – {{ d.endTime }}</ng-container>
             </span>
+            <span class="mp-day-break" *ngIf="!d.isOnLeave && !d.isHoliday && pauseDe(d) as pause">Pause {{ pause }}</span>
             <button type="button"
                     class="mp-change-btn"
                     *ngIf="canRequestChange(d)"
@@ -100,6 +102,7 @@
             <span class="mp-day-hours" *ngIf="!d.isOnLeave && !d.isHoliday && d.startTime">
               {{ d.startTime }}<ng-container *ngIf="d.endTime"> – {{ d.endTime }}</ng-container>
             </span>
+            <span class="mp-day-break" *ngIf="!d.isOnLeave && !d.isHoliday && pauseDe(d) as pause">Pause {{ pause }}</span>
           </div>
         </div>
       </details>

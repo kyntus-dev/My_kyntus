@@ -6,7 +6,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ROLE_SETS } from '../../../core/org/kyntus-role-names';
 import type { PointageAujourdhuiDto } from '../../../core/models/pointage.models';
 import { calculerDepuisPointages, formatHeure, formatHeuresMinutes, formatHms, productionDuChoix, secondesDuJour } from '../lib/heure-sortie.util';
-import { STATUT_LABELS } from '../lib/pointage.util';
+import { libelleStatut } from '../lib/pointage.util';
 import { friseDuJour } from '../lib/frise.util';
 
 /**
@@ -167,7 +167,7 @@ export class PointageJourWidgetComponent implements OnInit {
     const r = this.resultat();
     if (r) return r.termine ? 'Done ✅' : 'LOADING…';
     const j = this.jour();
-    return j ? STATUT_LABELS[j.statut] : '';
+    return j ? libelleStatut(j) : '';
   });
 
   ngOnInit(): void {

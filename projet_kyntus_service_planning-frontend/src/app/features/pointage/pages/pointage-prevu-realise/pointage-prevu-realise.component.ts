@@ -9,6 +9,7 @@ import { telechargerExcel } from '../../lib/excel-export';
 import { formatHeuresMinutes } from '../../lib/heure-sortie.util';
 import {
   STATUT_LABELS,
+  libelleStatut,
   estAnomalie,
   formatDuree,
   formatEcart,
@@ -39,6 +40,7 @@ export class PointagePrevuRealiseComponent implements OnInit {
   private readonly toast = inject(KyntusToastService);
 
   readonly statutLabels = STATUT_LABELS;
+  readonly libelleStatut = libelleStatut;
   readonly statutClass = statutClass;
   readonly formatDuree = formatDuree;
   readonly formatEcart = formatEcart;
@@ -128,7 +130,7 @@ export class PointagePrevuRealiseComponent implements OnInit {
 
   infobulle(j: PointageJourDto): string {
     const parts = [
-      STATUT_LABELS[j.statut],
+      libelleStatut(j),
       j.planning ? `Prévu ${j.planning}${j.source === 'Regime' ? ' (régime)' : j.source === 'PlanningIT' ? ' (planning IT)' : j.source === 'PlanningManagerial' ? ' (planning managérial)' : ''}` : 'Sans planning',
       j.pointages.length ? `Pointages : ${j.pointages.join(' · ')}` : 'Aucun pointage',
       j.pauseMinutes ? `Pause ${formatDuree(j.pauseMinutes)} / ${formatDuree(j.pauseAutoriseeMinutes)}` : '',

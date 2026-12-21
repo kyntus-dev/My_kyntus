@@ -72,6 +72,10 @@ public class PilotPlanningEmailComposerTests
         Assert.DoesNotContain("href", html, StringComparison.OrdinalIgnoreCase);
         Assert.False(PilotPlanningEmailComposer.ContainsAppLink(html));
         Assert.Equal(1, CountOccurrences(html, "EL IDRISSI Yasmine"));
+        // v178 : les deux lignes sont nommées, la pause est lisible.
+        Assert.Contains(">Arriv&#233;e<", html);   // « Arrivée », encodé HTML
+        Assert.Contains(">Pause<", html);
+        Assert.True(html.IndexOf(">Pause<", StringComparison.Ordinal) < html.IndexOf("12:00", StringComparison.Ordinal));
     }
 
     [Fact]

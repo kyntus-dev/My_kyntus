@@ -56,6 +56,7 @@
         <span><i class="pit-lg pit-lg--travail"></i>Heure d’arrivée</span>
         <span><i class="pit-lg pit-lg--repos"></i>Repos</span>
         <span><i class="pit-lg pit-lg--conge"></i>Congé</span>
+        <span><b class="pit-abs pit-abs--legende">AM</b>Absence saisie (présence) ou congé validé</span>
         <span><i class="pit-lg pit-lg--recup"></i>Récup (déduite des heures sup.)</span>
         <span><i class="pit-lg pit-lg--ferie"></i>Férié (calendrier français, d’office)</span>
         <span><i class="pit-lg pit-lg--flash"></i>Modifié à l’instant par un collègue</span>
@@ -89,7 +90,7 @@
                         [class.is-saving]="enCours().has(k)" [class.is-today]="j.jour.slice(0, 10) === aujourdhui" [attr.title]="titre(m, j)">
                       @if (m.modifiable) {
                         <div class="pit-edit">
-                          @if (j.statut === 'Repos' || j.statut === 'Conge' || j.statut === 'Recup' || (!j.statut && j.ferie)) {
+                          @if (j.statut === 'Repos' || j.statut === 'Conge' || j.statut === 'Recup' || (!j.statut && (j.ferie || j.absence))) {
                             <button type="button" class="pit-state" (click)="basculerMenu(m, j, $event)">{{ libelle(j) }}</button>
                           } @else {
                             <input type="time" class="pit-time" [value]="j.arrivee ?? ''" (focus)="focus(true)" (blur)="focus(false)"
@@ -109,6 +110,7 @@
                       } @else {
                         <span class="pit-ro">{{ libelle(j) || '—' }}</span>
                       }
+                      @if (j.absence && j.statut) { <small class="pit-abs" title="Absence (tableau de présence ou congé validé)">{{ j.absence }}</small> }
                     </td>
                   }
                   <td class="pit-com">

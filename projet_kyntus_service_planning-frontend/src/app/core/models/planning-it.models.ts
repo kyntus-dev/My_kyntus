@@ -13,6 +13,8 @@ export interface PlanningItJourDto {
   modifiePar: string | null;
   /** v31 : nom du jour férié français (Toussaint, Noël…), sinon null. */
   ferie?: string | null;
+  /** v184 : absence du jour (« AM », « CP »…) saisie au tableau de présence ou congé validé, sinon null. */
+  absence?: string | null;
 }
 
 export interface PlanningItMembreDto {

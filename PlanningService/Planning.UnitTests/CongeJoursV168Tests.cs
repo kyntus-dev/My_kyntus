@@ -37,9 +37,15 @@ public class CongeJoursV168Tests
     [InlineData(AbsenceType.ArretMaladie)]
     [InlineData(AbsenceType.Maternite)]
     [InlineData(AbsenceType.DeuilFamilial)]
-    public void Les_autres_absences_courent_tous_les_jours(AbsenceType type)
+    [InlineData(AbsenceType.CongesSansSolde)]
+    [InlineData(AbsenceType.AbsenceAutorisee)]
+    public void V178_les_autres_absences_ne_comptent_pas_un_week_end_off_ni_un_ferie(AbsenceType type)
     {
-        Assert.True(CongeJours.Compte(type, Samedi, samediTravaille: false, ferie: false));
-        Assert.True(CongeJours.Compte(type, Dimanche, samediTravaille: false, ferie: false));
+        Assert.True(CongeJours.Compte(type, Jeudi, samediTravaille: false, ferie: false));
+        Assert.False(CongeJours.Compte(type, Samedi, samediTravaille: false, ferie: false));
+        Assert.True(CongeJours.Compte(type, Samedi, samediTravaille: true, ferie: false));
+        Assert.False(CongeJours.Compte(type, Dimanche, samediTravaille: false, ferie: false));
+        Assert.True(CongeJours.Compte(type, Dimanche, samediTravaille: true, ferie: false));   // planifié ce dimanche
+        Assert.False(CongeJours.Compte(type, new DateOnly(2026, 11, 11), samediTravaille: false, ferie: true));
     }
 }

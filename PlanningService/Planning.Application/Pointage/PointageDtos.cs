@@ -29,7 +29,18 @@ public sealed record PointageJourDto(
     // v167 — Planning envoyé à l'agent après ce jour (ou jamais) : retard d'arrivée non compté.
     bool RetardArriveeNonCompte = false,
     // v167 — Date d'envoi de ce planning à l'agent (heure locale), quand elle est connue.
-    DateTime? PlanningEnvoyeLe = null);
+    DateTime? PlanningEnvoyeLe = null,
+    // v179 — L'agent était planifié ce jour-là (avant toute absence) : un samedi ou un dimanche non planifié
+    // ne compte aucune absence, même saisie à la main (voir CongeJours).
+    bool JourPlanifie = true,
+    // v184 — Minutes de retard autorisées au tableau de présence (arrivée, retour de pause) : déjà retirées des
+    // retards ci-dessus, gardées pour l'information du tableau de présence.
+    int RetardEntreeAutoriseMinutes = 0,
+    int RetardPauseAutoriseMinutes = 0,
+    // v185 — Motif d'absence du jour (« AM », « CP »…) quand le jour est un congé ; motif saisi au tableau de
+    // présence pour un retard autorisé.
+    string? Absence = null,
+    string? MotifRetardAutorise = null);
 
 public sealed record PointageTotauxDto(
     int RetardTotalMinutes,
