@@ -20,7 +20,7 @@ import { resolveUserGuid } from '../../../core/lib/user-guid.util';
   imports: [CommonModule, FormsModule, RouterLink, KyntusPageHeaderComponent],
   template: `
     <div class="ky-page-shell frpq-page">
-      <app-kyntus-page-header
+      <app-kyntus-page-header fil="Formation › Passage en production"
         title="Passage en production"
         subtitle="Récap quiz — Valider dès J-7, puis confirmer sur la fiche employé"
       />

@@ -30,6 +30,7 @@ import { AdminRightsComponent } from '../admin-rights/admin-rights.component';
   template: `
     <section class="plat-page">
       <app-kyntus-page-header
+        [fil]="ariane()"
         title="Administration"
         subtitle="Une seule console : accès par rôle, organisation, et liens vers les configurations métier."
       />
@@ -79,9 +80,11 @@ import { AdminRightsComponent } from '../admin-rights/admin-rights.component';
       font-size: 0.85rem;
       cursor: pointer;
     }
+    /* v179 — onglet actif plein, comme les sélecteurs segmentés Horizon */
     .plat-tab.active {
-      border-color: var(--blue-600);
-      color: var(--electric-blue);
+      border-color: transparent;
+      background: var(--kh-marine, #0d2e5b);
+      color: #fff;
       font-weight: 600;
     }
     .plat-hint { color: var(--text-muted); font-size: 0.85rem; }
@@ -113,6 +116,12 @@ export class AdminRootComponent {
       ('superAdmin' in t && t.superAdmin) ? this.access.superAdmin()
         : ('comptes' in t && t.comptes) ? this.access.canViewAccesParCompte()
         : this.access.canView(t.capability));
+  }
+
+  /** v179 — Fil d'Ariane de l'en-tête : « Administration › onglet affiché ». */
+  ariane(): string {
+    const onglet = this.tabs.find((t) => t.id === this.section());
+    return onglet ? 'Administration › ' + onglet.label : 'Administration';
   }
 
   /** Section affichée : celle demandée si elle est ouverte au rôle, sinon le premier onglet autorisé. */

@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { messageHttpLisible } from '../../../shared/utils/message-erreur';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -13,7 +15,7 @@ import { PlatformAccessService } from '../../../core/platform-access/platform-ac
   imports: [CommonModule, FormsModule, KyntusPageHeaderComponent],
   template: `
     <section class="ky-page-shell">
-      <app-kyntus-page-header
+      <app-kyntus-page-header fil="Formation › Documents de formation"
         title="Documents de formation"
         subtitle="Configurez la checklist des pièces que les employés en formation doivent apporter."
       />
@@ -137,7 +139,7 @@ export class FormationDocumentsConfigComponent implements OnInit {
       this.resetDraft();
       await this.reload();
     } catch (e: any) {
-      this.error.set(e?.message || 'Échec de l’enregistrement');
+      this.error.set(e instanceof HttpErrorResponse ? messageHttpLisible(e, 'Échec de l’enregistrement') : e?.message || 'Échec de l’enregistrement');
     }
   }
 

@@ -27,10 +27,10 @@ export function lireTheme(sombre = false): ThemeGraphique {
     discret: t('--text-muted', '#64748b'),
     trait: t('--border-color', '#e2e8f0'),
     fond: t('--bg-card', '#ffffff'),
-    bleu: sombre ? t('--soft-blue', '#60a5fa') : t('--electric-blue', '#2563eb'),
-    vert: t('--success', '#16a34a'),
+    bleu: sombre ? t('--soft-blue', '#3b6fb6') : t('--electric-blue', '#3b6fb6'),
+    vert: t('--success', '#0d9488'),
     orange: t('--warning', '#d97706'),
-    rouge: t('--danger', '#dc2626'),
+    rouge: t('--danger', '#e0482a'),
     violet: '#7c3aed',
     gris: '#94a3b8',
   };

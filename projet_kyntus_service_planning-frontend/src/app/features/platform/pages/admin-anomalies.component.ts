@@ -38,7 +38,7 @@ import { PlatformSectionService } from '../platform-section.service';
   styles: [`
     .an-admin { display: flex; flex-direction: column; gap: 10px; }
     .muted { color: var(--text-muted); font-size: 0.85rem; }
-    .err { color: #f43f5e; font-size: 0.85rem; }
+    .err { color: #f2704f; font-size: 0.85rem; }
     .an-actions button, .an-row-actions button {
       border: 1px solid var(--border-color); background: var(--bg-card); color: var(--electric-blue);
       border-radius: 0.5rem; padding: 6px 10px; cursor: pointer; font-size: 0.82rem;

@@ -30,7 +30,7 @@ type ServiceOption = { id: string; name: string };
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="ky-page-shell">
-      <app-kyntus-page-header
+      <app-kyntus-page-header fil="Ressources humaines › Historique des rotations"
         title="Historique rotations"
         subtitle="Parcours des pilotes par service — filtres par poste, rotations et tri"
       />

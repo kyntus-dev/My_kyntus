@@ -52,8 +52,8 @@
 
 .fd-tab.active {
   color: var(--text-primary);
-  border-color: color-mix(in srgb, var(--accent, #60a5fa) 55%, var(--border-color));
-  background: color-mix(in srgb, var(--accent, #60a5fa) 18%, var(--bg-card));
+  border-color: color-mix(in srgb, var(--accent, #3b6fb6) 55%, var(--border-color));
+  background: color-mix(in srgb, var(--accent, #3b6fb6) 18%, var(--bg-card));
 }
 
 .kpi-grid {
@@ -77,7 +77,7 @@
 }
 
 .kpi-link:hover {
-  border-color: color-mix(in srgb, var(--accent, #60a5fa) 50%, var(--border-color));
+  border-color: color-mix(in srgb, var(--accent, #3b6fb6) 50%, var(--border-color));
 }
 
 .kpi-value {
@@ -167,7 +167,7 @@
 
 .fd-link {
   font-size: 0.78rem;
-  color: var(--accent, #60a5fa);
+  color: var(--accent, #3b6fb6);
   text-decoration: none;
 }
 

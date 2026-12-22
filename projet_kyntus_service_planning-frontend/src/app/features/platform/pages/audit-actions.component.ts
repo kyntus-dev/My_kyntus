@@ -162,29 +162,29 @@ import { journalChangements, journalResume, operationTon } from '../lib/journal-
       border-radius: 0.5rem; padding: 7px 9px; font-size: 0.82rem; min-width: 130px; }
     .ja-q input { min-width: 220px; }
     .ja-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 0.78rem;
-      background: color-mix(in srgb, var(--blue-600, #2563eb) 12%, transparent); color: var(--electric-blue, var(--ky-blue-text)); }
+      background: color-mix(in srgb, var(--blue-600, #3b6fb6) 12%, transparent); color: var(--electric-blue, var(--ky-blue-text)); }
     .ja-chip button { border: none; background: none; cursor: pointer; font-size: 1rem; line-height: 1; color: inherit; }
-    .ja-lien { border: none; background: none; color: var(--electric-blue, #2563eb); cursor: pointer; font-size: 0.8rem; padding: 6px 0; }
+    .ja-lien { border: none; background: none; color: var(--electric-blue, #3b6fb6); cursor: pointer; font-size: 0.8rem; padding: 6px 0; }
     .ja-btn { border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); border-radius: 0.5rem;
       padding: 7px 12px; font-size: 0.82rem; cursor: pointer; white-space: nowrap; }
     .ja-btn:disabled { opacity: .5; cursor: not-allowed; }
     .ja-compte { margin: 0; color: var(--text-muted); font-size: 0.8rem; }
     .ja-muted { color: var(--text-muted); font-size: 0.86rem; }
-    .ja-erreur { color: var(--danger, #b91c1c); font-size: 0.86rem; }
+    .ja-erreur { color: var(--danger, #b93a20); font-size: 0.86rem; }
     .ja-table-wrap { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 0.75rem; background: var(--bg-card); }
     .ja-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
     .ja-table th { position: sticky; top: 0; background: var(--bg-card); text-align: left; padding: 9px 10px; font-size: 0.72rem;
       text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); border-bottom: 1px solid var(--border-color); }
     .ja-table td { padding: 9px 10px; border-bottom: 1px solid var(--border-color); color: var(--text-primary); vertical-align: top; }
     .ja-table tbody tr { cursor: pointer; transition: background .12s; }
-    .ja-table tbody tr:hover, .ja-table tbody tr.ja-sel { background: color-mix(in srgb, var(--blue-600, #2563eb) 6%, transparent); }
+    .ja-table tbody tr:hover, .ja-table tbody tr.ja-sel { background: color-mix(in srgb, var(--blue-600, #3b6fb6) 6%, transparent); }
     .ja-date { white-space: nowrap; } .ja-date span, .ja-role { color: var(--text-muted); font-size: 0.74rem; }
     .ja-element { min-width: 220px; } .ja-resume { color: var(--text-muted); max-width: 320px; }
     .ja-op { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; white-space: nowrap;
       background: color-mix(in srgb, #64748b 14%, transparent); color: var(--kyd-muted, #475569); }
-    .ja-op[data-ton="creation"] { background: color-mix(in srgb, #16a34a 14%, transparent); color: var(--kyd-green, #15803d); }
-    .ja-op[data-ton="suppression"] { background: color-mix(in srgb, #dc2626 12%, transparent); color: var(--kyd-red, #b91c1c); }
-    .ja-op[data-ton="validation"] { background: color-mix(in srgb, #2563eb 12%, transparent); color: var(--ky-blue-text); }
+    .ja-op[data-ton="creation"] { background: color-mix(in srgb, #0d9488 14%, transparent); color: var(--kyd-green, #0f766e); }
+    .ja-op[data-ton="suppression"] { background: color-mix(in srgb, #e0482a 12%, transparent); color: var(--kyd-red, #b93a20); }
+    .ja-op[data-ton="validation"] { background: color-mix(in srgb, #3b6fb6 12%, transparent); color: var(--ky-blue-text); }
     .ja-op[data-ton="alerte"] { background: color-mix(in srgb, #d97706 14%, transparent); color: var(--kyd-amber, #b45309); }
     .ja-pages { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font-size: 0.8rem; color: var(--text-muted); }
     .ja-voile { position: fixed; inset: 0; background: rgba(15, 23, 42, .25); z-index: 60; }
@@ -200,8 +200,8 @@ import { journalChangements, journalResume, operationTon } from '../lib/journal-
     .ja-diff { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
     .ja-diff th, .ja-diff td { padding: 7px 8px; border-bottom: 1px solid var(--border-color); text-align: left; vertical-align: top; }
     .ja-diff th { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; }
-    .ja-avant { color: var(--kyd-red, #b91c1c); text-decoration: line-through; text-decoration-color: color-mix(in srgb, #b91c1c 40%, transparent); }
-    .ja-apres { color: var(--kyd-green, #15803d); font-weight: 600; }
+    .ja-avant { color: var(--kyd-red, #b93a20); text-decoration: line-through; text-decoration-color: color-mix(in srgb, #b93a20 40%, transparent); }
+    .ja-apres { color: var(--kyd-green, #0f766e); font-weight: 600; }
     .ja-details { margin: 0; font-size: 0.82rem; color: var(--text-muted); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
