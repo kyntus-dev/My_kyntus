@@ -143,7 +143,7 @@ export default function MgmtHome() {
         </div>
       </div>
 
-      {err && <div className="card" style={{ borderColor: "rgba(220,38,38,0.25)", padding: 12, color: "var(--danger)", background: "var(--danger-bg)", marginBottom: 12 }}>{err}</div>}
+      {err && <div className="card" style={{ borderColor: "rgba(224,72,42,0.25)", padding: 12, color: "var(--danger)", background: "var(--danger-bg)", marginBottom: 12 }}>{err}</div>}
 
       <StatCards stats={cards} />
 
@@ -158,7 +158,7 @@ export default function MgmtHome() {
                   <XAxis dataKey="day" tick={{ fontSize: 11 }} />
                   <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(v) => `${v}%`} contentStyle={{ borderRadius: 10, border: "1px solid var(--border)" }} />
-                  <Line type="monotone" dataKey="avg" stroke="#4f46e5" strokeWidth={2.5} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="avg" stroke="#3b6fb6" strokeWidth={2.5} dot={{ r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             ) : <div style={{ height: "100%", display: "grid", placeItems: "center", color: "var(--muted)" }}>Aucune donnée.</div>}

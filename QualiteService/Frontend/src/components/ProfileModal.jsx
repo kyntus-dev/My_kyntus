@@ -123,8 +123,8 @@ export default function ProfileModal({ open, onClose }) {
             </div>
 
             {/* Messages */}
-            {err && <div style={{ padding: "10px 12px", borderRadius: 10, background: "var(--danger-bg)", color: "var(--danger)", fontWeight: 600, fontSize: "0.85rem", marginBottom: 12, border: "1px solid rgba(220,38,38,0.2)" }}>{err}</div>}
-            {ok && <div style={{ padding: "10px 12px", borderRadius: 10, background: "var(--success-bg)", color: "var(--success)", fontWeight: 600, fontSize: "0.85rem", marginBottom: 12, border: "1px solid rgba(5,150,105,0.2)", display: "flex", alignItems: "center", gap: 6 }}><FiCheck /> {ok}</div>}
+            {err && <div style={{ padding: "10px 12px", borderRadius: 10, background: "var(--danger-bg)", color: "var(--danger)", fontWeight: 600, fontSize: "0.85rem", marginBottom: 12, border: "1px solid rgba(224,72,42,0.2)" }}>{err}</div>}
+            {ok && <div style={{ padding: "10px 12px", borderRadius: 10, background: "var(--success-bg)", color: "var(--success)", fontWeight: 600, fontSize: "0.85rem", marginBottom: 12, border: "1px solid rgba(13,148,136,0.2)", display: "flex", alignItems: "center", gap: 6 }}><FiCheck /> {ok}</div>}
 
             {/* Actions */}
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>

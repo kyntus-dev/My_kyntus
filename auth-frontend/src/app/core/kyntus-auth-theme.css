@@ -1,19 +1,20 @@
-/* Tokens alignés sur le module Prime / SPA Kyntus */
+/* Tokens alignés sur la SPA Kyntus — palette Kyntus Horizon (v180) :
+   marine #0d2e5b, lagon #14b8a6, bleu #3b6fb6, fond sable #f5f3ee. */
 
 :root {
   --navy-950: #f8fafc;
   --navy-900: #ffffff;
   --navy-800: #e2e8f0;
   --navy-700: #f1f5f9;
-  --electric-blue: #1e3a8a;
-  --soft-blue: #3b82f6;
-  --blue-600: #1e3a8a;
+  --electric-blue: #0d2e5b;
+  --soft-blue: #3b6fb6;
+  --blue-600: #0d2e5b;
   --text-on-accent: #ffffff;
 
   /* Typographie & marque (alignées SPA Kyntus) */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --ky-gradient: linear-gradient(135deg, #1e4fd8 0%, #3b82f6 55%, #60a5fa 100%);
+  --ky-gradient: linear-gradient(135deg, #0d2e5b 0%, #3b6fb6 55%, #14b8a6 100%);
 }
 
 html.dark {
@@ -22,26 +23,33 @@ html.dark {
   --navy-800: #112240;
   --navy-700: #1e3a66;
   /* Bleu lisible : l'ancien cyan néon #00f0ff fatiguait l'œil et cassait la cohérence */
-  --electric-blue: #60a5fa;
-  --soft-blue: #3b82f6;
-  --blue-600: #2563eb;
+  --electric-blue: #8fb6ec;
+  --soft-blue: #3b6fb6;
+  --blue-600: #2457a0;
 }
 
 body.theme-light {
-  --bg-primary: #f4f7fb;
+  --bg-primary: #f5f3ee;
   --bg-sidebar: #ffffff;
   --bg-card: #ffffff;
-  --bg-input: #eef2f7;
-  --text-primary: #1a2332;
-  --text-muted: #5a6577;
-  --border-color: #d5dce6;
-  --auth-panel-left-bg: #eef3f9;
-  --auth-panel-left-text: #1a2332;
-  --auth-panel-right-bg: #f4f7fb;
-  --auth-accent: #1e4fd8;
-  --auth-signal: #1e4fd8;
-  --auth-signal-deep: #0d2d5b;
-  --auth-glow: rgba(30, 79, 216, 0.18);
+  --bg-input: #ffffff;
+  --text-primary: #14213d;
+  --text-muted: #5b6474;
+  --border-color: #e6e2d9;
+  --auth-panel-left-bg: #ffffff;
+  --auth-panel-left-text: #14213d;
+  --auth-panel-right-bg: #f5f3ee;
+  --auth-accent: #0d2e5b;
+  --auth-signal: #0d2e5b;
+  --auth-signal-deep: #123e78;
+  --auth-signal-mid: #3b6fb6;
+  --auth-signal-end: #14b8a6;
+  --auth-focus: #14b8a6;
+  --auth-btn: #0d2e5b;
+  --auth-btn-2: #123e78;
+  --auth-btn-ink: #ffffff;
+  --auth-ok: #14b8a6;
+  --auth-glow: rgba(20, 184, 166, 0.14);
 }
 
 body.theme-dark {
@@ -51,14 +59,21 @@ body.theme-dark {
   --bg-input: #0a1018;
   --text-primary: #e8eef7;
   --text-muted: #8b9bb0;
-  --border-color: rgba(56, 182, 255, 0.14);
+  --border-color: rgba(148, 184, 233, 0.14);
   --auth-panel-left-bg: #05070b;
   --auth-panel-left-text: #e8eef7;
   --auth-panel-right-bg: #0a1018;
-  --auth-accent: #38b6ff;
-  --auth-signal: #38b6ff;
-  --auth-signal-deep: #1e4fd8;
-  --auth-glow: rgba(56, 182, 255, 0.16);
+  --auth-accent: #8fb6ec;
+  --auth-signal: #8fb6ec;
+  --auth-signal-deep: #1b4580;
+  --auth-signal-mid: #b9d1f2;
+  --auth-signal-end: #2dd4bf;
+  --auth-focus: #2dd4bf;
+  --auth-btn: #1b4580;
+  --auth-btn-2: #2457a0;
+  --auth-btn-ink: #ffffff;
+  --auth-ok: #2dd4bf;
+  --auth-glow: rgba(45, 212, 191, 0.12);
 }
 
 body.theme-light {

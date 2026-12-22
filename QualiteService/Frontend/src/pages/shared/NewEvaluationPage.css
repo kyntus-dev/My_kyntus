@@ -45,8 +45,8 @@
 .nep__k{color:var(--muted);font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.03em}
 .nep__v{font-weight:700;white-space:pre-wrap;font-size:0.875rem}
 .nep__alert{margin-top:12px;border-radius:var(--radius);padding:10px 12px;border:1px solid var(--border);background:var(--panel);font-weight:600;font-size:0.875rem}
-.nep__alert--err{border-color:rgba(220,38,38,0.25);background:var(--danger-bg);color:var(--danger)}
-.nep__alert--ok{border-color:rgba(5,150,105,0.25);background:var(--success-bg);color:var(--success)}
+.nep__alert--err{border-color:rgba(224,72,42,0.25);background:var(--danger-bg);color:var(--danger)}
+.nep__alert--ok{border-color:rgba(13,148,136,0.25);background:var(--success-bg);color:var(--success)}
 .nep__summaryActions{margin-top:12px;display:flex;justify-content:flex-end}
 .nep__primaryBtn{border-radius:10px;padding:0 18px;height:40px}
 .nep__smallNote{margin-top:10px;color:var(--muted);font-size:0.8rem;line-height:1.35}

@@ -33,11 +33,11 @@ export default function MultiSelect({
           ...base,
           minHeight: 38,
           borderRadius: 10,
-          borderColor: state.isFocused ? "#4f46e5" : "rgba(15,23,42,0.14)",
-          boxShadow: state.isFocused ? "0 0 0 3px rgba(79,70,229,0.08)" : "none",
+          borderColor: state.isFocused ? "#3b6fb6" : "rgba(15,23,42,0.14)",
+          boxShadow: state.isFocused ? "0 0 0 3px rgba(59,111,182,0.08)" : "none",
           background: "var(--panel)",
           fontSize: "0.875rem",
-          "&:hover": { borderColor: "rgba(79,70,229,0.3)" },
+          "&:hover": { borderColor: "rgba(59,111,182,0.3)" },
         }),
         valueContainer: (base) => ({
           ...base,
@@ -49,7 +49,7 @@ export default function MultiSelect({
           ...base,
           maxWidth: 140,
           borderRadius: 6,
-          background: "rgba(79,70,229,0.08)",
+          background: "rgba(59,111,182,0.08)",
         }),
         multiValueLabel: (base) => ({
           ...base,
@@ -59,12 +59,12 @@ export default function MultiSelect({
           maxWidth: 110,
           fontSize: "0.8rem",
           fontWeight: 600,
-          color: "#4f46e5",
+          color: "#3b6fb6",
         }),
         multiValueRemove: (base) => ({
           ...base,
-          color: "#4f46e5",
-          "&:hover": { background: "rgba(79,70,229,0.15)", color: "#4f46e5" },
+          color: "#3b6fb6",
+          "&:hover": { background: "rgba(59,111,182,0.15)", color: "#3b6fb6" },
         }),
         placeholder: (base) => ({
           ...base,
@@ -108,10 +108,10 @@ export default function MultiSelect({
           fontWeight: state.isSelected ? 700 : 500,
           borderRadius: 6,
           padding: "8px 10px",
-          background: state.isSelected ? "rgba(79,70,229,0.1)" : state.isFocused ? "rgba(15,23,42,0.04)" : "transparent",
-          color: state.isSelected ? "#4f46e5" : "var(--text)",
+          background: state.isSelected ? "rgba(59,111,182,0.1)" : state.isFocused ? "rgba(15,23,42,0.04)" : "transparent",
+          color: state.isSelected ? "#3b6fb6" : "var(--text)",
           cursor: "pointer",
-          "&:active": { background: "rgba(79,70,229,0.08)" },
+          "&:active": { background: "rgba(59,111,182,0.08)" },
         }),
       }}
     />

@@ -429,7 +429,7 @@ const styles = {
     border: "none",
     borderRadius: 10,
     padding: "0 14px",
-    background: "#2563eb",
+    background: "#3b6fb6",
     color: "#fff",
     cursor: "pointer",
     fontWeight: 600,
@@ -472,7 +472,7 @@ const styles = {
     cursor: "pointer",
   },
   callItemActive: {
-    border: "1px solid #2563eb",
+    border: "1px solid #3b6fb6",
     background: "#eff6ff",
   },
   callLineTop: {
@@ -495,7 +495,7 @@ const styles = {
   callSource: {
     marginTop: 6,
     fontSize: 12,
-    color: "#2563eb",
+    color: "#3b6fb6",
     fontWeight: 600,
   },
   emptyState: {
@@ -562,7 +562,7 @@ const styles = {
     minWidth: 110,
     border: "none",
     borderRadius: 999,
-    background: "#2563eb",
+    background: "#3b6fb6",
     color: "#fff",
     cursor: "pointer",
     fontWeight: 700,

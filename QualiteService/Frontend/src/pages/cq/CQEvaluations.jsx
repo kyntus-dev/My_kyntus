@@ -173,7 +173,7 @@ export default function CQEvaluations() {
 
       <div style={{ marginBottom: 12 }}><ContextHelp pageKey="cq_evaluations" /></div>
 
-      {err ? <div className="card" style={{ borderColor: "rgba(220,38,38,0.25)", padding: 12, color: "var(--danger)", marginBottom: 12, background: "var(--danger-bg)" }}>{err}</div> : null}
+      {err ? <div className="card" style={{ borderColor: "rgba(224,72,42,0.25)", padding: 12, color: "var(--danger)", marginBottom: 12, background: "var(--danger-bg)" }}>{err}</div> : null}
 
       <div className="card" style={{ padding: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: "1px solid var(--border)" }}>

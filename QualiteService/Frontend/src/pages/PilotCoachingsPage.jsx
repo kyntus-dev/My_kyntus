@@ -114,7 +114,7 @@ export default function PilotCoachingsPage() {
                 </div>
               )}
               {c.pilotComment && (
-                <div style={{ padding: "8px 10px", borderRadius: 8, background: "var(--success-bg)", border: "1px solid rgba(5,150,105,0.15)" }}>
+                <div style={{ padding: "8px 10px", borderRadius: 8, background: "var(--success-bg)", border: "1px solid rgba(13,148,136,0.15)" }}>
                   <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", marginBottom: 2 }}>Mon commentaire</div>
                   <div style={{ fontSize: "0.85rem", whiteSpace: "pre-wrap" }}>"{c.pilotComment}"</div>
                 </div>
