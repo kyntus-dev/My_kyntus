@@ -162,7 +162,7 @@ export default function CQCoaching() {
         <button className="btn" onClick={() => setCreating(true)}>+ Nouveau coaching</button>
       </div>
 
-      {err && <div className="card" style={{ padding: 12, color: "var(--danger)", background: "var(--danger-bg)", borderColor: "rgba(220,38,38,0.2)", marginBottom: 12 }}>{err}</div>}
+      {err && <div className="card" style={{ padding: 12, color: "var(--danger)", background: "var(--danger-bg)", borderColor: "rgba(224,72,42,0.2)", marginBottom: 12 }}>{err}</div>}
 
       {/* Coaching List */}
       <div className="card" style={{ padding: 0, overflow: "hidden" }}>

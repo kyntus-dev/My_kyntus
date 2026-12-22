@@ -29,13 +29,14 @@ import { KyntusThemeService, type KyntusTheme } from '../../core/theme/kyntus-th
       height: 100vh;
       gap: 12px;
       font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
-      background: var(--bg-primary, #f8fafc);
+      background: var(--bg-primary, #f5f3ee);
     }
     .auth-callback-spinner {
       width: 32px;
       height: 32px;
-      border: 3px solid var(--border-color, #e5e7eb);
-      border-top-color: var(--soft-blue, #3b82f6);
+      border: 3px solid var(--border-color, #e6e2d9);
+      /* v180 — lagon Kyntus Horizon */
+      border-top-color: #14b8a6;
       border-radius: 50%;
       animation: auth-callback-spin 0.8s linear infinite;
     }

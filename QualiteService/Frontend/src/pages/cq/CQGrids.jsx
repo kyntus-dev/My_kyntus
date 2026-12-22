@@ -83,8 +83,8 @@ export default function CQGrids() {
         <button className="btn" onClick={() => { setCreating(true); setErr(""); setOk(""); }}>+ Proposer une grille</button>
       </div>
 
-      {err && <div className="card" style={{ padding: 12, color: "var(--danger)", background: "var(--danger-bg)", borderColor: "rgba(220,38,38,0.2)", marginBottom: 12, fontWeight: 600, fontSize: "0.875rem" }}>{err}</div>}
-      {ok && <div className="card" style={{ padding: 12, color: "var(--success)", background: "var(--success-bg)", borderColor: "rgba(5,150,105,0.2)", marginBottom: 12, fontWeight: 600, fontSize: "0.875rem" }}>{ok}</div>}
+      {err && <div className="card" style={{ padding: 12, color: "var(--danger)", background: "var(--danger-bg)", borderColor: "rgba(224,72,42,0.2)", marginBottom: 12, fontWeight: 600, fontSize: "0.875rem" }}>{err}</div>}
+      {ok && <div className="card" style={{ padding: 12, color: "var(--success)", background: "var(--success-bg)", borderColor: "rgba(13,148,136,0.2)", marginBottom: 12, fontWeight: 600, fontSize: "0.875rem" }}>{ok}</div>}
 
       {/* Pending proposals */}
       {proposals.length > 0 && (

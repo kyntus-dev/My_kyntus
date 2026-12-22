@@ -35,6 +35,6 @@
 .kcq-toast__close:hover{ color: var(--text); }
 
 .kcq-toast--success{ border-left: 4px solid #22c55e; }
-.kcq-toast--error{ border-left: 4px solid #ef4444; }
+.kcq-toast--error{ border-left: 4px solid #f2704f; }
 .kcq-toast--warning{ border-left: 4px solid #f59e0b; }
 .kcq-toast--info{ border-left: 4px solid #3b82f6; }

@@ -21,7 +21,7 @@ function levelUi(level) {
         border: "1px solid rgba(239,68,68,0.35)",
         color: "var(--text)",
       },
-      dot: "#ef4444",
+      dot: "#f2704f",
     };
   if (l === "avertissement")
     return {
@@ -31,16 +31,16 @@ function levelUi(level) {
         border: "1px solid rgba(249,115,22,0.35)",
         color: "var(--text)",
       },
-      dot: "#f97316",
+      dot: "#f2704f",
     };
   return {
     label: "Information",
     box: {
-      background: "rgba(37,99,235,0.10)",
-      border: "1px solid rgba(37,99,235,0.35)",
+      background: "rgba(59,111,182,0.10)",
+      border: "1px solid rgba(59,111,182,0.35)",
       color: "var(--text)",
     },
-    dot: "#2563eb",
+    dot: "#3b6fb6",
   };
 }
 
@@ -226,7 +226,7 @@ export default function NotificationsBell() {
               height: 18,
               padding: "0 5px",
               borderRadius: 999,
-              background: "#ef4444",
+              background: "#f2704f",
               color: "var(--text)",
               display: "inline-flex",
               alignItems: "center",

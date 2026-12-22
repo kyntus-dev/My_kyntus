@@ -101,7 +101,7 @@ export default function CQSettings() {
         </div>
       )}
 
-      {err && <div style={{ marginTop: 12, padding: "10px 14px", borderRadius: "var(--radius)", background: "var(--danger-bg)", color: "var(--danger)", fontWeight: 600, fontSize: "0.875rem", border: "1px solid rgba(220,38,38,0.2)" }}>{err}</div>}
+      {err && <div style={{ marginTop: 12, padding: "10px 14px", borderRadius: "var(--radius)", background: "var(--danger-bg)", color: "var(--danger)", fontWeight: 600, fontSize: "0.875rem", border: "1px solid rgba(224,72,42,0.2)" }}>{err}</div>}
     </div>
   );
 }

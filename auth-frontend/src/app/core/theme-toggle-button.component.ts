@@ -44,8 +44,8 @@ import { KyntusThemeService } from './kyntus-theme.service';
       transition: background 0.18s ease, color 0.18s ease;
     }
     .theme-icon-btn:hover {
-      background: color-mix(in srgb, var(--auth-signal, var(--signal, #3b82f6)) 14%, transparent);
-      color: var(--auth-signal, var(--signal, #3b82f6));
+      background: color-mix(in srgb, var(--auth-signal, var(--signal, #3b6fb6)) 14%, transparent);
+      color: var(--auth-signal, var(--signal, #3b6fb6));
     }
     .theme-icon-btn svg {
       width: 16px;

@@ -15,16 +15,18 @@ body{
 
 /* ===== Theme ===== */
 :root{
-  --bg:#f1f4f9;--panel:#ffffff;--panel-2:#f8fafc;
-  --text:#0f172a;--text-secondary:#475569;--muted:#64748b;
-  --border:rgba(15,23,42,0.08);--border-strong:rgba(15,23,42,0.14);
+  /* v180 — palette Kyntus Horizon (identique à la SPA) : fond sable, marine, lagon, corail */
+  --bg:#f5f3ee;--panel:#ffffff;--panel-2:#faf8f4;
+  --text:#14213d;--text-secondary:#3f4a5c;--muted:#5b6474;
+  --border:#e6e2d9;--border-strong:#d9d4c9;
   --shadow:0 1px 3px rgba(0,0,0,0.04),0 8px 24px rgba(0,0,0,0.06);
   --shadow-lg:0 4px 6px rgba(0,0,0,0.02),0 20px 50px rgba(0,0,0,0.08);
-  --primary:#4f46e5;--primary-light:#6366f1;
-  --primary-bg:rgba(79,70,229,0.08);--primary-border:rgba(79,70,229,0.2);
-  --success:#059669;--success-bg:rgba(5,150,105,0.08);
-  --warning:#d97706;--warning-bg:rgba(217,119,6,0.08);
-  --danger:#dc2626;--danger-bg:rgba(220,38,38,0.06);
+  --primary:#0d2e5b;--primary-light:#123e78;
+  --primary-bg:rgba(13,46,91,0.08);--primary-border:rgba(13,46,91,0.2);
+  --focus:#14b8a6;--focus-bg:rgba(20,184,166,0.16);
+  --success:#0d9488;--success-bg:rgba(20,184,166,0.1);
+  --warning:#d97706;--warning-bg:rgba(245,158,11,0.1);
+  --danger:#e0482a;--danger-bg:rgba(242,112,79,0.08);
   --chip:rgba(15,23,42,0.04);
   --radius:12px;--radius-lg:16px;--radius-xl:20px;
   --transition:200ms cubic-bezier(0.4,0,0.2,1);
@@ -32,14 +34,17 @@ body{
 
 html.dark{
   --bg:#0c1222;--panel:#151e30;--panel-2:#1a2438;
-  --text:#e2e8f0;--text-secondary:#94a3b8;--muted:#64748b;
+  --text:#e8eef7;--text-secondary:#a9b6c8;--muted:#8b9bb0;
   --border:rgba(148,163,184,0.1);--border-strong:rgba(148,163,184,0.18);
   --shadow:0 1px 3px rgba(0,0,0,0.2),0 8px 24px rgba(0,0,0,0.3);
   --shadow-lg:0 4px 6px rgba(0,0,0,0.15),0 20px 50px rgba(0,0,0,0.4);
-  --chip:rgba(148,163,184,0.08);
-  --primary-bg:rgba(99,102,241,0.12);--primary-border:rgba(99,102,241,0.25);
-  --success-bg:rgba(5,150,105,0.12);--warning-bg:rgba(217,119,6,0.12);
-  --danger-bg:rgba(220,38,38,0.12);
+  --chip:rgba(148,184,233,0.08);
+  --primary:#1b4580;--primary-light:#2457a0;
+  --primary-bg:rgba(143,182,236,0.12);--primary-border:rgba(143,182,236,0.28);
+  --focus:#2dd4bf;--focus-bg:rgba(45,212,191,0.18);
+  --success:#2dd4bf;--success-bg:rgba(45,212,191,0.12);
+  --warning:#fbbf24;--warning-bg:rgba(245,158,11,0.14);
+  --danger:#f2704f;--danger-bg:rgba(242,112,79,0.14);
 }
 
 /* ===== Buttons ===== */
@@ -51,20 +56,20 @@ button{font-family:inherit}
   background:var(--primary);color:#fff;cursor:pointer;
   font-weight:600;font-size:0.875rem;transition:all var(--transition);white-space:nowrap;
 }
-.btn:hover{background:var(--primary-light);transform:translateY(-1px);box-shadow:0 4px 12px rgba(79,70,229,0.3)}
+.btn:hover{background:var(--primary-light);transform:translateY(-1px);box-shadow:0 4px 12px rgba(13,46,91,0.25)}
 .btn:active{transform:translateY(0)}
 .btn:disabled{opacity:0.5;cursor:not-allowed;transform:none;box-shadow:none}
 .btn--ghost{background:transparent;color:var(--text);border:1px solid var(--border-strong)}
 .btn--ghost:hover{background:var(--chip);transform:none;box-shadow:none}
 .btn--danger{background:var(--danger)}
-.btn--danger:hover{background:#b91c1c;box-shadow:0 4px 12px rgba(220,38,38,0.3)}
+.btn--danger:hover{background:#b93a20;box-shadow:0 4px 12px rgba(224,72,42,0.3)}
 .btn--sm{padding:0.35rem 0.75rem;font-size:0.8rem;border-radius:8px}
 .btn-primary{border:none;border-radius:10px;padding:0.5rem 1rem;background:var(--primary);color:#fff;cursor:pointer;font-weight:600;transition:all var(--transition)}
 .btn-primary:hover{background:var(--primary-light)}
 .btn-outline{border:1px solid var(--border-strong);border-radius:10px;padding:0.45rem 0.9rem;background:transparent;color:var(--text);cursor:pointer;font-weight:600;font-size:0.875rem;transition:all var(--transition)}
 .btn-outline:hover{background:var(--chip);border-color:var(--primary-border)}
-.btn-danger{border:1px solid rgba(220,38,38,0.2);border-radius:10px;padding:0.45rem 0.9rem;background:var(--danger-bg);color:var(--danger);cursor:pointer;font-weight:600;font-size:0.875rem;transition:all var(--transition)}
-.btn-danger:hover{background:rgba(220,38,38,0.12)}
+.btn-danger{border:1px solid rgba(224,72,42,0.2);border-radius:10px;padding:0.45rem 0.9rem;background:var(--danger-bg);color:var(--danger);cursor:pointer;font-weight:600;font-size:0.875rem;transition:all var(--transition)}
+.btn-danger:hover{background:rgba(242,112,79,0.14)}
 
 /* ===== Inputs ===== */
 .input{
@@ -72,7 +77,7 @@ button{font-family:inherit}
   border-radius:var(--radius);padding:0.55rem 0.75rem;outline:none;
   font-size:0.875rem;transition:border-color var(--transition),box-shadow var(--transition);width:100%;
 }
-.input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-bg)}
+.input:focus{border-color:var(--focus);box-shadow:0 0 0 3px var(--focus-bg)}
 .label{display:flex;flex-direction:column;gap:0.35rem;font-size:0.8rem;font-weight:600;color:var(--text-secondary);letter-spacing:0.01em}
 textarea.input{resize:vertical;min-height:80px;line-height:1.5}
 select.input{cursor:pointer}
@@ -176,12 +181,9 @@ html.embed body {
   background: transparent;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
+/* v180 — intégré : fond transparent, couleurs Horizon héritées du thème (clair ou sombre) */
 html.embed {
   --bg: transparent;
-  --primary: #1e4fd8;
-  --primary-light: #3b6cf0;
-  --primary-bg: rgba(30, 79, 216, 0.08);
-  --primary-border: rgba(30, 79, 216, 0.22);
 }
 html.embed body {
   margin: 0;

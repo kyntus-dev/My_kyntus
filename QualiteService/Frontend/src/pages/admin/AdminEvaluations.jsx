@@ -73,7 +73,7 @@ export default function AdminEvaluations() {
                   <td>
                     <button
                       style={{
-                        background: "#dc2626",
+                        background: "#e0482a",
                         color: "white",
                         border: "none",
                         padding: "6px 12px",

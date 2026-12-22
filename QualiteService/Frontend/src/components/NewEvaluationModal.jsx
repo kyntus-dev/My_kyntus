@@ -223,7 +223,7 @@ export default function NewEvaluationModal({ open, onClose, pilotOptions }) {
           </div>
 
           {err ? (
-            <div className="card" style={{ gridColumn: "1 / -1", border: "1px solid rgba(239,68,68,0.35)", padding: 10, color: "#b91c1c" }}>
+            <div className="card" style={{ gridColumn: "1 / -1", border: "1px solid rgba(239,68,68,0.35)", padding: 10, color: "#b93a20" }}>
               {err}
             </div>
           ) : null}

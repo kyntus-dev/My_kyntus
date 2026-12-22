@@ -178,7 +178,7 @@ export default function PickingListPage() {
         <div
           className="card"
           style={{
-            borderColor: "rgba(220,38,38,0.25)",
+            borderColor: "rgba(224,72,42,0.25)",
             padding: 14,
             color: "var(--danger)",
             marginBottom: 12,

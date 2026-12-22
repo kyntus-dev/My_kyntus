@@ -93,7 +93,7 @@ function AIChatWidget() {
           width: 52, height: 52, borderRadius: 16,
           background: "var(--primary)", color: "#fff", border: "none",
           display: "grid", placeItems: "center", cursor: "pointer",
-          boxShadow: "0 6px 24px rgba(79,70,229,0.4)",
+          boxShadow: "0 6px 24px rgba(59,111,182,0.4)",
           transition: "transform 200ms, box-shadow 200ms",
         }}
         onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.08)"; }}

@@ -16,6 +16,16 @@ import React, {
  * - "system" (follows OS preference)
  */
 const THEME_STORAGE_KEY = "theme";
+/** v180 — Thème de la SPA Kyntus (même origine) : suivi quand le module est intégré (?embed=1). */
+const KYNTUS_THEME_STORAGE_KEY = "kyntus_theme";
+
+function isEmbedded() {
+  try {
+    return new URLSearchParams(window.location.search).get("embed") === "1";
+  } catch {
+    return false;
+  }
+}
 const ThemeContext = createContext(null);
 
 function getSystemTheme() {
@@ -29,6 +39,10 @@ function normalizeTheme(value) {
 
 function readStoredTheme() {
   try {
+    if (isEmbedded()) {
+      const kyntus = normalizeTheme(localStorage.getItem(KYNTUS_THEME_STORAGE_KEY));
+      if (kyntus) return kyntus;
+    }
     return normalizeTheme(localStorage.getItem(THEME_STORAGE_KEY));
   } catch {
     return null;
@@ -81,6 +95,18 @@ export function ThemeProvider({ children, defaultTheme = "light" }) {
       else mq.removeListener(handler);
     };
   }, [theme]);
+
+  // v180 — Intégré dans la SPA : suit le bouton clair/sombre de Kyntus sans recharger.
+  useEffect(() => {
+    if (typeof window === "undefined" || !isEmbedded()) return undefined;
+    const onStorage = (e) => {
+      if (e.key !== KYNTUS_THEME_STORAGE_KEY) return;
+      const next = normalizeTheme(e.newValue);
+      if (next) setThemeState(next);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const setTheme = useCallback((nextTheme, { persist = true } = {}) => {
     const normalized = normalizeTheme(nextTheme);

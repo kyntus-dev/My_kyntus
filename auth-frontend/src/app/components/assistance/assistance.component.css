@@ -2,12 +2,15 @@
   --bg: #05070b;
   --ink: #e8eef7;
   --muted: #8b9bb0;
-  --line: rgba(56, 182, 255, 0.14);
-  --signal: #38b6ff;
-  --signal-deep: #1e4fd8;
+  /* v180 — palette Kyntus Horizon */
+  --line: rgba(148, 184, 233, 0.14);
+  --signal: #8fb6ec;
+  --signal-deep: #1b4580;
+  --btn-fill: #1b4580;
+  --btn-fill-2: #2457a0;
   --card-bg: linear-gradient(160deg, rgba(15, 23, 34, 0.95), rgba(10, 16, 24, 0.9));
   --nav-bg: rgba(5, 7, 11, 0.92);
-  --btn-fill-ink: #041018;
+  --btn-fill-ink: #ffffff;
   --display: 'Space Grotesk', 'IBM Plex Sans', system-ui, sans-serif;
   --body: 'IBM Plex Sans', system-ui, sans-serif;
 
@@ -19,12 +22,14 @@
 }
 
 :host-context(body.theme-light) {
-  --bg: #f4f7fb;
-  --ink: #1a2332;
-  --muted: #5a6577;
-  --line: rgba(13, 45, 91, 0.12);
-  --signal: #1e4fd8;
-  --signal-deep: #0d2d5b;
+  --bg: #f5f3ee;
+  --ink: #14213d;
+  --muted: #5b6474;
+  --line: #e6e2d9;
+  --signal: #0d2e5b;
+  --signal-deep: #123e78;
+  --btn-fill: #0d2e5b;
+  --btn-fill-2: #123e78;
   --card-bg: #ffffff;
   --nav-bg: rgba(255, 255, 255, 0.95);
   --btn-fill-ink: #ffffff;
@@ -116,7 +121,7 @@
 
 .btn--fill {
   margin-top: 0.85rem;
-  background: linear-gradient(135deg, var(--signal), var(--signal-deep));
+  background: linear-gradient(135deg, var(--btn-fill), var(--btn-fill-2));
   color: var(--btn-fill-ink);
   align-self: flex-start;
 }
