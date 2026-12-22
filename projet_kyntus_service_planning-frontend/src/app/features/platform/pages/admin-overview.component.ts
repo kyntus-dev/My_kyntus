@@ -41,7 +41,7 @@ import { PlatformAuditService, type ServiceHealthRow } from '../services/platfor
     .ov-health-item strong { display: block; color: var(--text-primary); font-size: 0.82rem; }
     .ov-health-item span { font-size: 0.78rem; color: var(--text-muted); }
     .ov-health-item.ok span { color: #10b981; }
-    .ov-health-item.ko span { color: #f43f5e; }
+    .ov-health-item.ko span { color: #f2704f; }
     .ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
     .ov-card {
       text-align: left; border: 1px solid var(--border-color); background: var(--bg-card);

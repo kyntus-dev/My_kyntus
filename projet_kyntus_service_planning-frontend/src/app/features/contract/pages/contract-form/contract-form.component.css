@@ -305,10 +305,10 @@ textarea.ky-input {
 .type-card--stage.selected .type-icon { color: var(--electric-blue); }
 .type-card--anapec.selected .type-icon { color: var(--info); }
 .type-card--service.selected {
-  border-color: var(--success, #16a34a);
-  background: color-mix(in srgb, var(--success, #16a34a) 10%, var(--bg-card));
+  border-color: var(--success, #0d9488);
+  background: color-mix(in srgb, var(--success, #0d9488) 10%, var(--bg-card));
 }
-.type-card--service.selected .type-icon { color: var(--success, #16a34a); }
+.type-card--service.selected .type-icon { color: var(--success, #0d9488); }
 
 .type-label {
   font-size: 0.95rem;

@@ -187,7 +187,7 @@ type Mode = 'reaffecter' | 'desactiver';
     .ef-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
     .ef h2 { margin: 0; font-size: 1.05rem; } .ef h3 { margin: 0; font-size: 0.95rem; }
     .ef-sous { margin: 2px 0 0; font-size: 0.8rem; color: var(--text-muted); }
-    .ef-erreur { color: var(--danger, #b91c1c); }
+    .ef-erreur { color: var(--danger, #b93a20); }
     .ef-kpis { display: flex; flex-wrap: wrap; gap: 8px; }
     .ef-kpis span { padding: 6px 12px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.8rem; color: var(--text-muted); }
     .ef-kpis b { color: var(--text-primary); font-size: 0.95rem; margin-right: 2px; }
@@ -205,12 +205,12 @@ type Mode = 'reaffecter' | 'desactiver';
     .ef-n { text-align: right !important; font-variant-numeric: tabular-nums; width: 90px; }
     .ef-chemin { color: var(--text-muted); font-size: 0.78rem; }
     .ef-vide td { color: var(--text-muted); }
-    .ef-active td { background: color-mix(in srgb, var(--ky-blue, #2563eb) 8%, transparent); }
+    .ef-active td { background: color-mix(in srgb, var(--ky-blue, #3b6fb6) 8%, transparent); }
     .ef-actions { text-align: right !important; white-space: nowrap; width: 170px; }
-    .ef-lien { background: none; border: 0; padding: 2px 6px; color: var(--ky-blue, #2563eb); font-weight: 600; cursor: pointer; font-size: 0.8rem; }
+    .ef-lien { background: none; border: 0; padding: 2px 6px; color: var(--ky-blue, #3b6fb6); font-weight: 600; cursor: pointer; font-size: 0.8rem; }
     .ef-lien:disabled { opacity: 0.4; cursor: default; }
     .ef-lien--warn { color: var(--warning, #b45309); }
-    .ef-panneau { border: 1px solid var(--ky-blue, #2563eb); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .ef-panneau { border: 1px solid var(--ky-blue, #3b6fb6); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
     .ef-panneau--warn { border-color: var(--warning, #d97706); }
     .ef-panneau-grille { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(240px, 1fr); gap: 16px; }
     @media (max-width: 760px) { .ef-panneau-grille { grid-template-columns: 1fr; } }

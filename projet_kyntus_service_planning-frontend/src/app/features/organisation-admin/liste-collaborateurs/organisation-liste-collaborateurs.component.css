@@ -6,7 +6,7 @@
 .olc-x { border: 0; background: none; cursor: pointer; font-weight: 700; padding: 0 2px; color: inherit; }
 .olc-pole td { background: color-mix(in srgb, var(--ky-blue) 6%, var(--bg-card)); }
 .olc-ind { padding-left: 28px !important; }
-.olc-ko { color: var(--danger, #dc2626); }
+.olc-ko { color: var(--danger, #e0482a); }
 .olc-barre { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .olc-recherche { min-width: 260px; }
 .olc-agents td { vertical-align: top; font-size: 13px; }

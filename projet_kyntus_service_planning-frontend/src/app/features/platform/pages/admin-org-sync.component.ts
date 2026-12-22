@@ -169,10 +169,10 @@ interface ReconcileVerify {
     .sync-card { border: 1px solid var(--border-color); background: var(--bg-card); border-radius: 0.875rem; padding: 18px; }
     .sync-lead, .sync-muted { color: var(--text-muted); font-size: 0.88rem; }
     .sync-lead a { color: var(--electric-blue); }
-    .sync-err { color: #f43f5e; }
+    .sync-err { color: #f2704f; }
     .sync-status { font-size: 0.88rem; font-weight: 600; margin: 0 0 8px; }
     .sync-status.ok { color: #10b981; }
-    .sync-status.ko { color: #f43f5e; }
+    .sync-status.ko { color: #f2704f; }
     .sync-status.warn { color: #d97706; }
     .sync-kpis { color: var(--text-primary); font-size: 0.9rem; padding-left: 1.1rem; }
     .sync-btn {

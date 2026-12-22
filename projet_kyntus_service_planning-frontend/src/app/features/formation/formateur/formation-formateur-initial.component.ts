@@ -27,7 +27,7 @@ import {
   imports: [CommonModule, FormsModule, KyntusPageHeaderComponent, KyntusEmptyStateComponent, KyntusSelectSyncDirective],
   template: `
     <section class="ky-page-shell ffi-page">
-      <app-kyntus-page-header
+      <app-kyntus-page-header fil="Formation › Suivi formation initiale"
         title="Suivi initiale (formateur)"
         subtitle="Saisie quiz (titre + notes), affectation org à la validation, prolongation et rejet"
       >

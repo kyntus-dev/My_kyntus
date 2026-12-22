@@ -11,7 +11,7 @@
   padding: 10px 14px; font-weight: 600; color: var(--text-primary); cursor: pointer; }
 .oh-liste { margin: 0; padding: 4px 16px 12px 32px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .oh-alertes li { color: var(--warning-text, #b45309); }
-.oh-journal li.ko { color: var(--danger, #dc2626); }
+.oh-journal li.ko { color: var(--danger, #e0482a); }
 .oh-h4 { margin: 8px 0 0; font-size: 14px; }
 .oh-note { margin-top: 4px; }
 .oh-details { border: 1px solid var(--border-color); border-radius: 10px; padding: 8px 14px; }

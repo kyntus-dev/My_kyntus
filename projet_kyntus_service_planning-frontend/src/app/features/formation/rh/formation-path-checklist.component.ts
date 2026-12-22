@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { messageHttpLisible } from '../../../shared/utils/message-erreur';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -12,7 +14,7 @@ import { KyntusPageHeaderComponent } from '../../../shared/components/ui/kyntus-
   imports: [CommonModule, RouterLink, KyntusPageHeaderComponent],
   template: `
     <section class="ky-page-shell fpc-page">
-      <app-kyntus-page-header
+      <app-kyntus-page-header fil="Formation › Suivi formation initiale"
         title="Checklist documents"
         [subtitle]="employeeName() || 'Pièces à apporter en entreprise'"
       >
@@ -146,7 +148,7 @@ export class FormationPathChecklistComponent implements OnInit {
       });
       await this.reload();
     } catch (e: any) {
-      this.error.set(e?.message || 'Échec de la mise à jour');
+      this.error.set(e instanceof HttpErrorResponse ? messageHttpLisible(e, 'Échec de la mise à jour') : e?.message || 'Échec de la mise à jour');
       await this.reload();
     }
   }
