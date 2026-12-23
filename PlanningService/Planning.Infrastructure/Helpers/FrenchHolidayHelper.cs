@@ -46,6 +46,30 @@ public static class FrenchHolidayHelper
         };
     }
 
+    /// <summary>
+    /// v193 — Jours fériés d'une semaine de planning (lundi + 6 jours), à cheval sur deux années comprises :
+    /// la semaine du 28/12 contient le 1er janvier de l'année suivante.
+    /// </summary>
+    public static HashSet<DateOnly> GetHolidaysForWeek(DateOnly weekStart)
+    {
+        var fin = weekStart.AddDays(6);
+        var jours = GetHolidays(weekStart.Year);
+        if (fin.Year != weekStart.Year)
+            jours.UnionWith(GetHolidays(fin.Year));
+        return jours;
+    }
+
+    /// <summary>
+    /// v193 — Case générée avant la v193 à passer en « Férié » : jour férié d'une autre année que le lundi de
+    /// sa semaine (ex. 1er janvier d'une semaine commencée le 28/12), à venir, ni modifiée à la main ni en mode forcé.
+    /// </summary>
+    public static bool FerieOublieEnDebutDAnnee(
+        DateOnly jour, DateOnly debutSemaine, bool ferie, bool modifieeALaMain, bool modeForce, DateOnly aujourdhui) =>
+        !ferie && !modifieeALaMain && !modeForce
+        && jour >= aujourdhui
+        && jour.Year != debutSemaine.Year
+        && IsHoliday(jour);
+
     // ? Vérifie si une date est un jour férié
     public static bool IsHoliday(DateOnly date)
         => GetHolidays(date.Year).Contains(date);

@@ -197,7 +197,7 @@ public partial class PlanningService
         var weekDays = GetWeekDays(planning.WeekStartDate);
 
         // ? Jours f�ri�s fran�ais
-        var holidays = FrenchHolidayHelper.GetHolidays(planning.WeekStartDate.Year);
+        var holidays = FrenchHolidayHelper.GetHolidaysForWeek(planning.WeekStartDate); // v193 : semaine à cheval sur deux années
 
         // ------------------------------------------------
         // ROTATION � offset par semaine + quotas respect�s

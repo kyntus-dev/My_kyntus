@@ -148,7 +148,7 @@ public partial class PlanningService
             }
         }
 
-        var feries = FrenchHolidayHelper.GetHolidays(planning.WeekStartDate.Year);
+        var feries = FrenchHolidayHelper.GetHolidaysForWeek(planning.WeekStartDate); // v193 : semaine à cheval sur deux années
         var conges = await _context.Conges
             .AsNoTracking()
             .Where(c => nouveauxIds.Contains(c.UserId)

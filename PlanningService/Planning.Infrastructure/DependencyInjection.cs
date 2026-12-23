@@ -179,6 +179,8 @@ public static class DependencyInjection
         services.AddHostedService<WeeklyPlanningAutoGeneratorHostedService>();
         // v61 — Plannings alignés sur les agents réels (sortis retirés, arrivés ajoutés).
         services.AddHostedService<PlanningEffectifSyncHostedService>();
+        // v193 — Plannings déjà générés : 1er janvier d'une semaine commencée en décembre → Férié.
+        services.AddHostedService<CorrectionFerieNouvelAnHostedService>();
         services.AddHostedService<PendingRequestsReminderHostedService>();
         services.AddScoped<IPlanningOrgMirrorService, PlanningOrgMirrorService>();
         services.AddScoped<IDirectoryOrgWriteClient, DirectoryOrgWriteClient>();
