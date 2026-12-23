@@ -117,7 +117,7 @@
         </div>
         <div class="kh-champ" *ngIf="isExceptionnel()">
           <label for="ce-evenement">Événement</label>
-          <select id="ce-evenement" class="ky-input" [(ngModel)]="form.typeExceptionnel" (ngModelChange)="touchDraft()">
+          <select id="ce-evenement" class="ky-input" [(ngModel)]="form.typeExceptionnel" (ngModelChange)="checkDisponibilite()">
             <option [ngValue]="null">-- Sélectionner --</option>
             <option *ngFor="let e of typesExceptionnels" [ngValue]="e.value">{{ e.label }}</option>
           </select>

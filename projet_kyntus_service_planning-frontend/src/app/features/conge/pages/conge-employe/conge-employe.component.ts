@@ -17,6 +17,7 @@ import {
 } from '../../../../core/models/conge.models';
 import { KyntusConfirmService } from '../../../../shared/components/kyntus-confirm/kyntus-confirm.service';
 import { resumeDecompte } from '../../lib/conge-modification.util';
+import { finDeLaDemande } from '../../lib/conge-demande.util';
 import { formatHttpErrorMessage } from '../../../../core/lib/http-error-message.util';
 
 /** Case du calendrier de demande, avec l'occupation de la cellule ce jour-là. */
@@ -206,7 +207,7 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
     this.touchDraft();
     this.rafraichirDecompte();
     if (!this.employeId || !this.form.dateDebut) return;
-    const fin = this.form.dateFin || this.form.dateDebut;
+    const fin = this.finChoisie();
     const debutIso = this.form.dateDebut + 'T00:00:00Z';
     const finIso = fin + 'T00:00:00Z';
     this.svc.getDisponibilite(this.employeId, debutIso, finIso).subscribe({
@@ -430,7 +431,7 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
   /** « Du lun. 03 mai au ven. 07 mai 2027 · 5 jour(s) calendaires ». */
   get resumeSelection(): string | null {
     if (!this.form.dateDebut) return null;
-    const fin = this.form.dateFin || this.form.dateDebut;
+    const fin = this.finChoisie();
     const f = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: 'long' });
     const jours = Math.round((new Date(`${fin}T00:00:00`).getTime() - new Date(`${this.form.dateDebut}T00:00:00`).getTime()) / 86400000) + 1;
     return fin === this.form.dateDebut ? `Le ${f(fin)}` : `Du ${f(this.form.dateDebut)} au ${f(fin)} · ${jours} jour(s) calendaires`;
@@ -588,7 +589,8 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
       this.showToast('Veuillez sélectionner un événement exceptionnel.', 'error'); return;
     }
 
-    const fin = this.form.dateFin || this.form.dateDebut;
+    // Congé exceptionnel : fin calculée selon l'événement ; toujours envoyée (le serveur l'exige).
+    const fin = this.finChoisie();
     const debutIso = this.form.dateDebut + 'T00:00:00Z';
     const finIso = fin + 'T00:00:00Z';
 
@@ -599,7 +601,7 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
           this.showToast(r.motif || 'Période indisponible.', 'error');
           return;
         }
-        this.sendDemande(debutIso, this.form.dateFin ? finIso : null);
+        this.sendDemande(debutIso, finIso);
       },
       error: () => {
         this.disponibiliteMotif = 'Impossible de vérifier la disponibilité. Réessayez.';
@@ -608,7 +610,12 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
     });
   }
 
-  private sendDemande(debutIso: string, finIso: string | null): void {
+  /** Fin de la demande : saisie (annuel) ou calculée selon l'événement (exceptionnel). */
+  private finChoisie(): string {
+    return finDeLaDemande(this.form.typeConge, this.form.typeExceptionnel, this.form.dateDebut, this.form.dateFin);
+  }
+
+  private sendDemande(debutIso: string, finIso: string): void {
     const cmd: DemanderCongeCommand = {
       employeId:        this.employeId,
       typeConge:        this.form.typeConge,
