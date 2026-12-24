@@ -138,6 +138,20 @@ public static class PresenceRegles
         return null;
     }
 
+    /// <summary>
+    /// v195 — Arrivée tardive justifiée : retard d'arrivée autorisé, ou « absence partielle » (arrivée tardive ou
+    /// départ anticipé justifié). Dans les deux cas le retard d'arrivée ne compte ni au tableau, ni en paie, ni au
+    /// pointage (il reste affiché, comme autorisé).
+    /// </summary>
+    public static bool ArriveeJustifiee(bool retardAutorise, bool absencePartielle) => retardAutorise || absencePartielle;
+
+    /// <summary>
+    /// v195 — Journée d'absence partielle : l'agent a travaillé une partie de la journée. Ce n'est pas une absence
+    /// d'une journée entière (ni comptée, ni déduite), quel que soit le motif saisi ; elle compte comme présence si
+    /// l'agent a pointé.
+    /// </summary>
+    public static bool PresentPartiellement(bool absencePartielle, int pointages) => absencePartielle && pointages > 0;
+
     /// <summary>Retard retenu : arrivée et pauses, hors parts autorisées ; seulement un jour de présence.</summary>
     public static int RetardRetenu(string? code, int retardEntree, int retardPause, bool entreeAutorisee, bool pauseAutorisee) =>
         code == PresenceCodes.Present

@@ -420,11 +420,16 @@ public sealed class PointageQueryService(
         // v185 : le motif saisi au tableau de présence passe avant le congé validé (c'est lui qui s'affiche).
         var congesParUser = saisis.Concat(conges).GroupBy(c => c.UserId).ToDictionary(g => g.Key, g => g.ToList());
         // v184 — Retards autorisés au tableau de présence (arrivée, retour de pause) : non comptés au pointage non plus.
+        // v195 — Absence partielle (arrivée tardive ou départ anticipé justifié) : retard d'arrivée justifié aussi.
         var autorises = (await db.PresenceJours.AsNoTracking()
-                .Where(p => userIds.Contains(p.UserId) && p.Jour >= du && p.Jour <= au && (p.RetardAutorise || p.RetardPauseAutorise))
-                .Select(p => new { p.UserId, p.Jour, p.RetardAutorise, p.RetardPauseAutorise, p.MotifAutorisation })
+                .Where(p => userIds.Contains(p.UserId) && p.Jour >= du && p.Jour <= au
+                            && (p.RetardAutorise || p.RetardPauseAutorise || p.AbsencePartielle))
+                .Select(p => new { p.UserId, p.Jour, p.RetardAutorise, p.RetardPauseAutorise, p.AbsencePartielle, p.MotifAutorisation })
                 .ToListAsync(ct))
-            .ToDictionary(p => (p.UserId, p.Jour), p => (Entree: p.RetardAutorise, Pause: p.RetardPauseAutorise, Motif: p.MotifAutorisation));
+            .ToDictionary(p => (p.UserId, p.Jour), p => (
+                Entree: PresenceRegles.ArriveeJustifiee(p.RetardAutorise, p.AbsencePartielle),
+                Pause: p.RetardPauseAutorise,
+                Motif: p.MotifAutorisation ?? (p.AbsencePartielle && !p.RetardAutorise ? "Absence partielle" : null)));
 
         // v44 : production prévue = choix du jour dans « Heure de sortie » (07h40 ou 08h40), sinon l'horaire
         // de base du compte ; elle remplace celle du planning ou du régime (plus de 07h40 imposé le vendredi).

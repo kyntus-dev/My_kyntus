@@ -26,7 +26,9 @@ import { libelleTypeFormation } from '../../../core/hr/type-formation.util';
  */
 export const JOURS_PAIE = 26;
 export const CODES_DEDUITS = ['ABS N', 'AM', 'AR', 'CSS', 'MAT'] as const;
-export const CODES_NON_DEDUITS = ['ABS', 'CP', 'DF', 'REC'] as const;
+// v195 : AT (accident de travail), ENF (enfant malade) et PAT (paternité) n'apparaissaient nulle part : affichés,
+// non déduits (même règle que le serveur, liste des motifs du tableau de présence).
+export const CODES_NON_DEDUITS = ['ABS', 'CP', 'DF', 'REC', 'AT', 'ENF', 'PAT'] as const;
 
 /**
  * v61 : éléments variables de paie rangés par catégorie (une colonne de montant chacune).
@@ -333,8 +335,14 @@ export function lignePaie(
   // Absences comptées sur les jours de production de la période de référence (la sortie borne les AR).
   const codesReference = civil ? reference.map((j) => parJour.get(j)?.code ?? '') : codes;
   const productionReference = civil ? reference.map((j) => estJourProduction(agent, j, plage)) : production;
+  // v195 : une absence partielle pointée (arrivée tardive ou départ anticipé justifié) n'est pas une absence d'une
+  // journée : jamais comptée ni déduite, quel que soit le motif saisi ; elle compte comme présence.
+  const partiel = (j: string) => {
+    const d = parJour.get(j) ?? parJourMois.get(j);
+    return !!d?.absencePartielle && (d.pointages?.length ?? 0) > 0;
+  };
   const compte = (code: string, jusquA?: string) => reference.filter((j, i) =>
-    productionReference[i] && codesReference[i] === code && (!jusquA || j < jusquA)).length;
+    productionReference[i] && codesReference[i] === code && !partiel(j) && (!jusquA || j < jusquA)).length;
 
   // Bornes d'affichage (entrée, sortie) : de la période de référence à la fin du mois civil.
   const debut = du;
@@ -353,13 +361,17 @@ export function lignePaie(
     CSS: compte('CSS'),
     MAT: compte('MAT'),
   };
-  const nonDeduits = { ABS: compte('ABS'), CP: compte('CP'), DF: compte('DF'), REC: compte('REC') };
+  const nonDeduits = {
+    ABS: compte('ABS'), CP: compte('CP'), DF: compte('DF'), REC: compte('REC'),
+    AT: compte('AT'), ENF: compte('ENF'), PAT: compte('PAT'),
+  };
   const totalAbsences = Object.values(deduits).reduce((s, v) => s + v, 0);
 
   const entree = agent.dateEntree?.slice(0, 10) ?? null;
   const afficherEntree = !!entree && (formation > 0 || (entree >= debut && entree <= fin));
   const absencesAvantMois = civil ? CODES_DEDUITS.reduce((n, c) => n + compte(c, civil.mois.du), 0) : 0;
-  const joursPresents = colonnes.filter((j, i) => production[i] && !parDefaut(j) && codes[i] === 'P').length;
+  const joursPresents = colonnes.filter((j, i) => production[i] && !parDefaut(j)
+    && (codes[i] === 'P' || (partiel(j) && codes[i] !== 'FOR' && codes[i] !== 'F'))).length;
   const presentsParDefaut = colonnes.filter((j, i) => production[i] && parDefaut(j) && reelDe(j) !== 'F').length;
 
   // v61 : heures supplémentaires de la période de référence, jours de production seulement.
@@ -581,6 +593,7 @@ export function reglesExport(du: string, au: string, mois?: { du: string; au: st
     'Autres codes : saisis par les responsables dans Présences › Manquements.',
     'Rang : 1er mois ; 2e mois consécutif si le même code existe la période précédente ; 3e mois consécutif et + s’il existe aussi la période d’avant.',
     'G02 et G03 : disciplinaires, signalés sans montant. Retards autorisés et jours de formation : jamais pénalisés.',
+    'Retard autorisé ou absence partielle (arrivée tardive ou départ anticipé justifié) : ni dans « Cumul retards », ni pénalisé. Une absence partielle pointée n’est jamais comptée comme absence d’une journée (colonne « Abs. partielle ») : elle compte comme présence.',
     'Jrs présents (pointage/saisie) : jours de production codés « P », d’après le pointage ou la saisie validée des responsables (RP, superviseur, référent, RH).',
     `Éléments variables de paie : montants rangés par catégorie (${CATEGORIES_EVP.map((c) => c.colonne.replace('EVP ', '')).join(', ')}) ; « Éléments Variables de Paie » donne le détail par type et par date.`,
     'Heures supplémentaires (automatiques) : sortie pointée après la fin prévue (début du planning + production prévue + pause autorisée), par tranches complètes de 30 minutes, séparées avant 21h et après 21h ; dimanche et jour férié : tout le temps travaillé. Journées complètes seulement (pointages pairs), jamais un jour d’absence.',

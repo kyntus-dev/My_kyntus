@@ -31,11 +31,12 @@ describe('export paie', () => {
   it('reprend les 52 colonnes du fichier d’octobre 2026 (27 jours du lundi au samedi), plus « Statut paie », « Type de formation » (v48) et les colonnes v61', () => {
     const entetes = entetesPaie('2026-10-01', '2026-10-31');
     // v61 : + 3 colonnes de présence, + 6 catégories d'EVP, + 5 colonnes d'heures supplémentaires.
-    expect(entetes).toHaveLength(54 + 3 + 6 + 5);
+    // v195 : + AT, ENF, PAT (affichés, non déduits).
+    expect(entetes).toHaveLength(54 + 3 + 6 + 5 + 3);
     expect(entetes.slice(0, 4)).toEqual(['Type', 'Affectation', 'Pilote', 'jeu\n01/10']);
     expect(entetes).not.toContain('dim\n04/10');
     expect(entetes.slice(-2)).toEqual(['Sortie (AR)', 'Statut paie']);
-    expect(entetes.slice(-38, -31)).toEqual(['Formation', 'Type de formation', 'Date entrée', 'Abs. partielle', 'ABS N (déduit)', 'AM (déduit)', 'AR (déduit)']);
+    expect(entetes.slice(-41, -34)).toEqual(['Formation', 'Type de formation', 'Date entrée', 'Abs. partielle', 'ABS N (déduit)', 'AM (déduit)', 'AR (déduit)']);
     // Les colonnes existantes gardent leur ordre relatif.
     const ordre = ['Jrs travaillés', 'Total des absences', 'Cumul retards', 'Manque de Pointage', 'Commentaire Présence', 'Éléments Variables de Paie', 'Total EVP', 'Montant pénalité', 'Origine pénalité', 'Sortie (AR)', 'Statut paie'];
     expect(ordre.map((c) => entetes.indexOf(c))).toEqual([...ordre.map((c) => entetes.indexOf(c))].sort((a, b) => a - b));
@@ -73,7 +74,7 @@ describe('export paie', () => {
 
     expect(joursOuvres(du, au)).toHaveLength(27);
     expect(l.totalAbsences).toBe(3);
-    expect(l.nonDeduits).toEqual({ ABS: 1, CP: 1, DF: 0, REC: 1 });
+    expect(l.nonDeduits).toEqual({ ABS: 1, CP: 1, DF: 0, REC: 1, AT: 0, ENF: 0, PAT: 0 });
     expect(l.jrsTravailles).toBe(23);
     expect(l.statutPaie).toBe('Production');
     expect(l.type).toBe('Sous-Traitant');
@@ -349,5 +350,52 @@ describe('export paie v69 : jours du 24 à la fin du mois précédent (absences 
     const textes: string[] = [];
     regles.eachRow((r) => textes.push(String(r.getCell(1).value ?? '')));
     expect(textes.some((t) => t.includes('Colonnes « abs. »'))).toBe(true);
+  });
+});
+
+describe('v195 — chaque motif pris en compte, absence partielle et retard justifié', () => {
+  const du = '2026-10-01';
+  const au = '2026-10-31';
+
+  it('AT, ENF et PAT : comptés et affichés, non déduits', () => {
+    const codes: Record<string, string> = { '2026-10-01': 'AT', '2026-10-02': 'ENF', '2026-10-03': 'PAT', '2026-10-05': 'AM' };
+    const l = lignePaie(agent(joursDeLaPeriode(du, au).map((d) => jour(d, codes[d] ?? 'P'))), [], du, au);
+    expect(l.nonDeduits.AT).toBe(1);
+    expect(l.nonDeduits.ENF).toBe(1);
+    expect(l.nonDeduits.PAT).toBe(1);
+    expect(l.totalAbsences).toBe(1);
+    expect(l.jrsTravailles).toBe(25);
+    const entetes = entetesPaie(du, au);
+    const v = valeursPaie(l);
+    expect(v[entetes.indexOf('AT')]).toBe(1);
+    expect(v[entetes.indexOf('PAT')]).toBe(1);
+  });
+
+  it('absence partielle pointée : ni comptée ni déduite, même avec un motif ; comptée présente', () => {
+    const jours = joursDeLaPeriode(du, au).map((d) => d === '2026-10-06'
+      ? jour(d, 'ABS N', { absencePartielle: true, pointages: ['11:00', '18:00'] })
+      : jour(d, 'P'));
+    const l = lignePaie(agent(jours), [], du, au);
+    expect(l.deduits['ABS N']).toBe(0);
+    expect(l.totalAbsences).toBe(0);
+    expect(l.absPartielle).toBe(1);
+    expect(l.joursPresents).toBe(27);
+    // Sans pointage, le motif saisi reste une absence entière.
+    const sans = lignePaie(agent(joursDeLaPeriode(du, au).map((d) => d === '2026-10-06'
+      ? jour(d, 'ABS N', { absencePartielle: true }) : jour(d, 'P'))), [], du, au);
+    expect(sans.deduits['ABS N']).toBe(1);
+  });
+
+  it('retard autorisé (ou justifié par une absence partielle) : ni cumul, ni pénalité', () => {
+    const jours = joursDeLaPeriode(du, au).map((d) => d === '2026-10-06'
+      ? jour(d, 'P', { retardEntreeMinutes: 90, retardAutorise: true, retardAutoriseMinutes: 90 })
+      : jour(d, 'P'));
+    const a = agent(jours);
+    expect(penalitesAgent(a, { du, au, saisies: [], precedents: [null, null] }).occurrences).toHaveLength(0);
+    // Le même retard non autorisé est pénalisé (R02).
+    const nonAut = agent(joursDeLaPeriode(du, au).map((d) => d === '2026-10-06'
+      ? jour(d, 'P', { retardEntreeMinutes: 90, retardRetenuMinutes: 90 }) : jour(d, 'P')));
+    expect(penalitesAgent(nonAut, { du, au, saisies: [], precedents: [null, null] }).occurrences.map((o) => o.code)).toEqual(['R02']);
+    expect(lignePaie(a, [], du, au).cumulRetards).toBe('00:00:00');
   });
 });

@@ -446,7 +446,9 @@ public sealed class PresenceService(
                 // où l'agent n'était pas planifié, ou un jour férié : il ne compte pas (même règle que les congés).
                 var saisieHorsDecompte = PresenceRegles.AbsenceHorsDecompte(saisie?.Code, j.Jour, jBrut.JourPlanifie, j.Pointages.Count > 0);
                 var code = saisieHorsDecompte ? codeAuto : saisie?.Code ?? codeAuto;
-                var entreeOk = saisie?.RetardAutorise ?? false;
+                // v195 : une absence partielle (arrivée tardive justifiée) vaut autorisation du retard d'arrivée.
+                var partielle = saisie?.AbsencePartielle ?? false;
+                var entreeOk = PresenceRegles.ArriveeJustifiee(saisie?.RetardAutorise ?? false, partielle);
                 var pauseOk = saisie?.RetardPauseAutorise ?? false;
                 var hs = PresenceRegles.HeuresSupplementaires(
                     j.Jour, j.Statut, code, j.Planning, j.PauseAutoriseeMinutes, j.ProductionPrevueMinutes, j.Pointages);
@@ -467,7 +469,7 @@ public sealed class PresenceService(
                     retardPauseBrut,
                     entreeOk,
                     pauseOk,
-                    saisie?.MotifAutorisation,
+                    saisie?.MotifAutorisation ?? (partielle && retardEntreeBrut > 0 ? "Absence partielle" : null),
                     PresenceRegles.RetardRetenu(code, retardEntreeBrut, retardPauseBrut, entreeOk, pauseOk),
                     PresenceRegles.RetardAutorise(code, retardEntreeBrut, retardPauseBrut, entreeOk, pauseOk),
                     j.Statut == PointageJourStatuts.PointageManquant,
@@ -519,12 +521,16 @@ public sealed class PresenceService(
     private static PresenceTotauxDto Totaux(IReadOnlyList<PresenceJourDto> jours)
     {
         // v63.3 : un jour férié n'est pas une absence (il ne doit plus gonfler la colonne « Abs. »).
+        // v195 : une absence partielle pointée n'est pas une absence d'une journée : elle compte comme présence.
+        bool partiel(PresenceJourDto j) => PresenceRegles.PresentPartiellement(j.AbsencePartielle, j.Pointages.Count);
         var absences = jours
-            .Where(j => j.Code is not null and not PresenceCodes.Present and not PresenceCodes.Formation and not PresenceCodes.Ferie)
+            .Where(j => j.Code is not null and not PresenceCodes.Present and not PresenceCodes.Formation and not PresenceCodes.Ferie
+                        && !partiel(j))
             .GroupBy(j => j.Code!)
             .ToDictionary(g => g.Key, g => g.Count());
         return new PresenceTotauxDto(
-            jours.Count(j => j.Code == PresenceCodes.Present),
+            jours.Count(j => j.Code == PresenceCodes.Present
+                             || (partiel(j) && j.Code is not PresenceCodes.Formation and not PresenceCodes.Ferie)),
             jours.Count(j => j.Code == PresenceCodes.Formation),
             absences,
             jours.Sum(j => j.RetardRetenuMinutes),
