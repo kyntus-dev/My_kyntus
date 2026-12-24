@@ -552,6 +552,8 @@ public sealed class PointageQueryService(
                 {
                     Absence = r.Statut == PointageJourStatuts.Conge && congeDuJour is not null ? PresenceCodes.DepuisConge(congeDuJour.AbsenceType) : null,
                     MotifRetardAutorise = autorise.Entree || autorise.Pause ? autorise.Motif : null,
+                    // v189 — Un retard autorisé ne pèse pas sur le solde d'heures : ses minutes comptent comme travaillées.
+                    EcartProductionMinutes = r.EcartProductionMinutes is int e ? e + entreeAutorisee + pauseAutorisee : null,
                 });
             }
 

@@ -370,6 +370,9 @@ export interface JourSolde {
   heuresSupplementairesMinutes?: number | null;
   /** v70 — Récup du planning IT : minutes qui consomment le solde depuis le 24. */
   recupMinutes?: number | null;
+  /** v189 — Retards autorisés (arrivée, retour de pause) : comptés comme travaillés dans le solde. */
+  retardEntreeAutoriseMinutes?: number | null;
+  retardPauseAutoriseMinutes?: number | null;
 }
 
 /** v70 : minutes → « 8h40 » pour le libellé d'une Récup. */
@@ -465,7 +468,9 @@ export function detailSolde(
       // v70 : une Récup du planning IT consomme le solde depuis le 24 : écart = heures pointées
       // ce jour-là (heures sup., souvent 0) − minutes de la Récup.
       const recup = j.recupMinutes ?? null;
-      const realisee = j.productionMinutes ?? (recup != null ? 0 : null);
+      // v189 : un retard autorisé ne pèse pas sur le solde — ses minutes s'ajoutent aux heures réalisées.
+      const autorise = (j.retardEntreeAutoriseMinutes ?? 0) + (j.retardPauseAutoriseMinutes ?? 0);
+      const realisee = j.productionMinutes != null ? j.productionMinutes + autorise : (recup != null ? 0 : null);
       const compte = realisee != null;
       const ecart = compte ? realisee - prevue - (recup ?? 0) : null;
       if (ecart != null) cumul += ecart;
@@ -482,7 +487,8 @@ export function detailSolde(
         pauseMinutes: j.pauseMinutes ?? 0,
         realiseeMinutes: realisee,
         prevueMinutes: compte ? prevue : null,
-        originePrevue: !compte ? '' : recup != null ? `Récup (planning IT) : −${formatHeuresMinutesSolde(recup)} sur le solde` : originePrevue,
+        originePrevue: !compte ? '' : recup != null ? `Récup (planning IT) : −${formatHeuresMinutesSolde(recup)} sur le solde`
+          : originePrevue + (autorise > 0 ? ` · retard autorisé +${formatHeuresMinutesSolde(autorise)} compté` : ''),
         ecartMinutes: ecart,
         cumulMinutes: cumul,
         compte,
