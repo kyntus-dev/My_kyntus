@@ -123,6 +123,16 @@ export class CongeService {
     });
   }
 
+  /** v197 — Comptes (e-mails) qui ne voient que leur ligne dans le tableau des présences (service Planning). */
+  getVuePersonnellePresence(): Observable<string[]> {
+    return this.http.get<string[]>('/api/planning/presences/vue-personnelle');
+  }
+
+  /** v197 — Active ou retire « Tableau de présence : sa ligne seulement » pour un compte. */
+  putVuePersonnellePresence(email: string, actif: boolean): Observable<void> {
+    return this.http.put<void>('/api/planning/presences/vue-personnelle', { email, actif });
+  }
+
   /** v194 — Collaborateurs en exception aux règles de congés. */
   getExceptionsConge(): Observable<ExceptionCongeDto[]> {
     return this.http.get<ExceptionCongeDto[]>(`${this.base}/config/exceptions`);
@@ -153,8 +163,9 @@ export class CongeService {
     });
   }
 
-  demanderConge(cmd: DemanderCongeCommand): Observable<{ id: string }> {
-    return this.http.post<{ id: string }>(this.base, cmd);
+  /** v197 : valideeDirectement = demande validée dès l'envoi (exception « valide lui-même ses congés »). */
+  demanderConge(cmd: DemanderCongeCommand): Observable<{ id: string; valideeDirectement?: boolean }> {
+    return this.http.post<{ id: string; valideeDirectement?: boolean }>(this.base, cmd);
   }
 
   annulerConge(demandeId: string, employeId: string): Observable<void> {

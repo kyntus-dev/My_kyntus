@@ -2,6 +2,7 @@
 using Kyntus.Identity.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Planning.Application.Presence;
 using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
 
@@ -63,6 +64,37 @@ public sealed class PresencesController(IPresenceService presences, IPolicyEvalu
         {
             return BadRequest(new { message = ex.Message });
         }
+    }
+
+    /// <summary>v197 — Comptes qui ne voient que leur ligne dans le tableau des présences (Admin / RH).</summary>
+    [HttpGet("vue-personnelle")]
+    public async Task<IActionResult> VuePersonnelle(CancellationToken ct)
+    {
+        if (!EstAdminOuRh()) return Forbid();
+        var db = HttpContext.RequestServices.GetRequiredService<Planning.Infrastructure.Persistence.AppDbContext>();
+        return Ok(await Planning.Infrastructure.Services.Presence.PresenceVuePersonnelle.ListerAsync(db, ct));
+    }
+
+    /// <summary>v197 — Active ou retire « sa ligne seulement » pour un compte (Admin / RH).</summary>
+    [HttpPut("vue-personnelle")]
+    public async Task<IActionResult> DefinirVuePersonnelle([FromBody] VuePersonnelleRequest body, CancellationToken ct)
+    {
+        if (!EstAdminOuRh()) return Forbid();
+        if (string.IsNullOrWhiteSpace(body?.Email) || !body.Email.Contains('@'))
+            return BadRequest(new { message = "Adresse e-mail manquante." });
+        var db = HttpContext.RequestServices.GetRequiredService<Planning.Infrastructure.Persistence.AppDbContext>();
+        await Planning.Infrastructure.Services.Presence.PresenceVuePersonnelle.DefinirAsync(db, body.Email, body.Actif, ct);
+        return NoContent();
+    }
+
+    public sealed record VuePersonnelleRequest(string Email, bool Actif);
+
+    private bool EstAdminOuRh()
+    {
+        var role = User.GetAuthRole();
+        return string.Equals(role, KyntusRoleNames.Admin, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(role, KyntusRoleNames.Rh, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(role, "SuperAdmin", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Période de paie par défaut : du 24 du mois précédent au 23 du mois.</summary>

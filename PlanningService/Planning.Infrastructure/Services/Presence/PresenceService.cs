@@ -63,6 +63,14 @@ public sealed class PresenceService(
         if (me is null && !viewer.Global)
             return null;
 
+        // v197 — Compte réglé « sa ligne seulement » (quel que soit son rôle) : sa propre ligne, en lecture.
+        if (me is not null && await PresenceVuePersonnelle.ActiveAsync(db, me.Email, ct))
+        {
+            var seul = (await ConstruireAsync([me.Id], du, au, ct)).Select(a => a with { Modifiable = false }).ToList();
+            return new PresenceGrilleDto("Votre ligne", du, au, options.CurrentValue.ToleranceMinutes,
+                await DerniereSynchroAsync(ct), false, PresenceCodes.Tous, seul, PeutAutoriserRetard: false);
+        }
+
         // v37 : la grille (et donc l'export paie) montre aussi au responsable ses agents en formation,
         // en lecture : la saisie de leurs présences reste à l'équipe formation.
         // v156 : les agents désactivés restent visibles pour les périodes où ils étaient encore là (sortie ≥ début).

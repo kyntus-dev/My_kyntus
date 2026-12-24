@@ -20,7 +20,8 @@ import { libelleRegles, regleVide } from './exceptions-conge.util';
     <section class="ky-card exc">
       <h3>Exceptions par collaborateur</h3>
       <p class="hint">Pour un collaborateur précis : ignorer les périodes interdites, ignorer le quota d’absents simultanés,
-        et/ou lui permettre de valider lui-même ses congés (décision finale, sans autre validation).</p>
+        et/ou lui permettre de valider lui-même ses congés : sa demande est validée dès l’envoi. « Présence : sa ligne »
+        = dans le tableau des présences, il ne voit que sa propre ligne (quel que soit son rôle).</p>
 
       <div class="exc-ajout">
         <input class="ky-input" list="exc-collabs" placeholder="Rechercher un collaborateur…" [ngModel]="recherche()"
@@ -35,7 +36,7 @@ import { libelleRegles, regleVide } from './exceptions-conge.util';
         <p class="hint">Aucune exception.</p>
       } @else {
         <table class="exc-table">
-          <thead><tr><th>Collaborateur</th><th>Hors périodes interdites</th><th>Hors quota</th><th>Valide ses congés</th><th>Motif</th><th></th></tr></thead>
+          <thead><tr><th>Collaborateur</th><th>Hors périodes interdites</th><th>Hors quota</th><th>Valide ses congés</th><th>Présence : sa ligne</th><th>Motif</th><th></th></tr></thead>
           <tbody>
             @for (l of lignes(); track l.employeId) {
               <tr>
@@ -43,6 +44,7 @@ import { libelleRegles, regleVide } from './exceptions-conge.util';
                 <td><input type="checkbox" [checked]="l.sansPeriodesInterdites" (change)="basculer(l, 'sansPeriodesInterdites')" [disabled]="occupe()" aria-label="Hors périodes interdites" /></td>
                 <td><input type="checkbox" [checked]="l.sansQuota" (change)="basculer(l, 'sansQuota')" [disabled]="occupe()" aria-label="Hors quota" /></td>
                 <td><input type="checkbox" [checked]="l.valideSesConges" (change)="basculer(l, 'valideSesConges')" [disabled]="occupe()" aria-label="Valide ses congés" /></td>
+                <td><input type="checkbox" [checked]="saLigne(l)" (change)="basculerPresence(l)" [disabled]="occupe() || !l.email" aria-label="Présence : sa ligne seulement" /></td>
                 <td><input class="ky-input exc-motif" [ngModel]="l.motif ?? ''" (blur)="motif(l, $any($event.target).value)" [disabled]="occupe()" placeholder="Facultatif" aria-label="Motif" /></td>
                 <td><button type="button" class="ky-btn-secondary" (click)="retirer(l)" [disabled]="occupe()">Retirer</button></td>
               </tr>
@@ -74,6 +76,8 @@ export class ExceptionsCongeComponent implements OnInit {
   readonly comptes = signal<User[]>([]);
   readonly recherche = signal('');
   readonly occupe = signal(false);
+  /** v197 — Adresses (minuscules) réglées « Présence : sa ligne seulement ». */
+  readonly vuePersonnelle = signal<Set<string>>(new Set());
 
   readonly propositions = computed(() => {
     const q = this.recherche().trim().toLowerCase();
@@ -87,6 +91,7 @@ export class ExceptionsCongeComponent implements OnInit {
 
   ngOnInit(): void {
     this.charger();
+    this.chargerPresence();
     this.users.getAllUsers().subscribe({ next: (u) => this.comptes.set(u ?? []), error: () => this.comptes.set([]) });
   }
 
@@ -100,13 +105,47 @@ export class ExceptionsCongeComponent implements OnInit {
     // Ajout : les trois exceptions cochées ; on décoche ensuite ce qui ne s'applique pas.
     await this.enregistrer(u.guid, { sansPeriodesInterdites: true, sansQuota: true, valideSesConges: true, motif: null }, u.email,
       `Exception ajoutée pour ${u.firstName} ${u.lastName}.`);
+    if (u.email) await this.definirPresence(u.email, true, null);
     this.recherche.set('');
   }
 
   basculer(l: ExceptionCongeDto, cle: 'sansPeriodesInterdites' | 'sansQuota' | 'valideSesConges'): void {
     const regle = { ...l, [cle]: !l[cle] };
     void this.enregistrer(l.employeId, regle, l.email ?? undefined,
-      regleVide(regle) ? 'Exception retirée.' : `Exception mise à jour : ${libelleRegles(regle)}.`);
+      regleVide(regle) ? 'Exception retirée.' : `Exception mise à jour : ${libelleRegles(regle)}.`)
+      .then(() => (regleVide(regle) && l.email && this.saLigne(l) ? this.definirPresence(l.email, false, null) : undefined));
+  }
+
+  saLigne(l: ExceptionCongeDto): boolean {
+    return !!l.email && this.vuePersonnelle().has(l.email.trim().toLowerCase());
+  }
+
+  basculerPresence(l: ExceptionCongeDto): void {
+    if (!l.email) return;
+    const actif = !this.saLigne(l);
+    void this.definirPresence(l.email, actif,
+      actif ? 'Tableau de présence : il ne verra que sa ligne.' : 'Tableau de présence : vue habituelle de son rôle.');
+  }
+
+  private async definirPresence(email: string, actif: boolean, message: string | null): Promise<void> {
+    this.occupe.set(true);
+    try {
+      await firstValueFrom(this.svc.putVuePersonnellePresence(email, actif));
+      if (message) this.toast.success(message);
+      this.chargerPresence();
+    } catch (err: unknown) {
+      const e = err as { error?: { message?: string } };
+      this.toast.error(e?.error?.message || 'Réglage du tableau de présence non enregistré.');
+    } finally {
+      this.occupe.set(false);
+    }
+  }
+
+  private chargerPresence(): void {
+    this.svc.getVuePersonnellePresence().subscribe({
+      next: (l) => this.vuePersonnelle.set(new Set((l ?? []).map((e) => e.trim().toLowerCase()))),
+      error: () => this.vuePersonnelle.set(new Set()),
+    });
   }
 
   motif(l: ExceptionCongeDto, valeur: string): void {
@@ -116,7 +155,8 @@ export class ExceptionsCongeComponent implements OnInit {
 
   retirer(l: ExceptionCongeDto): void {
     void this.enregistrer(l.employeId, { sansPeriodesInterdites: false, sansQuota: false, valideSesConges: false, motif: null },
-      l.email ?? undefined, 'Exception retirée.');
+      l.email ?? undefined, 'Exception retirée.')
+      .then(() => (l.email && this.saLigne(l) ? this.definirPresence(l.email, false, null) : undefined));
   }
 
   private async enregistrer(employeId: string, regle: ExceptionCongeRegle, email: string | undefined, message: string): Promise<void> {

@@ -66,7 +66,19 @@ public class CongesController : ControllerBase
 
         var employeId = access.CanonicalId;
         var id = await _mediator.Send(command with { EmployeId = employeId }, ct);
-        return CreatedAtAction(nameof(GetDemandesByEmploye), new { employeId }, new { id });
+
+        // v197 — Exception « valide lui-même ses congés » : sa propre demande est validée dès l'envoi (pas d'attente).
+        var auto = false;
+        if (RequireActorId() is Guid acteur)
+        {
+            try { auto = await ValiderSaPropreDemandeAsync(id, acteur, "Validé directement (exception : valide lui-même ses congés).", ct) is not null; }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+            {
+                // La demande reste en attente : elle se valide comme avant dans « Valider les congés ».
+                HttpContext.RequestServices.GetService<ILogger<CongesController>>()?.LogWarning(ex, "v197 : validation directe de la demande {Id} impossible.", id);
+            }
+        }
+        return CreatedAtAction(nameof(GetDemandesByEmploye), new { employeId }, new { id, valideeDirectement = auto });
     }
 
     /// <summary>GET /api/conges/employe/{employeId} — Consulter ses congés</summary>

@@ -626,7 +626,7 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
     };
 
     this.svc.demanderConge(cmd).subscribe({
-      next: () => {
+      next: (r) => {
         this.showModal = false;
         this.disponibiliteMotif = null;
         this.draftBinder?.clear();
@@ -640,7 +640,7 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
         this.loadMonthBlockedDays();
         this.loadDemandes();
         this.loadSolde();
-        this.showToast('Demande envoyée !', 'success');
+        this.showToast(r?.valideeDirectement ? 'Congé validé.' : 'Demande envoyée !', 'success');
       },
       error: (err) => {
         this.showToast(formatHttpErrorMessage(err, 'Impossible d’enregistrer la demande.'), 'error');
