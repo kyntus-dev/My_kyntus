@@ -41,6 +41,18 @@ public static class CompteurConges
         return n;
     }
 
+    /// <summary>
+    /// v186 — Part d'un congé prise AVANT le départ du compteur (période soldée), au prorata des jours
+    /// calendaires : tout le congé s'il finit avant, une partie s'il chevauche, rien s'il commence après.
+    /// </summary>
+    public static double PartAvantDepart(DateOnly debut, DateOnly fin, double jours, DateOnly depart)
+    {
+        if (jours <= 0 || debut >= depart) return 0;
+        if (fin < depart) return jours;
+        var total = fin.DayNumber - debut.DayNumber + 1;
+        return Math.Round(jours * (depart.DayNumber - debut.DayNumber) / (double)total, 2);
+    }
+
     /// <summary>Années complètes d'ancienneté à une date.</summary>
     public static int AnneesCompletes(DateOnly anciennete, DateOnly date)
     {

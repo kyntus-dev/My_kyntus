@@ -204,19 +204,19 @@ public class EmployeSnapshotEnsureTests
         var lookup = new FakeDirectoryLookup
         {
             ByEmail = new DirectoryEmployeeRecord(
-                directoryId, "Issal", "Damaliou", "damaliouissal@kyntus.ma", "Employee",
+                directoryId, "Issal", "AgentDou", "agentDouissal@kyntus.ma", "Employee",
                 null, null, null, null, null, null,
                 DateTime.UtcNow.AddYears(-1), false)
         };
         var ensure = CreateEnsure(empRepo, directory: lookup);
 
         var result = await ensure.EnsureAsync(new EmployeSnapshotEnsureRequest(
-            planningId, "damaliouissal@kyntus.ma", "Employee", authSub, AllowJwtStub: false));
+            planningId, "agentDouissal@kyntus.ma", "Employee", authSub, AllowJwtStub: false));
 
         Assert.NotNull(result);
         Assert.Equal(directoryId, result!.EmployeId);
         Assert.True(EmployeAccessResolver.IsSelf(
-            planningId, authSub, "damaliouissal@kyntus.ma", requestedSnap: null, actorSnap: result));
+            planningId, authSub, "agentDouissal@kyntus.ma", requestedSnap: null, actorSnap: result));
     }
 
     [Fact]

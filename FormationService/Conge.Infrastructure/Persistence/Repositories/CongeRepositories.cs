@@ -139,7 +139,8 @@ public class SoldeCongeRepository : ISoldeCongeRepository
             var autres = await _context.SoldeConges
                 .Where(s => s.EmployeId == employeId && s.Id != solde.Id && s.Annee >= c.Depart.Year)
                 .SumAsync(s => s.SoldeUtilise, ct);
-            solde.AppliquerCompteur(c.Acquis - autres);
+            // v186 : les jours pris avant le départ du compteur (période soldée) ne sont pas retirés.
+            solde.AppliquerCompteur(c.Acquis - autres + c.AvantDepart);
         }
         return solde;
     }
@@ -161,11 +162,23 @@ public class SoldeCongeRepository : ISoldeCongeRepository
         var pris = await _context.SoldeConges
             .Where(s => s.EmployeId == employeId && s.Annee >= depart.Year)
             .SumAsync(s => s.SoldeUtilise, ct);
+        // v186 — Congés annuels de l'année du départ pris AVANT la date de départ (ex. ancienneté au 21/09/2026,
+        // congés de janvier à août 2026) : période soldée, ils ne comptent pas dans « pris ».
+        var departUtc = DateTime.SpecifyKind(depart.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+        var debutAnneeUtc = new DateTime(depart.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var avantDepart = (await _context.DemandeConges.AsNoTracking()
+                .Where(d => d.EmployeId == employeId && d.TypeConge == TypeConge.Annuel && d.Statut == StatutDemande.Validee
+                            && d.DateDebut >= debutAnneeUtc && d.DateDebut < departUtc)
+                .Select(d => new { d.DateDebut, d.DateFin, d.NombreJours })
+                .ToListAsync(ct))
+            .Sum(d => CompteurConges.PartAvantDepart(DateOnly.FromDateTime(d.DateDebut), DateOnly.FromDateTime(d.DateFin), d.NombreJours, depart));
+        avantDepart = Math.Round(Math.Min(avantDepart, pris), 2);
         return new CompteurCongesEtat(
             depart,
             CompteurConges.MoisComplets(depart, aujourdhui),
             CompteurConges.Acquis(anciennete, debut.Value, aujourdhui, employe.EstMineur),
-            Math.Round(pris, 2));
+            Math.Round(pris - avantDepart, 2),
+            avantDepart);
     }
 
     public async Task<IEnumerable<SoldeConge>> GetAllByEmployeAsync(Guid employeId, CancellationToken ct = default)
