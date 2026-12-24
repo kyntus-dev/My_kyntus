@@ -765,7 +765,48 @@ public class CongesController : ControllerBase
             employeId = access.CanonicalId;
         }
 
+        // v198 — Exception « valide lui-même ses congés » : il annule aussi son congé déjà validé (non terminé).
+        if (await AnnulerSonCongeValideAsync(id, actorId.Value, ct) is { } annule)
+            return annule;
+
         await _mediator.Send(new AnnulerCongeCommand(id, employeId), ct);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// v198 — GET /api/conges/mon-exception : le compte connecté valide-t-il lui-même ses congés ?
+    /// (l'écran « Mes congés » propose alors « Annuler » aussi sur ses congés validés).
+    /// </summary>
+    [HttpGet("mon-exception")]
+    public async Task<IActionResult> MonException(CancellationToken ct)
+    {
+        var actorId = RequireActorId();
+        var exceptions = HttpContext.RequestServices.GetService<IExceptionCongeRepository>();
+        if (actorId is null || exceptions is null) return Ok(new { valideSesConges = false });
+        var snap = await _employeRepo.GetByEmployeIdOrEmailAsync(actorId.Value, User.GetEmail(), ct);
+        var e = await exceptions.GetAsync(snap?.EmployeId ?? actorId.Value, ct);
+        return Ok(new { valideSesConges = e?.ValideSesConges == true });
+    }
+
+    /// <summary>
+    /// v198 — Son propre congé validé (ou suspendu), pas encore terminé, avec l'exception « valide lui-même ses
+    /// congés » : annulé comme le ferait un responsable (solde rendu, planning mis à jour). Sinon null.
+    /// </summary>
+    private async Task<IActionResult?> AnnulerSonCongeValideAsync(Guid demandeId, Guid actorId, CancellationToken ct)
+    {
+        var exceptions = HttpContext.RequestServices.GetService<IExceptionCongeRepository>();
+        if (exceptions is null) return null;
+        var demande = await _demandeRepo.GetByIdAsync(demandeId, ct);
+        if (demande is null || demande.Statut is not (StatutDemande.Validee or StatutDemande.Suspendue)) return null;
+        var actorSnap = await _employeRepo.GetByEmployeIdOrEmailAsync(actorId, User.GetEmail(), ct);
+        if (!FileValidation.EstSaPropreDemande(demande.EmployeId, actorId, actorSnap?.EmployeId)) return null;
+        if ((await exceptions.GetAsync(demande.EmployeId, ct))?.ValideSesConges != true) return null;
+        if (demande.DateFin.Date < DateTime.Today)
+            return BadRequest(new { message = "Ce congé est terminé : il ne peut plus être annulé." });
+
+        await _mediator.Send(new ChangerStatutCongeCommand(
+            demandeId, StatutDemande.Annulee, "Annulé par l'intéressé.", actorSnap?.EmployeId ?? demande.EmployeId,
+            User.GetAuthRole(), User.GetEmail(), KyntusAdminClaims.IsSuperAdmin(User)), ct);
         return NoContent();
     }
 

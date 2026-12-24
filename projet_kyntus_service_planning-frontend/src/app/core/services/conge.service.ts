@@ -168,6 +168,11 @@ export class CongeService {
     return this.http.post<{ id: string; valideeDirectement?: boolean }>(this.base, cmd);
   }
 
+  /** v198 — Le compte connecté valide-t-il lui-même ses congés (exception) ? */
+  getMonException(): Observable<{ valideSesConges: boolean }> {
+    return this.http.get<{ valideSesConges: boolean }>(`${this.base}/mon-exception`);
+  }
+
   annulerConge(demandeId: string, employeId: string): Observable<void> {
     return this.http.put<void>(`${this.base}/${demandeId}/annuler?employeId=${employeId}`, {});
   }

@@ -135,6 +135,7 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.svc.getMonException().subscribe({ next: (r) => (this.valideSesConges = !!r?.valideSesConges), error: () => (this.valideSesConges = false) });
     this.draftBinder = new KyntusObjectDraftBinder(
       this.formDrafts,
       'conge-employe-request',
@@ -578,8 +579,10 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
       return;
     }
     if (this.isDateFinManuelle()) {
+      // v198 — Un seul jour : sans date de fin, la demande porte sur le jour choisi.
       if (!this.form.dateFin) {
-        this.showToast('La date de fin est obligatoire.', 'error'); return;
+        this.form.dateFin = this.form.dateDebut;
+        this.selectingEnd = false;
       }
       if (new Date(this.form.dateFin) < new Date(this.form.dateDebut)) {
         this.showToast('La date de fin doit être après la date de début.', 'error'); return;
@@ -648,9 +651,14 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** v198 — Exception « valide lui-même ses congés » : il annule aussi ses congés validés non terminés. */
+  valideSesConges = false;
+
   canAnnuler(d: DemandeCongeDto): boolean {
     const s = normalizeStatutDemande(d.statut);
-    return s === StatutDemande.EnAttente || s === StatutDemande.EnAttenteRh;
+    if (s === StatutDemande.EnAttente || s === StatutDemande.EnAttenteRh) return true;
+    return this.valideSesConges && (s === StatutDemande.Validee || s === StatutDemande.Suspendue)
+      && String(d.dateFin).slice(0, 10) >= dateDuJourIso();
   }
 
   async annuler(d: DemandeCongeDto): Promise<void> {
@@ -662,8 +670,8 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
     });
     if (!ok) return;
     this.svc.annulerConge(d.id, this.employeId).subscribe({
-      next: () => { this.loadDemandes(); this.loadSolde(); this.showToast('Demande annulée.', 'success'); },
-      error: () => this.showToast('Impossible d\'annuler.', 'error')
+      next: () => { this.loadDemandes(); this.loadSolde(); this.loadMonthBlockedDays(); this.showToast('Demande annulée.', 'success'); },
+      error: (err) => this.showToast(formatHttpErrorMessage(err, 'Impossible d\'annuler.'), 'error')
     });
   }
 
@@ -690,4 +698,10 @@ export class CongeEmployeComponent implements OnInit, OnDestroy {
     if (type === 'error') this.toastSvc.error(message);
     else this.toastSvc.success(message);
   }
+}
+
+/** v198 — Date du jour (AAAA-MM-JJ, heure locale). */
+function dateDuJourIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
