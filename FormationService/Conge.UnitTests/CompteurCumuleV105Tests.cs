@@ -22,13 +22,13 @@ public class CompteurCumuleV105Tests
         Assert.Equal(attendu, CompteurConges.Acquis(DateOnly.Parse(anciennete), Historique, DateOnly.Parse(aujourdhui), false));
 
     [Fact]
-    public void Avant_l_historique_rien_n_est_compte()
+    public void V187_le_compteur_part_de_l_anciennete_meme_avant_l_historique()
     {
-        // Arrivé en 2015 : le compteur part du 01/01/2025 (début de l'historique repris de HTEL).
+        // Arrivé le 11/02/2015 : le compteur part de sa date d'ancienneté (plus du début de l'historique HTEL).
         var anc = new DateOnly(2015, 2, 11);
-        Assert.Equal(new DateOnly(2025, 1, 1), CompteurConges.Depart(anc, Historique));
-        // 23 mois ; bonus : 1 tranche le premier mois (9 ans), 2 tranches ensuite (10 ans) → 34,5 + 0,125 + 22 × 0,25.
-        Assert.Equal(40.13, CompteurConges.Acquis(anc, Historique, new DateOnly(2026, 12, 1), false));
+        Assert.Equal(anc, CompteurConges.Depart(anc, Historique));
+        // 141 mois × 1,5 j + bonus d'ancienneté (1 tranche dès 2020, 2 dès 2025), sans plafond.
+        Assert.Equal(224.5, CompteurConges.Acquis(anc, Historique, new DateOnly(2026, 12, 1), false));
     }
 
     [Fact]

@@ -38,7 +38,8 @@ public class PolitiqueConge
         // +1.5 jour tous les 5 ans d'ancienneté
         double bonusAnciennete = Math.Floor(ancienneteAnnees / 5.0) * JoursBonusAnciennetePar5Ans;
 
-        return Math.Min(joursBase + bonusAnciennete, JoursMaximumAnnuel);
+        // v187 : pas de plafond annuel.
+        return joursBase + bonusAnciennete;
     }
 
     /// <summary>

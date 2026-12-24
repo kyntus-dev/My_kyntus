@@ -16,9 +16,11 @@ public static class CompteurConges
     /// <summary>Plafond mensuel (30 jours par an).</summary>
     public const double PlafondMensuel = PolitiqueConge.JoursMaximumAnnuel / 12.0;
 
-    /// <summary>Point de départ du compteur : la date d'ancienneté, au plus tôt le début de l'historique.</summary>
-    public static DateOnly Depart(DateOnly anciennete, DateOnly debutHistorique) =>
-        anciennete > debutHistorique ? anciennete : debutHistorique;
+    /// <summary>
+    /// Point de départ du compteur : la date d'ancienneté de la fiche.
+    /// v187 — Toujours la date d'ancienneté (plus de report au début de l'historique HTEL).
+    /// </summary>
+    public static DateOnly Depart(DateOnly anciennete, DateOnly debutHistorique) => anciennete;
 
     /// <summary>
     /// v107 — Début effectif du compteur : la date fixée (reprise HTEL ou RH), reculée au plus tard au
@@ -71,7 +73,8 @@ public static class CompteurConges
         for (var k = 1; k <= mois; k++)
         {
             var tranches = AnneesCompletes(anciennete, depart.AddMonths(k)) / 5;
-            total += Math.Min(base_ + tranches * PolitiqueConge.JoursBonusAnciennetePar5Ans / 12.0, PlafondMensuel);
+            // v187 : pas de plafond — le bonus d'ancienneté s'ajoute sans limite.
+            total += base_ + tranches * PolitiqueConge.JoursBonusAnciennetePar5Ans / 12.0;
         }
         return Math.Round(total, 2, MidpointRounding.AwayFromZero);
     }
