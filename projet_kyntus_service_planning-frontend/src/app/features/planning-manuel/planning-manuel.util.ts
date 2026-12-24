@@ -17,6 +17,15 @@ export interface PlanningManuelMois {
 }
 export interface PlanningManuelCase { userId: number; jour: string; valeur: string }
 export interface PlanningManuelSaisieResultat { appliquees: number; inchangees: number; erreurs: string[] }
+/** v196 — Semaine envoyée par e-mail (« Envoyer par e-mail »). */
+export interface PlanningManuelSemaineEnvoyee { planningId: number; weekCode: string; lundi: string; agents: number }
+
+/** v196 — « S52 (8 agents), S53 (7 agents) » : compte rendu de l'envoi par e-mail. */
+export function resumeEnvoi(semaines: PlanningManuelSemaineEnvoyee[]): string {
+  return semaines
+    .map((s) => `${s.weekCode.replace(/^\d{4}-W/, 'S')} (${s.agents} agent${s.agents > 1 ? 's' : ''})`)
+    .join(', ');
+}
 
 export interface ColonneJour { jour: string; numero: number; initiale: string; semaine: string; debutSemaine: boolean; dimanche: boolean }
 

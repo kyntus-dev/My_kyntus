@@ -16,6 +16,7 @@ import {
   grouperLignes,
   lireImport,
   normaliserCase,
+  resumeEnvoi,
   versModele,
 } from './planning-manuel.util';
 
@@ -56,6 +57,11 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
           </label>
           <button type="button" class="ku-btn ku-btn--primary" (click)="enregistrer()" [disabled]="!aEnvoyer().length || envoi()">
             {{ envoi() ? 'Enregistrement…' : 'Enregistrer (' + aEnvoyer().length + ')' }}
+          </button>
+          <!-- v196 : « Enregistrer » n'envoie rien ; ce bouton envoie le planning par e-mail à chaque agent. -->
+          <button type="button" class="ku-btn" (click)="envoyerParEmail()" [disabled]="envoi() || chargement()"
+                  title="Envoie à chaque agent son planning des semaines non terminées de ce mois">
+            {{ envoiEmail() ? 'Envoi…' : 'Envoyer par e-mail' }}
           </button>
         }
       </div>
@@ -208,6 +214,8 @@ export class PlanningManuelComponent implements OnInit {
   });
   /** v141 : lignes regroupées comme le modèle Excel (Bytel, Orange, encadrement). */
   readonly groupes = computed(() => grouperLignes(this.mois()?.lignes ?? []));
+  /** v196 — Envoi par e-mail en cours. */
+  readonly envoiEmail = signal(false);
   readonly aEnvoyer = computed(() => (this.mois() ? casesModifiees(this.mois()!, this.saisies()) : []));
 
   async ngOnInit(): Promise<void> {
@@ -307,6 +315,34 @@ export class PlanningManuelComponent implements OnInit {
       this.toast.error(formatHttpErrorMessage(err, 'Enregistrement impossible.'));
     } finally {
       this.envoi.set(false);
+    }
+  }
+
+  /** v196 — Envoie le planning par e-mail (semaines non terminées du mois affiché). Rien n'est modifié. */
+  async envoyerParEmail(): Promise<void> {
+    const m = this.mois();
+    if (!m || this.envoi()) return;
+    if (this.aEnvoyer().length) {
+      this.toast.error(`Enregistrez d'abord les ${this.aEnvoyer().length} case(s) modifiée(s), puis envoyez.`);
+      return;
+    }
+    const ok = await this.confirm.confirm({
+      title: 'Envoyer le planning par e-mail',
+      message: `Chaque agent de l'équipe ${m.equipe} recevra son planning des semaines de ${this.libelleMois()} qui ne sont pas terminées (horaires et pause). Envoyer ?`,
+      confirmLabel: 'Envoyer',
+    });
+    if (!ok) return;
+    this.envoi.set(true);
+    this.envoiEmail.set(true);
+    try {
+      const semaines = await firstValueFrom(this.api.envoyer(m.equipeId, this.annee(), this.numeroMois()));
+      this.rapport.set({ titre: `Planning envoyé par e-mail : ${resumeEnvoi(semaines)}.`, erreurs: [] });
+      this.toast.success('Planning envoyé par e-mail.');
+    } catch (err) {
+      this.toast.error(formatHttpErrorMessage(err, 'Envoi impossible.'));
+    } finally {
+      this.envoi.set(false);
+      this.envoiEmail.set(false);
     }
   }
 

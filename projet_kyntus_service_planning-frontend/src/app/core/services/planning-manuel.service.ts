@@ -6,6 +6,7 @@ import type {
   PlanningManuelEquipe,
   PlanningManuelMois,
   PlanningManuelSaisieResultat,
+  PlanningManuelSemaineEnvoyee,
 } from '../../features/planning-manuel/planning-manuel.util';
 
 /** Route de la page « Planning Facturation » (planning saisi à la main). */
@@ -27,6 +28,11 @@ export class PlanningManuelApiService {
 
   saisir(equipeId: number, cases: PlanningManuelCase[]): Observable<PlanningManuelSaisieResultat> {
     return this.http.put<PlanningManuelSaisieResultat>(`${this.base}/cases`, { equipeId, cases });
+  }
+
+  /** v196 — Envoie à chaque agent son planning des semaines non terminées du mois (e-mail, notification). */
+  envoyer(equipeId: number, annee: number, mois: number): Observable<PlanningManuelSemaineEnvoyee[]> {
+    return this.http.post<PlanningManuelSemaineEnvoyee[]>(`${this.base}/envoyer`, { equipeId, annee, mois });
   }
 }
 
