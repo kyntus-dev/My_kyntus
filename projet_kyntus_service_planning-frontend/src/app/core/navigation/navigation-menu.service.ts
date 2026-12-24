@@ -204,6 +204,7 @@ export class NavigationMenuService {
   private itemAllowed(item: MenuItem, jwtRole: string): boolean {
     // v60 — Entrée réservée au Super Admin.
     if (item.superAdminOnly) return this.access.superAdmin();
+    if (item.accesParCompte) return this.access.canViewAccesParCompte();
     if (this.access.hasCatalog()) {
       // Titres de section : gardés seulement s'ils précèdent une entrée affichée (filterItemsByHat).
       if (item.isSectionHeader) return true;

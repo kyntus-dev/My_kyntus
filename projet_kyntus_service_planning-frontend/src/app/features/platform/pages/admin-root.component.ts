@@ -97,11 +97,12 @@ export class AdminRootComponent {
   private readonly access = inject(PlatformAccessService);
   readonly tabs = [
     { id: 'overview' as const, label: 'Vue d’ensemble', capability: 'admin.overview' },
-    { id: 'access' as const, label: 'Accès par rôle', capability: 'admin.access' },
+    // v190 — « Accès par rôle » et « Rôles » : Super Admin ; les autres Admin et RH ont « Accès par compte ».
+    { id: 'access' as const, label: 'Accès par rôle', capability: 'admin.access', superAdmin: true },
     { id: 'comptes' as const, label: 'Accès par compte', capability: 'admin.comptes', comptes: true },
     // v60 — Super Admin uniquement.
     { id: 'admins' as const, label: 'Droits des administrateurs', capability: 'admin.access', superAdmin: true },
-    { id: 'roles' as const, label: 'Rôles', capability: 'admin.roles' },
+    { id: 'roles' as const, label: 'Rôles', capability: 'admin.roles', superAdmin: true },
     { id: 'sync' as const, label: 'Synchro organisation', capability: 'admin.sync' },
     { id: 'modules' as const, label: 'Configuration des modules', capability: 'admin.modules' },
     { id: 'anomalies' as const, label: 'Inbox anomalies', capability: 'admin.anomalies' },

@@ -1,7 +1,11 @@
 namespace EmployeeDirectory.Application.Iam;
 
 /// <summary>Un verbe d'une rubrique pour un compte : droit du rôle, exception du compte, résultat.</summary>
-public sealed record UserAccessVerbDto(string Verb, bool Role, bool? Exception, bool Effectif);
+/// <remarks>
+/// v190 — <see cref="RoleScope"/> : périmètre de ce droit dans le rôle (le plus large) ; <see cref="Scope"/> :
+/// périmètre du droit accordé au compte (null s'il n'y en a pas ; ancien droit sans périmètre : « Self »).
+/// </remarks>
+public sealed record UserAccessVerbDto(string Verb, bool Role, bool? Exception, bool Effectif, string? RoleScope = null, string? Scope = null);
 
 public sealed record UserAccessScreenDto(string Id, string Label, string Module, IReadOnlyList<UserAccessVerbDto> Verbs);
 
@@ -15,7 +19,8 @@ public sealed record UserAccessDto(
     IReadOnlyList<UserAccessScreenDto> Screens);
 
 /// <summary>Changement demandé : « herite » (supprime l'exception), « accorde » ou « retire ».</summary>
-public sealed record UserAccessChange(string Action, string Etat);
+/// <remarks>v190 — <see cref="Scope"/> : périmètre d'un droit accordé (Global, Pole, Cellule, Service, Subtree, Self).</remarks>
+public sealed record UserAccessChange(string Action, string Etat, string? Scope = null);
 
 public sealed record UserAccessUpdateRequest(string Role, IReadOnlyList<UserAccessChange> Changes);
 

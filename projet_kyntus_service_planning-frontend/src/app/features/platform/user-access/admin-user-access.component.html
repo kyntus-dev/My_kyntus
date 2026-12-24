@@ -42,12 +42,11 @@
       <div class="ua-accueil">
         <div class="ua-accueil-icone">⚿</div>
         <h2>Droits d’accès par compte</h2>
-        <p>Choisissez un compte. Il hérite des droits de son rôle ; vous pouvez ouvrir ou fermer une rubrique pour ce compte seulement, sans toucher aux autres comptes du rôle.</p>
+        <p>Choisissez un compte. Il garde les droits de son rôle ; vous lui ajoutez un niveau (Consulter, Modifier, Valider), « Configurer » et le périmètre, pour ce compte seulement, sans toucher aux autres comptes du rôle.</p>
         <div class="ua-legende">
-          <span class="ua-pill on">Consulter</span> hérité du rôle
-          <span class="ua-pill plus">Modifier</span> accordé au compte
-          <span class="ua-pill moins">Valider</span> retiré au compte
-          <span class="ua-pill">Configurer</span> non accordé
+          <span class="ua-tag" style="background: var(--ky-blue); color: #fff">Consulter</span> droit du rôle
+          <span class="ua-tag plus">Modifier</span> ajouté au compte
+          <span class="ua-tag moins">retiré au compte</span> retrait déjà enregistré
         </div>
       </div>
     } @else if (chargement()) {
@@ -81,8 +80,12 @@
         </div>
       } @else if (a.admin) {
         <div class="ua-info">Compte administrateur : ses droits sont gérés par le Super Admin. Les exceptions ne s’appliquent pas à ce rôle.</div>
+      } @else if (sonCompte()) {
+        <div class="ua-info">C’est votre compte : vos droits sont réglés par le Super Admin.</div>
       } @else if (!peutModifier) {
-        <div class="ua-info">Lecture seule : seul l’Admin modifie les droits d’un compte.</div>
+        <div class="ua-info">Lecture seule : l’Admin et RH règlent les droits d’un compte.</div>
+      } @else {
+        <div class="ua-info doux">Le compte garde les droits de son rôle <b>{{ a.role }}</b>. Ajoutez un niveau, « Configurer » ou un périmètre pour ce compte seulement.</div>
       }
 
       <div class="ua-outils">
@@ -92,7 +95,7 @@
           <button type="button" [class.on]="filtre() === 'accessibles'" (click)="filtre.set('accessibles')">Accessibles</button>
           <button type="button" [class.on]="filtre() === 'exceptions'" (click)="filtre.set('exceptions')">Exceptions</button>
         </div>
-        @if (peutModifier && !a.admin && nbExceptions()) {
+        @if (!lectureSeule() && nbExceptions()) {
           <button type="button" class="ua-lien" (click)="retablirTout()">Revenir aux droits du rôle</button>
         }
       </div>
@@ -101,32 +104,40 @@
         <article class="ua-carte ua-module">
           <header><h3>{{ m.module }}</h3><span>{{ m.ouverts }} / {{ m.ecrans.length }} accessible(s)</span></header>
           @for (e of m.ecrans; track e.id) {
-            <div class="ua-rubrique" [class.exc]="aException(e)">
+            @let nv = niveau(e);
+            @let ns = niveaux(e);
+            <div class="ua-rubrique" [class.exc]="aException(e)" [class.modif]="modifieRubrique(e)">
               <div class="ua-rubrique-nom">
                 <b>{{ e.label }}</b>
-                @if (aException(e) && peutModifier && !a.admin) {
+                <small class="ua-du-role">Rôle : {{ libelleNiveau[niveauDuRole(e)] }}{{ porteeDuRole(e) ? ' · ' + porteeDuRole(e) : '' }}</small>
+                @if (!a.admin && aAjout(e)) { <small class="ua-tag plus">ajouté au compte</small> }
+                @if (!a.admin && aRetrait(e)) { <small class="ua-tag moins">retiré au compte</small> }
+                @if (aException(e) && !lectureSeule()) {
                   <button type="button" class="ua-lien petit" (click)="retablirRubrique(e)">rétablir le rôle</button>
                 }
               </div>
-              <div class="ua-pills">
-                @for (v of ordre; track v) {
-                  @if (verbe(e, v)) {
-                    <button type="button" class="ua-pill"
-                            [class.on]="ouvert(e, v) && etat(e, v) === 'herite'"
-                            [class.plus]="!a.admin && etat(e, v) === 'accorde'"
-                            [class.moins]="!a.admin && etat(e, v) === 'retire'"
-                            [class.modifie]="modifie(e, v)"
-                            [disabled]="!peutModifier || a.admin"
-                            [attr.aria-pressed]="ouvert(e, v)"
-                            [title]="titre(e, v)"
-                            (click)="basculer(e, v)">
-                      <i aria-hidden="true">{{ etat(e, v) === 'accorde' ? '+' : etat(e, v) === 'retire' ? '−' : ouvert(e, v) ? '✓' : '' }}</i>{{ libelles[v] }}
-                    </button>
-                  } @else {
-                    <span class="ua-pill absent" aria-hidden="true"></span>
-                  }
+              <div class="ar-niveaux" [class.ferme]="nv === 'Aucun'" [style.--n]="ns.length" role="radiogroup" [attr.aria-label]="'Niveau pour ' + e.label">
+                <span class="ar-jauge" [class.vide]="nv === 'Aucun'" [class.ajout]="!a.admin && aAjout(e)"
+                      [style.width]="'calc(' + ((ns.indexOf(nv) + 1) * 100 / ns.length) + '% - 6px)'"></span>
+                @for (n of ns; track n) {
+                  <button type="button" role="radio" [attr.aria-checked]="nv === n"
+                          [class.on]="ns.indexOf(n) <= ns.indexOf(nv)"
+                          [disabled]="lectureSeule() || !niveauOuvert(e, n)"
+                          [title]="titreNiveau(e, n)"
+                          (click)="choisirNiveau(e, n)">{{ libelleNiveau[n] }}</button>
                 }
               </div>
+              <button type="button" class="ar-switch" [class.on]="configurer(e)" [class.cache]="!configurable(e)"
+                      [disabled]="lectureSeule() || !configurable(e) || configurerDuRole(e)" [attr.aria-pressed]="configurer(e)"
+                      (click)="basculerConfigurer(e)"
+                      [title]="configurerDuRole(e) ? 'Configurer : donné par le rôle' : 'Configurer : réglages de la rubrique'">
+                <i></i>Configurer
+              </button>
+              <select class="ar-perimetre" [disabled]="lectureSeule() || !aAjout(e)" [ngModel]="portee(e)"
+                      (ngModelChange)="choisirPortee(e, $event)" aria-label="Périmètre"
+                      [title]="aAjout(e) ? 'Périmètre des droits ajoutés au compte' : 'Le périmètre se règle sur un droit ajouté au compte'">
+                @for (p of perimetres; track p) { <option [value]="p">{{ libellePerimetre[p] }}</option> }
+              </select>
             </div>
           }
         </article>

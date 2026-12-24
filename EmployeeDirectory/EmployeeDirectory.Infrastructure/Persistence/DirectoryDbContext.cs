@@ -162,6 +162,7 @@ public class DirectoryDbContext(DbContextOptions<DirectoryDbContext> options) : 
         {
             e.ToTable("iam_user_permissions");
             e.HasKey(x => x.Id);
+            e.Property(x => x.Scope).HasMaxLength(32);
             e.Property(x => x.Action).HasMaxLength(128);
             e.Property(x => x.UpdatedBy).HasMaxLength(160);
             e.HasIndex(x => new { x.SubjectId, x.Action }).IsUnique();

@@ -68,6 +68,8 @@ export interface MenuItem {
   isSectionHeader?: boolean;
   /** v60 — Entrée réservée au Super Admin (droits des administrateurs). */
   superAdminOnly?: boolean;
+  /** v190 — « Accès par compte » : Super Admin, Admin et RH (sauf rubrique retirée par le Super Admin). */
+  accesParCompte?: boolean;
   /**
    * v67 — Entrée ouverte compte par compte par le Super Admin (« Heure de sortie ») : aucune rubrique
    * d'« Accès par rôle » ni d'« Accès par compte » ; seule la réponse du serveur pour le compte
@@ -173,12 +175,13 @@ export const MICROSERVICES: Microservice[] = [
     roles: ADMIN_RH,
     children: [
       { label: 'Vue d’ensemble', route: '/admin?section=overview', platformAdminSection: 'overview', roles: ADMIN_RH, hat: 'both', capability: 'admin.overview' },
-      { label: 'Accès par rôle', route: '/admin?section=access', platformAdminSection: 'access', roles: [KyntusRoleNames.Admin], hat: 'both', capability: 'admin.access' },
+      // v190 — « Accès par rôle » et « Rôles » : Super Admin ; Admin et RH : « Accès par compte ».
+      { label: 'Accès par rôle', route: '/admin?section=access', platformAdminSection: 'access', roles: [KyntusRoleNames.Admin], hat: 'both', capability: 'admin.access', superAdminOnly: true },
       // v60.2 : rubrique à part ; « Accès par rôle » l'ouvre encore, sauf pour un admin restreint.
-      { label: 'Accès par compte', route: '/admin?section=comptes', platformAdminSection: 'comptes', roles: [KyntusRoleNames.Admin], hat: 'both', ouvertureIam: ['admin.comptes', 'admin.access'], iamStrict: 'admin.comptes' },
+      { label: 'Accès par compte', route: '/admin?section=comptes', platformAdminSection: 'comptes', roles: ADMIN_RH, hat: 'both', capability: 'admin.comptes', accesParCompte: true },
       // v60 — Super Admin : fonctionnalités accordées ou retirées à chaque administrateur.
       { label: 'Droits des administrateurs', route: '/admin?section=admins', platformAdminSection: 'admins', roles: [KyntusRoleNames.Admin], hat: 'both', superAdminOnly: true },
-      { label: 'Rôles', route: '/admin?section=roles', platformAdminSection: 'roles', roles: [KyntusRoleNames.Admin], hat: 'both', capability: 'admin.roles' },
+      { label: 'Rôles', route: '/admin?section=roles', platformAdminSection: 'roles', roles: [KyntusRoleNames.Admin], hat: 'both', capability: 'admin.roles', superAdminOnly: true },
       // v31 : une entrée par rubrique « Administration » de « Accès par rôle », dans le même ordre.
       { label: 'Utilisateurs', route: '/users', roles: ADMIN_RH, hat: 'both', capability: 'admin.users' },
       { label: 'Organisation', route: '/organisation/administrative', roles: ADMIN_RH, hat: 'both', capability: 'admin.organisation' },

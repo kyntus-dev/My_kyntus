@@ -51,7 +51,8 @@ export function apercuMenu(role: string, cles: readonly string[], groupes: reado
       if (c.isSectionHeader || c.superAdminOnly || c.accordeParSuperAdmin) continue;
       const ecrans = role === 'Admin' && c.iamStrict ? [c.iamStrict] : ecransDe(c);
       if (ecrans.length) lieAuxDroits = true;
-      const ok = ecrans.length
+      // v190 — « Accès par compte » : toujours ouvert à Admin et RH.
+      const ok = c.accesParCompte && (role === 'Admin' || role === 'RH') ? true : ecrans.length
         ? ecrans.some((e) => droitAccorde(cles, e, c.capabilityVerb === 'Act' ? 'Act' : 'View', role))
         : roleOk(c.roles);
       if (ok && !entrees.includes(c.label)) entrees.push(c.label);

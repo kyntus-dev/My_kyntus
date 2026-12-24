@@ -38,3 +38,22 @@ public interface ISubjectPermissionOverrides
 {
     Task<bool?> GetOverrideAsync(Guid subjectId, string action, CancellationToken ct = default);
 }
+
+/// <summary>
+/// v190 — Périmètre d'un droit accordé à un compte (« Accès par compte ») : Global, Pole, Cellule, Service,
+/// Subtree ou Self. null : pas de droit accordé, ou ancien droit sans périmètre (= Self).
+/// </summary>
+public interface ISubjectPermissionScopes
+{
+    Task<string?> GetGrantScopeAsync(Guid subjectId, string action, CancellationToken ct = default);
+}
+
+/// <summary>v190 — Périmètres connus, du plus large au plus étroit.</summary>
+public static class IamScopes
+{
+    public static readonly string[] Tous = ["Global", "Subtree", "Pole", "Cellule", "Service", "Self"];
+
+    /// <summary>Périmètre reconnu (casse normalisée), sinon « Self ».</summary>
+    public static string Normaliser(string? scope) =>
+        Tous.FirstOrDefault(s => string.Equals(s, scope?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "Self";
+}

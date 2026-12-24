@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Planning.Application.Abstractions;
 using Planning.Application.DTOs;
@@ -43,6 +44,14 @@ public class RolesController(IMediator mediator, IRoleService roles) : Controlle
 
     private async Task<IActionResult> Executer(Func<Task<IActionResult>> action)
     {
+        // v190 — Créer, modifier ou supprimer un rôle : Super Admin seulement (comme « Accès par rôle »).
+        if (!Kyntus.Iam.KyntusAdminClaims.IsSuperAdmin(User))
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                code = "SUPER_ADMIN_ONLY",
+                error = "Les rôles sont gérés par le Super Admin.",
+                message = "Les rôles sont gérés par le Super Admin.",
+            });
         try
         {
             return await action();

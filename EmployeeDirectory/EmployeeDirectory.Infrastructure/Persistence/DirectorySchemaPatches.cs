@@ -171,6 +171,7 @@ public static class DirectorySchemaPatches
             );
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_iam_user_permissions_SubjectId_Action"
                 ON iam_user_permissions ("SubjectId", "Action");
+            ALTER TABLE iam_user_permissions ADD COLUMN IF NOT EXISTS "Scope" character varying(32) NULL;
             """,
             ct);
     }

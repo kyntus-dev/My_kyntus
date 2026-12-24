@@ -78,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<IPermissionCatalog, DirectoryIamReadService>();
         services.AddScoped<IRebacClient, DirectoryIamReadService>();
         services.AddScoped<ISubjectPermissionOverrides, DirectoryIamReadService>();
+        services.AddScoped<ISubjectPermissionScopes, DirectoryIamReadService>();
         services.AddScoped<EmployeeDirectory.Application.Iam.IIamUserAccessService, DirectoryIamUserAccessService>();
         // v60 — Restrictions des administrateurs par le Super Admin (table vide = comportement historique).
         services.AddMemoryCache();

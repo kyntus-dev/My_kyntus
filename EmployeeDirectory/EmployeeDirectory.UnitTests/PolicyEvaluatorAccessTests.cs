@@ -83,6 +83,78 @@ public class PolicyEvaluatorAccessTests
         Assert.Equal(new[] { "presences.View:Cellule", "planning.self.View:Self", "presences.export.View:Self" }, cles);
     }
 
+    [Fact]
+    public async Task V190_droit_de_compte_avec_perimetre_couvre_ce_perimetre_seulement()
+    {
+        var sara = Guid.NewGuid();
+        var cellule = Guid.NewGuid().ToString();
+        var autreCellule = Guid.NewGuid().ToString();
+        var overrides = new FakeOverrides((sara, "conges.validation.Validate", true), (sara, "presences.export.View", true));
+        var portees = new FakeScopes((sara, "conges.validation.Validate", "Cellule"), (sara, "presences.export.View", "Self"));
+        var rebac = new CelluleRebac(sara, cellule);
+        var evaluator = new PolicyEvaluator(new FakeCatalog(), rebac, NullLogger<PolicyEvaluator>.Instance, overrides, grantScopes: portees);
+
+        // Droit d'écran : ouvert.
+        Assert.True((await evaluator.EvaluateAsync(new PolicyRequest(sara, "Pilote", "conges.validation.Validate", "platform"))).Allowed);
+        // Sa cellule : oui ; une autre cellule : non (pas plus que ce qui est attribué).
+        Assert.True((await evaluator.EvaluateAsync(new PolicyRequest(sara, "Pilote", "conges.validation.Validate", "cellule", cellule))).Allowed);
+        Assert.False((await evaluator.EvaluateAsync(new PolicyRequest(sara, "Pilote", "conges.validation.Validate", "cellule", autreCellule))).Allowed);
+        // « Soi-même » : seulement sa propre fiche, comme avant v190.
+        Assert.True((await evaluator.EvaluateAsync(new PolicyRequest(sara, "Pilote", "presences.export.View", "employee", sara.ToString()))).Allowed);
+        Assert.False((await evaluator.EvaluateAsync(new PolicyRequest(sara, "Pilote", "presences.export.View", "employee", Guid.NewGuid().ToString()))).Allowed);
+        // Un autre compte du même rôle n'a rien.
+        Assert.False((await evaluator.EvaluateAsync(new PolicyRequest(Guid.NewGuid(), "Pilote", "conges.validation.Validate", "platform"))).Allowed);
+    }
+
+    [Fact]
+    public async Task V190_droit_de_compte_global_et_role_inchange()
+    {
+        var karim = Guid.NewGuid();
+        var catalog = new FakeCatalog(("Superviseur", "presences.View", "Cellule"));
+        var overrides = new FakeOverrides((karim, "presences.export.View", true));
+        var portees = new FakeScopes((karim, "presences.export.View", "Global"));
+        var evaluator = new PolicyEvaluator(catalog, new DenyRebac(), NullLogger<PolicyEvaluator>.Instance, overrides, grantScopes: portees);
+
+        Assert.True((await evaluator.EvaluateAsync(new PolicyRequest(karim, "Superviseur", "presences.export.View", "employee", Guid.NewGuid().ToString()))).Allowed);
+        // Le droit du rôle reste celui du rôle (Cellule) : pas élargi par l'ajout d'un autre droit.
+        Assert.False((await evaluator.EvaluateAsync(new PolicyRequest(karim, "Superviseur", "presences.View", "cellule", Guid.NewGuid().ToString()))).Allowed);
+    }
+
+    [Fact]
+    public void V190_cles_effectives_avec_perimetre_du_compte()
+    {
+        var cles = EmployeeDirectory.Infrastructure.Services.DirectoryIamReadService.AppliquerExceptions(
+            ["presences.View:Cellule", "planning.self.View:Self"],
+            [("presences.View", true, "Global"), ("presences.export.View", true, "Pole"), ("planning.self.View", true, (string?)null), ("conges.equipe.View", true, "nimporte")]);
+        // Le rôle garde ses clés ; l'ajout porte son périmètre ; sans périmètre : Self comme avant ; inconnu : Self.
+        Assert.Equal(new[] { "presences.View:Cellule", "planning.self.View:Self", "presences.View:Global", "presences.export.View:Pole", "conges.equipe.View:Self" }, cles);
+    }
+
+    [Fact]
+    public void V190_normalisation_des_perimetres()
+    {
+        Assert.Equal("Cellule", IamScopes.Normaliser(" cellule "));
+        Assert.Equal("Self", IamScopes.Normaliser(null));
+        Assert.Equal("Self", IamScopes.Normaliser("Tout"));
+        Assert.Equal("Global", IamScopes.Normaliser("GLOBAL"));
+    }
+
+    private sealed class FakeScopes(params (Guid Subject, string Action, string Scope)[] rows) : ISubjectPermissionScopes
+    {
+        public Task<string?> GetGrantScopeAsync(Guid subjectId, string action, CancellationToken ct = default) =>
+            Task.FromResult(rows.Where(x => x.Subject == subjectId && x.Action == action).Select(x => (string?)x.Scope).FirstOrDefault());
+    }
+
+    private sealed class CelluleRebac(Guid superviseur, string cellule) : IRebacClient
+    {
+        public Task<bool> IsDescendantAsync(Guid viewerId, Guid targetId, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<IReadOnlyList<string>> GetManagedNodeIdsAsync(Guid employeeId, string kind, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<string>>(employeeId == superviseur && kind == "Superviseur" ? [cellule] : []);
+        public Task<IReadOnlyList<Guid>> GetManagedEmployeeIdsAsync(Guid actorId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Guid>>([]);
+        public Task<bool> CanActOnAsync(Guid actorId, Guid targetEmployeeId, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<IReadOnlyList<Guid>> GetResponsibleIdsAsync(string kind, string nodeId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Guid>>([]);
+    }
+
     private sealed class FakeOverrides(params (Guid Subject, string Action, bool Accorde)[] rows) : ISubjectPermissionOverrides
     {
         public Task<bool?> GetOverrideAsync(Guid subjectId, string action, CancellationToken ct = default)

@@ -13,11 +13,13 @@ describe('aperçu du menu par rôle', () => {
   it('Administration : exactement les rubriques cochées, dans l’ordre de « Accès par rôle »', () => {
     const cles = ['admin.organisation.View:Pole', 'admin.organisation.Act:Pole', 'admin.sync.View:Pole', 'admin.sync.Act:Pole',
       'admin.anomalies.View:Pole', 'admin.anomalies.Act:Pole'];
-    expect(groupe('RH', cles, 'administration')!.entrees).toEqual(['Organisation', 'Synchro organisation', 'Inbox anomalies']);
+    // v190 — « Accès par compte » : toujours ouvert à Admin et RH.
+    expect(groupe('RH', cles, 'administration')!.entrees).toEqual(['Accès par compte', 'Organisation', 'Synchro organisation', 'Inbox anomalies']);
     const tout = ['admin.overview', 'admin.access', 'admin.users', 'admin.organisation', 'admin.sync', 'admin.modules', 'admin.anomalies']
       .map((c) => `${c}.View:Global`);
     expect(groupe('Admin', ['*:Global'], 'administration')!.entrees).toEqual([
-      'Vue d’ensemble', 'Accès par rôle', 'Accès par compte', 'Rôles', 'Utilisateurs', 'Organisation', 'Synchro organisation',
+      // v190 — « Accès par rôle » et « Rôles » : Super Admin seulement (hors aperçu par rôle).
+      'Vue d’ensemble', 'Accès par compte', 'Utilisateurs', 'Organisation', 'Synchro organisation',
       'Configuration des modules', 'Inbox anomalies']);
     expect(groupe('RH', tout, 'administration')!.entrees).toContain('Utilisateurs');
   });

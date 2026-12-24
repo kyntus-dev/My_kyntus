@@ -11,7 +11,7 @@ namespace EmployeeDirectory.Infrastructure.Services;
 public sealed class DirectoryIamReadService(
     DirectoryDbContext db,
     IOrgResponsibilityResolver responsibility,
-    ICacheService cache) : IIamReadService, IPermissionCatalog, IRebacClient, ISubjectPermissionOverrides
+    ICacheService cache) : IIamReadService, IPermissionCatalog, IRebacClient, ISubjectPermissionOverrides, ISubjectPermissionScopes
 {
     public async Task<EffectivePermissionsDto> GetEffectivePermissionsAsync(Guid subjectId, string role, CancellationToken ct = default)
     {
@@ -20,15 +20,15 @@ public sealed class DirectoryIamReadService(
         if (string.Equals(r, "Admin", StringComparison.OrdinalIgnoreCase))
             return new EffectivePermissionsDto(subjectId.ToString(), role, keys);
 
-        var exceptions = subjectId == Guid.Empty
-            ? new List<(string Action, bool IsAllowed)>()
-            : (await db.IamUserPermissions.AsNoTracking()
-                    .Where(p => p.SubjectId == subjectId)
-                    .Select(p => new { p.Action, p.IsAllowed })
-                    .ToListAsync(ct))
-                .Select(e => (e.Action, e.IsAllowed))
-                .ToList();
-        keys = AppliquerExceptions(keys, exceptions);
+        var lignesCompte = subjectId == Guid.Empty
+            ? []
+            : await db.IamUserPermissions.AsNoTracking()
+                .Where(p => p.SubjectId == subjectId)
+                .Select(p => new { p.Action, p.IsAllowed, p.Scope })
+                .ToListAsync(ct);
+        var exceptions = lignesCompte.Select(e => (e.Action, e.IsAllowed)).ToList();
+        // v190 : un droit accordé au compte porte son périmètre (Self si non précisé, comme avant).
+        keys = AppliquerExceptions(keys, lignesCompte.Select(e => (e.Action, e.IsAllowed, e.Scope)));
 
         // v66 — Les retraits explicites du rôle (action décochée sur tous ses périmètres) et du compte
         // s'appliquent avec la même règle que le contrôle serveur : un écran retiré (Consulter) emporte
@@ -50,14 +50,28 @@ public sealed class DirectoryIamReadService(
     /// retrait de « Consulter » retire l'écran entier (tous ses verbes). Aucun ancien droit ne reste actif.
     /// </para>
     /// </summary>
-    public static IReadOnlyList<string> AppliquerExceptions(IReadOnlyList<string> cles, IEnumerable<(string Action, bool Accorde)> exceptions)
+    public static IReadOnlyList<string> AppliquerExceptions(IReadOnlyList<string> cles, IEnumerable<(string Action, bool Accorde)> exceptions) =>
+        AppliquerExceptions(cles, exceptions.Select(e => (e.Action, e.Accorde, (string?)null)));
+
+    /// <summary>
+    /// v190 — Même règle, avec le périmètre du droit accordé au compte : la clé « action:Périmètre » s'ajoute aux
+    /// droits du rôle (qui ne perd rien) ; sans périmètre, « Self » comme avant.
+    /// </summary>
+    public static IReadOnlyList<string> AppliquerExceptions(IReadOnlyList<string> cles, IEnumerable<(string Action, bool Accorde, string? Scope)> exceptions)
     {
         var liste = cles.ToList();
-        var toutes = exceptions.ToList();
-        foreach (var (action, _) in toutes.Where(e => e.Accorde))
+        var toutes = exceptions.Select(e => (e.Action, e.Accorde)).ToList();
+        foreach (var (action, _, scope) in exceptions.Where(e => e.Accorde))
         {
-            if (!liste.Any(k => k.StartsWith(action + ":", StringComparison.Ordinal)))
-                liste.Add(action + ":Self");
+            if (scope is null)
+            {
+                if (!liste.Any(k => k.StartsWith(action + ":", StringComparison.Ordinal)))
+                    liste.Add(action + ":Self");
+                continue;
+            }
+            var cle = action + ":" + IamScopes.Normaliser(scope);
+            if (!liste.Contains(cle, StringComparer.Ordinal))
+                liste.Add(cle);
         }
         foreach (var (action, _) in toutes.Where(e => !e.Accorde))
         {
@@ -84,9 +98,20 @@ public sealed class DirectoryIamReadService(
         return ligne;
     }
 
+    /// <summary>v190 — Périmètre d'un droit accordé au compte (null : pas accordé ; ancien droit sans périmètre : Self).</summary>
+    public async Task<string?> GetGrantScopeAsync(Guid subjectId, string action, CancellationToken ct = default)
+    {
+        var a = (action ?? string.Empty).Trim();
+        var ligne = await db.IamUserPermissions.AsNoTracking()
+            .Where(p => p.SubjectId == subjectId && p.Action == a && p.IsAllowed)
+            .Select(p => new { p.Scope })
+            .FirstOrDefaultAsync(ct);
+        return ligne is null ? null : IamScopes.Normaliser(ligne.Scope);
+    }
+
     public async Task<bool> EvaluateAsync(Guid subjectId, string role, string action, string resourceType, string? resourceId, CancellationToken ct = default)
     {
-        var evaluator = new PolicyEvaluator(this, this, Microsoft.Extensions.Logging.Abstractions.NullLogger<PolicyEvaluator>.Instance, this);
+        var evaluator = new PolicyEvaluator(this, this, Microsoft.Extensions.Logging.Abstractions.NullLogger<PolicyEvaluator>.Instance, this, grantScopes: this);
         var decision = await evaluator.EvaluateAsync(new PolicyRequest(subjectId, role, action, resourceType, resourceId), ct);
         return decision.Allowed;
     }

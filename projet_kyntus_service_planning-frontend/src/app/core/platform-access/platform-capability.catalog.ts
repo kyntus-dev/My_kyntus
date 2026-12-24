@@ -162,7 +162,8 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   // v35 : les API d'accès par rôle / par compte n'acceptent que Admin et RH (modification : Admin).
   { id: 'admin.access', label: 'Accès par rôle', module: 'Administration', view: ADMIN, configure: ADMIN, serveur: SRV_ADMIN_RH, serveurAgir: SRV_ADMIN },
   // v60.2 : rubrique à part (avant : suivait « Accès par rôle », qui l'ouvre encore hors admin restreint).
-  { id: 'admin.comptes', label: 'Accès par compte', module: 'Administration', view: ADMIN, configure: ADMIN, serveur: SRV_ADMIN_RH, serveurAgir: SRV_ADMIN },
+  // v190 — Admin et RH règlent les droits par compte (écriture ouverte à RH côté serveur).
+  { id: 'admin.comptes', label: 'Accès par compte', module: 'Administration', view: ADMIN_RH, configure: ADMIN_RH, serveur: SRV_ADMIN_RH, serveurAgir: SRV_ADMIN_RH },
   { id: 'admin.roles', label: 'Rôles (création, suppression)', module: 'Administration', view: ADMIN, act: ADMIN, serveur: SRV_ADMIN },
   { id: 'admin.users', label: 'Utilisateurs', module: 'Administration', view: ADMIN_RH, act: ADMIN_RH },
   // v152 — Guides de l'application (Aide) : les lire sert à tous ; les lister, créer, modifier.
