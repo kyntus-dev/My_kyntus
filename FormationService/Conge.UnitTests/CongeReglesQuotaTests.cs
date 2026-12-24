@@ -171,6 +171,69 @@ public class CongeReglesQuotaTests
             regles.AssertQuotaServiceDisponibleAsync(serviceId, debut, fin));
     }
 
+    private sealed class FakeExceptions(params ExceptionCongeEmploye[] lignes) : IExceptionCongeRepository
+    {
+        public Task<ExceptionCongeEmploye?> GetAsync(Guid employeId, CancellationToken ct = default) =>
+            Task.FromResult(lignes.FirstOrDefault(l => l.EmployeId == employeId));
+        public Task<IReadOnlyList<ExceptionCongeEmploye>> GetAllAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<ExceptionCongeEmploye>>(lignes);
+        public Task AddAsync(ExceptionCongeEmploye exception, CancellationToken ct = default) => Task.CompletedTask;
+        public void Remove(ExceptionCongeEmploye exception) { }
+    }
+
+    /// <summary>v194 — Collaborateur en exception : ni période interdite ni quota ; les autres, inchangés.</summary>
+    [Fact]
+    public async Task V194_exception_hors_periodes_interdites_et_hors_quota()
+    {
+        var serviceId = Guid.NewGuid();
+        var managerId = Guid.NewGuid();
+        var empRepo = new FakeEmployeRepo();
+        var demandeRepo = new FakeDemandeRepo();
+        var quotaRepo = new FakeQuotaRepo();
+        var e1 = EmployeSnapshot.Creer(Guid.NewGuid(), "A", "A", "a@t.com", managerId, serviceId, "S", DateTime.UtcNow.AddYears(-2));
+        var agentZ = EmployeSnapshot.Creer(Guid.NewGuid(), "Z", "Z", "z@t.com", managerId, serviceId, "S", DateTime.UtcNow.AddYears(-2));
+        var autre = EmployeSnapshot.Creer(Guid.NewGuid(), "B", "B", "b@t.com", managerId, serviceId, "S", DateTime.UtcNow.AddYears(-2));
+        empRepo.Employees.AddRange([e1, agentZ, autre]);
+
+        // Jour déjà pris par un collègue (quota 1 par défaut).
+        var debut = new DateTime(An, 11, 23);
+        var fin = new DateTime(An, 11, 25);
+        demandeRepo.Occupying.Add(DemandeConge.CreerCongeAnnuel(e1.EmployeId, managerId, debut, fin, SoldeConge.Initialiser(e1.EmployeId, 20, An), e1));
+
+        var exc = ExceptionCongeEmploye.Creer(agentZ.EmployeId);
+        exc.Definir(sansPeriodesInterdites: true, sansQuota: true, valideSesConges: true, motif: "Direction", updatedBy: null);
+        var regles = new CongeReglesService(new FakePeriodeRepo(), quotaRepo, demandeRepo, empRepo, new FakeExceptions(exc));
+
+        // Quota : lui passe, l'autre est bloqué.
+        await regles.AssertQuotaForEmployeAsync(agentZ, debut, fin);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => regles.AssertQuotaForEmployeAsync(autre, debut, fin));
+        Assert.True((await regles.EvaluerDisponibiliteAsync(agentZ.EmployeId, debut, fin)).Ok);
+        Assert.DoesNotContain((await regles.EvaluerMoisAsync(agentZ.EmployeId, An, 11)).Jours, j => j.Sature);
+
+        // Périodes interdites (septembre-octobre par défaut) : lui passe, l'autre est bloqué.
+        var sept = new DateTime(An, 9, 14);
+        await regles.AssertHorsPeriodeInterditeAsync(sept, sept.AddDays(2), agentZ);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => regles.AssertHorsPeriodeInterditeAsync(sept, sept.AddDays(2), autre));
+        Assert.Empty((await regles.EvaluerMoisAsync(agentZ.EmployeId, An, 9)).MoisInterdits);
+    }
+
+    /// <summary>v194 — Exception partielle : seulement le quota levé, les périodes interdites s'appliquent.</summary>
+    [Fact]
+    public async Task V194_exception_partielle()
+    {
+        var empRepo = new FakeEmployeRepo();
+        var e = EmployeSnapshot.Creer(Guid.NewGuid(), "Z", "Z", "z@t.com", Guid.NewGuid(), Guid.NewGuid(), "S", DateTime.UtcNow.AddYears(-2));
+        empRepo.Employees.Add(e);
+        var exc = ExceptionCongeEmploye.Creer(e.EmployeId);
+        exc.Definir(sansPeriodesInterdites: false, sansQuota: true, valideSesConges: false, motif: null, updatedBy: null);
+        var regles = new CongeReglesService(new FakePeriodeRepo(), new FakeQuotaRepo(), new FakeDemandeRepo(), empRepo, new FakeExceptions(exc));
+        var oct = new DateTime(An, 10, 5);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => regles.AssertHorsPeriodeInterditeAsync(oct, oct.AddDays(1), e));
+        Assert.False(exc.Vide);
+        exc.Definir(false, false, false, null, null);
+        Assert.True(exc.Vide);
+    }
+
     /// <summary>v11.4 : sans quota configuré, un jour déjà pris par un collègue n'est plus disponible.</summary>
     [Fact]
     public async Task Sans_quota_un_jour_pris_est_bloque_pour_les_autres()

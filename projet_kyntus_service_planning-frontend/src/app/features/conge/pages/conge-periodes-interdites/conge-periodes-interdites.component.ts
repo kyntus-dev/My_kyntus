@@ -17,14 +17,16 @@ import {
   polesForOperationalDept,
   servicesForCellule,
 } from '../../../../core/org/operational-org-picker';
+import { KyntusSessionService } from '../../../../core/session/kyntus-session.service';
 import { PlatformAccessService } from '../../../../core/platform-access/platform-access.service';
+import { ExceptionsCongeComponent } from '../../components/exceptions-conge/exceptions-conge.component';
 
 type ScopeKind = 'General' | 'Department' | 'Pole' | 'Cellule' | 'Service';
 
 @Component({
   selector: 'app-conge-periodes-interdites',
   standalone: true,
-  imports: [CommonModule, FormsModule, KyntusPageHeaderComponent, KyntusSelectSyncDirective],
+  imports: [CommonModule, FormsModule, KyntusPageHeaderComponent, KyntusSelectSyncDirective, ExceptionsCongeComponent],
   template: `
     <div class="ky-page-shell">
       <app-kyntus-page-header fil="Congés et absences › Périodes interdites"
@@ -91,6 +93,9 @@ type ScopeKind = 'General' | 'Department' | 'Pole' | 'Cellule' | 'Service';
           </li>
         </ul>
       </section>
+
+      <!-- v194 — Exceptions par collaborateur (Admin, RH). -->
+      <app-exceptions-conge *ngIf="estAdminOuRh" />
     </div>
   `,
   styles: [`
@@ -136,6 +141,8 @@ export class CongePeriodesInterditesComponent implements OnInit {
   private readonly userSvc = inject(UserService);
   private readonly orgApi = inject(PrimeOrgApiService);
   private readonly cdr = inject(ChangeDetectorRef);
+  /** v194 — Les exceptions par collaborateur sont réglées par l'Admin et la RH (comme le serveur). */
+  readonly estAdminOuRh = ['Admin', 'RH'].includes(inject(KyntusSessionService).getRole() ?? '') || this.droits.superAdmin();
 
   readonly allMonths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   readonly moisLabels = MOIS_LABELS;

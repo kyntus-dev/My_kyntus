@@ -319,6 +319,21 @@ public class EmployeSnapshotRepository : IEmployeSnapshotRepository
         => await _context.EmployeSnapshots.AnyAsync(e => e.EmployeId == employeId, ct);
 }
 
+/// <summary>v194 — Exceptions aux règles de congés par collaborateur.</summary>
+public class ExceptionCongeRepository(CongeDbContext context) : IExceptionCongeRepository
+{
+    public Task<ExceptionCongeEmploye?> GetAsync(Guid employeId, CancellationToken ct = default) =>
+        context.ExceptionsConge.FirstOrDefaultAsync(x => x.EmployeId == employeId, ct);
+
+    public async Task<IReadOnlyList<ExceptionCongeEmploye>> GetAllAsync(CancellationToken ct = default) =>
+        await context.ExceptionsConge.AsNoTracking().OrderBy(x => x.UpdatedAt).ToListAsync(ct);
+
+    public async Task AddAsync(ExceptionCongeEmploye exception, CancellationToken ct = default) =>
+        await context.ExceptionsConge.AddAsync(exception, ct);
+
+    public void Remove(ExceptionCongeEmploye exception) => context.ExceptionsConge.Remove(exception);
+}
+
 public class PeriodeInterditeRepository : IPeriodeInterditeRepository
 {
     private readonly CongeDbContext _context;

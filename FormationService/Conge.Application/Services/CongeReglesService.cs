@@ -36,18 +36,25 @@ public class CongeReglesService
     private readonly IQuotaCongeServiceRepository _quotaRepo;
     private readonly IDemandeCongeRepository _demandeRepo;
     private readonly IEmployeSnapshotRepository _employeRepo;
+    private readonly IExceptionCongeRepository? _exceptions;
 
     public CongeReglesService(
         IPeriodeInterditeRepository periodeRepo,
         IQuotaCongeServiceRepository quotaRepo,
         IDemandeCongeRepository demandeRepo,
-        IEmployeSnapshotRepository employeRepo)
+        IEmployeSnapshotRepository employeRepo,
+        IExceptionCongeRepository? exceptions = null)
     {
         _periodeRepo = periodeRepo;
         _quotaRepo = quotaRepo;
         _demandeRepo = demandeRepo;
         _employeRepo = employeRepo;
+        _exceptions = exceptions;
     }
+
+    /// <summary>v194 — Exception du collaborateur (null : règles normales).</summary>
+    private async Task<ExceptionCongeEmploye?> ExceptionAsync(EmployeSnapshot? employe, CancellationToken ct) =>
+        employe is null || _exceptions is null ? null : await _exceptions.GetAsync(employe.EmployeId, ct);
 
     public Task AssertHorsPeriodeInterditeAsync(DateTime debut, DateTime fin, CancellationToken ct = default)
         => AssertHorsPeriodeInterditeAsync(debut, fin, employe: null, ct);
@@ -262,6 +269,9 @@ public class CongeReglesService
         EmployeSnapshot? employe,
         CancellationToken ct)
     {
+        // v194 — Collaborateur hors périodes interdites : aucun mois interdit pour lui.
+        if ((await ExceptionAsync(employe, ct))?.SansPeriodesInterdites == true)
+            return PeriodeInterditeConge.SansRestriction();
         var general = await _periodeRepo.GetOrCreateAsync(ct);
         if (employe is null)
             return general;
@@ -273,6 +283,9 @@ public class CongeReglesService
         EmployeSnapshot employe,
         CancellationToken ct)
     {
+        // v194 — Collaborateur hors quota : aucun plafond d'absents simultanés pour lui.
+        if ((await ExceptionAsync(employe, ct))?.SansQuota == true)
+            return null;
         // v113 — 1) Quota propre au service de l'agent : chaque service est indépendant
         //    (OrgServiceId Directory ou ServiceId legacy Guid). Les absences comptées sont celles du service.
         string? serviceId = QuotaCongeService.NormalizeNodeId(employe.OrgServiceId);

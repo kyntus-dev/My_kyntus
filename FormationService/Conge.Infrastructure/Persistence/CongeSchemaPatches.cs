@@ -148,6 +148,19 @@ public static class CongeSchemaPatches
                 );
                 """, ct);
 
+            // v194 — Exceptions aux règles de congés par collaborateur.
+            await db.Database.ExecuteSqlRawAsync("""
+                CREATE TABLE IF NOT EXISTS conge_exceptions_employes (
+                    "EmployeId" uuid NOT NULL PRIMARY KEY,
+                    "SansPeriodesInterdites" boolean NOT NULL DEFAULT false,
+                    "SansQuota" boolean NOT NULL DEFAULT false,
+                    "ValideSesConges" boolean NOT NULL DEFAULT false,
+                    "Motif" character varying(300) NULL,
+                    "UpdatedAt" timestamp with time zone NOT NULL,
+                    "UpdatedBy" uuid NULL
+                );
+                """, ct);
+
             if (!await db.PeriodesInterdites.AnyAsync(ct))
             {
                 db.PeriodesInterdites.Add(PeriodeInterditeConge.CreerParDefaut());

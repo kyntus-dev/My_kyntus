@@ -333,6 +333,54 @@ public class CongesController : ControllerBase
         => Ok(await _mediator.Send(new GetPeriodesInterditesQuery(
             scopeKind, scopeId, employeId, departmentId, poleId, celluleId, serviceId), ct));
 
+    // ── v194 : exceptions aux règles par collaborateur ─────────────────────────
+
+    /// <summary>GET /api/conges/config/exceptions — Collaborateurs en exception (périodes, quota, auto-validation).</summary>
+    [HttpGet("config/exceptions")]
+    [Authorize(Roles = "Admin,RH")]
+    public async Task<IActionResult> GetExceptions([FromServices] IExceptionCongeRepository exceptions, CancellationToken ct)
+    {
+        var lignes = new List<ExceptionCongeDto>();
+        foreach (var e in await exceptions.GetAllAsync(ct))
+        {
+            var emp = await _employeRepo.GetByEmployeIdAsync(e.EmployeId, ct);
+            lignes.Add(new ExceptionCongeDto(e.EmployeId, emp?.NomComplet, emp?.Email,
+                e.SansPeriodesInterdites, e.SansQuota, e.ValideSesConges, e.Motif, e.UpdatedAt));
+        }
+        return Ok(lignes.OrderBy(l => l.Nom ?? l.Email ?? ""));
+    }
+
+    /// <summary>PUT /api/conges/config/exceptions/{employeId} — Règle l'exception (aucune case : supprimée).</summary>
+    [HttpPut("config/exceptions/{employeId:guid}")]
+    [Authorize(Roles = "Admin,RH")]
+    public async Task<IActionResult> PutException(
+        Guid employeId,
+        [FromBody] ExceptionCongeRequest body,
+        [FromServices] IExceptionCongeRepository exceptions,
+        [FromServices] IUnitOfWork unitOfWork,
+        CancellationToken ct)
+    {
+        // Identifiant du compte et fiche congés peuvent différer : la fiche est retrouvée aussi par l'adresse.
+        var fiche = await _employeRepo.GetByEmployeIdOrEmailAsync(employeId, body.Email, ct);
+        if (fiche is null)
+            return NotFound(new { message = "Collaborateur introuvable dans les congés." });
+        employeId = fiche.EmployeId;
+        var ligne = await exceptions.GetAsync(employeId, ct);
+        var nouvelle = ligne is null;
+        ligne ??= Conge.Domain.Entities.ExceptionCongeEmploye.Creer(employeId);
+        ligne.Definir(body.SansPeriodesInterdites, body.SansQuota, body.ValideSesConges, body.Motif, RequireActorId());
+        if (ligne.Vide)
+        {
+            if (!nouvelle) exceptions.Remove(ligne);
+        }
+        else if (nouvelle)
+        {
+            await exceptions.AddAsync(ligne, ct);
+        }
+        await unitOfWork.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     [HttpGet("config/periodes-interdites/scopes")]
     public async Task<IActionResult> GetPeriodesInterditesScopes(CancellationToken ct)
         => Ok(await _mediator.Send(new GetPeriodesInterditesScopesQuery(), ct));
@@ -442,6 +490,10 @@ public class CongesController : ControllerBase
         if (actorId is null)
             return Unauthorized(new { message = "Sujet JWT manquant." });
 
+        // v194 — Collaborateur qui valide lui-même ses congés (exception réglée dans Congés › Paramètres).
+        if (await ValiderSaPropreDemandeAsync(id, actorId.Value, request?.Commentaire, ct) is { } auto)
+            return auto;
+
         var iam = await EnsureLeaveValidationIamAsync(ct);
         if (iam is not null)
             return iam;
@@ -476,6 +528,10 @@ public class CongesController : ControllerBase
         if (actorId is null)
             return Unauthorized(new { message = "Sujet JWT manquant." });
 
+        // v194 — Collaborateur qui valide lui-même ses congés (exception réglée dans Congés › Paramètres).
+        if (await ValiderSaPropreDemandeAsync(id, actorId.Value, request?.Commentaire, ct) is { } auto)
+            return auto;
+
         var iam = await EnsureLeaveValidationIamAsync(ct);
         if (iam is not null)
             return iam;
@@ -505,6 +561,10 @@ public class CongesController : ControllerBase
         var actorId = RequireActorId();
         if (actorId is null)
             return Unauthorized(new { message = "Sujet JWT manquant." });
+
+        // v194 — Collaborateur qui valide lui-même ses congés (exception réglée dans Congés › Paramètres).
+        if (await ValiderSaPropreDemandeAsync(id, actorId.Value, request?.Commentaire, ct) is { } auto)
+            return auto;
 
         var iam = await EnsureLeaveValidationIamAsync(ct);
         if (iam is not null)
@@ -871,6 +931,30 @@ public class CongesController : ControllerBase
     /// v166 — Personne ne valide sa propre demande (l'Annuaire autorise « agir sur soi-même ») ; l'Admin seul le peut.
     /// L'identité du jeton et celle de l'annuaire ne sont pas toujours le même Guid : les deux sont comparées.
     /// </summary>
+    /// <summary>
+    /// v194 — Si l'acteur valide sa propre demande et qu'il a l'exception « valide lui-même ses congés », la
+    /// demande est validée (décision finale, sans étape RH) ; sinon null et le contrôle habituel s'applique.
+    /// </summary>
+    private async Task<IActionResult?> ValiderSaPropreDemandeAsync(Guid demandeId, Guid actorId, string? commentaire, CancellationToken ct)
+    {
+        var exceptions = HttpContext.RequestServices.GetService<IExceptionCongeRepository>();
+        if (exceptions is null) return null;
+        var demande = await _demandeRepo.GetByIdAsync(demandeId, ct);
+        if (demande is null) return null;
+        var actorSnap = await _employeRepo.GetByEmployeIdOrEmailAsync(actorId, User.GetEmail(), ct);
+        if (!FileValidation.EstSaPropreDemande(demande.EmployeId, actorId, actorSnap?.EmployeId)) return null;
+        if ((await exceptions.GetAsync(demande.EmployeId, ct))?.ValideSesConges != true) return null;
+
+        var acteur = actorSnap?.EmployeId ?? demande.EmployeId;
+        if (demande.Statut == StatutDemande.EnAttente)
+            await _mediator.Send(new ValiderCongeSuperviseurCommand(demandeId, acteur, commentaire, SansEtapeRh: true), ct);
+        else if (demande.Statut == StatutDemande.EnAttenteRh)
+            await _mediator.Send(new ValiderCongeRhCommand(demandeId, acteur, commentaire), ct);
+        else
+            return null; // déjà décidée : message habituel
+        return NoContent();
+    }
+
     private async Task<IActionResult?> RefuserSaPropreDemandeAsync(Guid demandeId, Guid actorId, CancellationToken ct)
     {
         var demande = await _demandeRepo.GetByIdAsync(demandeId, ct);
@@ -929,6 +1013,13 @@ public record ModifierCongeRequest(DateTime DateDebut, DateTime? DateFin, string
 
 /// <summary>v111 — nouveau statut d'un congé validé ou suspendu.</summary>
 public record ChangerStatutCongeRequest(StatutDemande Statut, string? Commentaire);
+/// <summary>v194 — Exception aux règles de congés d'un collaborateur.</summary>
+public record ExceptionCongeRequest(bool SansPeriodesInterdites, bool SansQuota, bool ValideSesConges, string? Motif, string? Email = null);
+
+public record ExceptionCongeDto(
+    Guid EmployeId, string? Nom, string? Email,
+    bool SansPeriodesInterdites, bool SansQuota, bool ValideSesConges, string? Motif, DateTime UpdatedAt);
+
 public record UpdatePeriodesInterditesRequest(
     IReadOnlyList<int>? Mois,
     Guid? UpdatedBy = null,

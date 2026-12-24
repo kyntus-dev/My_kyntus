@@ -2,10 +2,12 @@
 
 namespace Conge.Application.Commands.ValiderConge;
 
+/// <param name="SansEtapeRh">v194 — Collaborateur qui valide lui-même ses congés : décision finale.</param>
 public record ValiderCongeSuperviseurCommand(
     Guid DemandeId,
     Guid SuperviseurId,
-    string? Commentaire = null
+    string? Commentaire = null,
+    bool SansEtapeRh = false
 ) : IRequest<bool>;
 
 public record ValiderCongeRhCommand(

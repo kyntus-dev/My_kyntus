@@ -123,6 +123,16 @@ export class CongeService {
     });
   }
 
+  /** v194 — Collaborateurs en exception aux règles de congés. */
+  getExceptionsConge(): Observable<ExceptionCongeDto[]> {
+    return this.http.get<ExceptionCongeDto[]>(`${this.base}/config/exceptions`);
+  }
+
+  /** v194 — Règle l'exception d'un collaborateur (aucune case cochée : supprimée). */
+  putExceptionConge(employeId: string, regle: ExceptionCongeRegle, email?: string): Observable<void> {
+    return this.http.put<void>(`${this.base}/config/exceptions/${employeId}`, { ...regle, email: email ?? null });
+  }
+
   getQuotasService(superviseurId: string): Observable<QuotaCongeServiceDto[]> {
     return this.http.get<QuotaCongeServiceDto[]>(
       `${this.base}/config/quotas-service?superviseurId=${superviseurId}`
@@ -181,4 +191,19 @@ export class CongeService {
   refuserConge(demandeId: string, req: RefuserCongeRequest): Observable<void> {
     return this.http.put<void>(`${this.base}/${demandeId}/refuser`, req);
   }
+}
+
+/** v194 — Exception aux règles de congés d'un collaborateur. */
+export interface ExceptionCongeRegle {
+  sansPeriodesInterdites: boolean;
+  sansQuota: boolean;
+  valideSesConges: boolean;
+  motif?: string | null;
+}
+
+export interface ExceptionCongeDto extends ExceptionCongeRegle {
+  employeId: string;
+  nom?: string | null;
+  email?: string | null;
+  updatedAt: string;
 }
