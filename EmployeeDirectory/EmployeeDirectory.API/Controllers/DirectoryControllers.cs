@@ -744,7 +744,7 @@ public class IamUserAccessController(IIamUserAccessService access) : ControllerB
                 return Refus("SELF_ACCESS", "Vous ne pouvez pas modifier vos propres droits.");
             var roleCible = await db.Employees.AsNoTracking().Where(e => e.Id == subjectId).Select(e => e.Role).FirstOrDefaultAsync(ct);
             if (string.Equals(PlatformAccessCatalog.NormalizeRole(roleCible ?? string.Empty), KyntusAdminClaims.AdminRole, StringComparison.OrdinalIgnoreCase))
-                return Refus("ADMIN_RESTRICTED", "Seul le Super Admin peut modifier les droits d'un administrateur.");
+                return Refus("ADMIN_RESTRICTED", "Les droits d'un administrateur ne sont pas modifiables avec votre compte.");
         }
         var refus = await IamCaller.GuardAsync(User, restrictions, (body.Changes ?? []).Select(c => (body.Role, c.Action)), ct);
         if (refus is not null) return refus;
@@ -920,8 +920,8 @@ public class IamController(IMediator mediator) : ControllerBase
         StatusCode(StatusCodes.Status403Forbidden, new
         {
             code = "SUPER_ADMIN_ONLY",
-            error = "Les droits par rôle sont réglés par le Super Admin.",
-            message = "Les droits par rôle sont réglés par le Super Admin.",
+            error = "Les droits par rôle ne sont pas modifiables avec votre compte.",
+            message = "Les droits par rôle ne sont pas modifiables avec votre compte.",
         });
 
     [HttpPost("evaluate")]

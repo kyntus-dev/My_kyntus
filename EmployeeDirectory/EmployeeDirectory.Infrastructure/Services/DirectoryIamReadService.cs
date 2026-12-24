@@ -54,8 +54,8 @@ public sealed class DirectoryIamReadService(
         AppliquerExceptions(cles, exceptions.Select(e => (e.Action, e.Accorde, (string?)null)));
 
     /// <summary>
-    /// v190 — Même règle, avec le périmètre du droit accordé au compte : la clé « action:Périmètre » s'ajoute aux
-    /// droits du rôle (qui ne perd rien) ; sans périmètre, « Self » comme avant.
+    /// v190/v191 — Même règle, avec le périmètre du droit accordé au compte : il remplace celui du rôle pour cette
+    /// action (« action:Périmètre » seule). Sans périmètre (droit enregistré avant v190) : « Self » ajouté, comme avant.
     /// </summary>
     public static IReadOnlyList<string> AppliquerExceptions(IReadOnlyList<string> cles, IEnumerable<(string Action, bool Accorde, string? Scope)> exceptions)
     {
@@ -69,9 +69,8 @@ public sealed class DirectoryIamReadService(
                     liste.Add(action + ":Self");
                 continue;
             }
-            var cle = action + ":" + IamScopes.Normaliser(scope);
-            if (!liste.Contains(cle, StringComparer.Ordinal))
-                liste.Add(cle);
+            liste.RemoveAll(k => k.StartsWith(action + ":", StringComparison.Ordinal));
+            liste.Add(action + ":" + IamScopes.Normaliser(scope));
         }
         foreach (var (action, _) in toutes.Where(e => !e.Accorde))
         {
@@ -98,15 +97,18 @@ public sealed class DirectoryIamReadService(
         return ligne;
     }
 
-    /// <summary>v190 — Périmètre d'un droit accordé au compte (null : pas accordé ; ancien droit sans périmètre : Self).</summary>
+    /// <summary>
+    /// Périmètre choisi pour un droit accordé au compte (null : pas accordé, ou droit enregistré avant v190 sans
+    /// périmètre, qui garde l'ancienne règle).
+    /// </summary>
     public async Task<string?> GetGrantScopeAsync(Guid subjectId, string action, CancellationToken ct = default)
     {
         var a = (action ?? string.Empty).Trim();
-        var ligne = await db.IamUserPermissions.AsNoTracking()
+        var scope = await db.IamUserPermissions.AsNoTracking()
             .Where(p => p.SubjectId == subjectId && p.Action == a && p.IsAllowed)
-            .Select(p => new { p.Scope })
+            .Select(p => p.Scope)
             .FirstOrDefaultAsync(ct);
-        return ligne is null ? null : IamScopes.Normaliser(ligne.Scope);
+        return string.IsNullOrWhiteSpace(scope) ? null : IamScopes.Normaliser(scope);
     }
 
     public async Task<bool> EvaluateAsync(Guid subjectId, string role, string action, string resourceType, string? resourceId, CancellationToken ct = default)

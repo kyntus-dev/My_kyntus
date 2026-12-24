@@ -36,6 +36,8 @@ public static class DependencyInjection
         // v109 : auteur des notifications (personne connectée qui déclenche l'action).
         services.AddSingleton<Planning.Infrastructure.Services.Notifications.AuteurNotificationsInterceptor>();
         services.AddScoped<IJournalActionsService, JournalActionsService>();
+        // v191 — Super Admin invisible pour les autres comptes.
+        services.AddScoped<ISuperAdminsConnus, SuperAdminsConnus>();
         // v87 : historique personnel des indicateurs de l'accueil.
         services.AddScoped<IAccueilIndicateursService, AccueilIndicateursService>();
         if (isTesting)

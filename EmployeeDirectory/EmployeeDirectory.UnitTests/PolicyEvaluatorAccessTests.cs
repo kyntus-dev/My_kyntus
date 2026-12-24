@@ -126,8 +126,36 @@ public class PolicyEvaluatorAccessTests
         var cles = EmployeeDirectory.Infrastructure.Services.DirectoryIamReadService.AppliquerExceptions(
             ["presences.View:Cellule", "planning.self.View:Self"],
             [("presences.View", true, "Global"), ("presences.export.View", true, "Pole"), ("planning.self.View", true, (string?)null), ("conges.equipe.View", true, "nimporte")]);
-        // Le rôle garde ses clés ; l'ajout porte son périmètre ; sans périmètre : Self comme avant ; inconnu : Self.
-        Assert.Equal(new[] { "presences.View:Cellule", "planning.self.View:Self", "presences.View:Global", "presences.export.View:Pole", "conges.equipe.View:Self" }, cles);
+        // v191 : le périmètre du compte remplace celui du rôle ; sans périmètre : Self ajouté comme avant ; inconnu : Self.
+        Assert.Equal(new[] { "planning.self.View:Self", "presences.View:Global", "presences.export.View:Pole", "conges.equipe.View:Self" }, cles);
+    }
+
+    [Fact]
+    public async Task V191_perimetre_du_compte_remplace_celui_du_role()
+    {
+        var nadia = Guid.NewGuid();
+        var cellule = Guid.NewGuid().ToString();
+        var catalog = new FakeCatalog(("RH", "conges.validation.Validate", "Global"));
+        var overrides = new FakeOverrides((nadia, "conges.validation.Validate", true));
+        var portees = new FakeScopes((nadia, "conges.validation.Validate", "Cellule"));
+        var evaluator = new PolicyEvaluator(catalog, new CelluleRebac(nadia, cellule), NullLogger<PolicyEvaluator>.Instance, overrides, grantScopes: portees);
+
+        // Rôle RH : toute l'entreprise ; pour ce compte : sa cellule seulement.
+        Assert.True((await evaluator.EvaluateAsync(new PolicyRequest(nadia, "RH", "conges.validation.Validate", "cellule", cellule))).Allowed);
+        Assert.False((await evaluator.EvaluateAsync(new PolicyRequest(nadia, "RH", "conges.validation.Validate", "cellule", Guid.NewGuid().ToString()))).Allowed);
+        // Un autre RH garde toute l'entreprise.
+        Assert.True((await evaluator.EvaluateAsync(new PolicyRequest(Guid.NewGuid(), "RH", "conges.validation.Validate", "cellule", Guid.NewGuid().ToString()))).Allowed);
+    }
+
+    [Fact]
+    public async Task V191_retrait_de_compte_l_emporte_sur_le_role()
+    {
+        var omar = Guid.NewGuid();
+        var catalog = new FakeCatalog(("Superviseur", "planning.publish.Validate", "Global"), ("Superviseur", "planning.publish.View", "Global"));
+        var overrides = new FakeOverrides((omar, "planning.publish.Validate", false));
+        var evaluator = new PolicyEvaluator(catalog, new DenyRebac(), NullLogger<PolicyEvaluator>.Instance, overrides, grantScopes: new FakeScopes());
+        Assert.False((await evaluator.EvaluateAsync(new PolicyRequest(omar, "Superviseur", "planning.publish.Validate", "platform"))).Allowed);
+        Assert.True((await evaluator.EvaluateAsync(new PolicyRequest(omar, "Superviseur", "planning.publish.View", "platform"))).Allowed);
     }
 
     [Fact]

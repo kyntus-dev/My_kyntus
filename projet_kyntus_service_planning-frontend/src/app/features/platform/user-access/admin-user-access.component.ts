@@ -30,8 +30,8 @@ import {
   basculerConfigurer,
   changementsCompte,
   choisirNiveau,
+  choisirPortee,
   configurable,
-  configurerDuRole,
   configurerOuvert,
   niveauCompte,
   niveauPossible,
@@ -208,14 +208,15 @@ export class AdminUserAccessComponent implements OnInit {
 
   titreNiveau(e: UserAccessScreenDto, n: Niveau): string {
     const r = niveauRole(e);
-    if (!niveauPossible(e, n)) return `Donné par le rôle ${this.acces()?.role} (${this.libelleNiveau[r]}) : le compte le garde.`;
-    if (n === r) return `${this.libelleNiveau[n]} — droits du rôle`;
-    return `${this.libelleNiveau[n]} — ajouté à ce compte`;
+    if (n === r) return `${this.libelleNiveau[n]} — niveau du rôle ${this.acces()?.role}`;
+    const ordre: readonly Niveau[] = ['Aucun', 'View', 'Act', 'Validate'];
+    const sens = ordre.indexOf(n) < ordre.indexOf(r) ? 'retiré à' : 'ajouté à';
+    return `${this.libelleNiveau[n]} — ${sens} ce compte (rôle : ${this.libelleNiveau[r]})`;
   }
 
   choisirNiveau(e: UserAccessScreenDto, n: Niveau): void {
-    if (this.lectureSeule() || n === this.niveau(e)) return;
-    this.etats.set(choisirNiveau(e, this.etats(), n));
+    if (this.lectureSeule() || n === this.niveau(e) || !niveauPossible(e, n)) return;
+    this.etats.set(choisirNiveau(e, this.etats(), n, this.portee(e)));
   }
 
   configurable(e: UserAccessScreenDto): boolean {
@@ -226,16 +227,16 @@ export class AdminUserAccessComponent implements OnInit {
     return !!this.acces()?.admin || configurerOuvert(e, this.etats());
   }
 
+  /** « Configurer » donné par le rôle (on peut le retirer au compte). */
   configurerDuRole(e: UserAccessScreenDto): boolean {
-    return configurerDuRole(e) && this.etat(e, 'Configure') !== 'retire';
+    return !!this.verbe(e, 'Configure')?.role;
   }
 
   basculerConfigurer(e: UserAccessScreenDto): void {
-    if (this.lectureSeule() || this.configurerDuRole(e)) return;
-    this.etats.set(basculerConfigurer(e, this.etats()));
+    if (this.lectureSeule()) return;
+    this.etats.set(basculerConfigurer(e, this.etats(), this.portee(e)));
   }
 
-  /** Le périmètre se règle dès qu'un droit est ajouté à la rubrique. */
   aAjout(e: UserAccessScreenDto): boolean {
     return aAjout(e, this.etats());
   }
@@ -249,11 +250,13 @@ export class AdminUserAccessComponent implements OnInit {
     return p ? (this.libellePerimetre[p] ?? p) : '';
   }
 
+  /** v191 — Le périmètre s'applique à tous les droits ouverts de la rubrique pour ce compte. */
   choisirPortee(e: UserAccessScreenDto, p: PlatformScope): void {
     if (this.lectureSeule()) return;
     const m = new Map(this.portees());
     m.set(e.id, p);
     this.portees.set(m);
+    this.etats.set(choisirPortee(e, this.etats(), p));
   }
 
   modifieRubrique(e: UserAccessScreenDto): boolean {

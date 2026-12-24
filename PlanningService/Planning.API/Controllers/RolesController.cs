@@ -49,8 +49,8 @@ public class RolesController(IMediator mediator, IRoleService roles) : Controlle
             return StatusCode(StatusCodes.Status403Forbidden, new
             {
                 code = "SUPER_ADMIN_ONLY",
-                error = "Les rôles sont gérés par le Super Admin.",
-                message = "Les rôles sont gérés par le Super Admin.",
+                error = "Les rôles ne sont pas modifiables avec votre compte.",
+                message = "Les rôles ne sont pas modifiables avec votre compte.",
             });
         try
         {

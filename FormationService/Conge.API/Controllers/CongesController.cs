@@ -107,7 +107,10 @@ public class CongesController : ControllerBase
         }
 
         // v166 : Admin → toutes les demandes ; RH → file RH ; sinon le périmètre du responsable (rôle lu dans le jeton).
-        var result = await _mediator.Send(new GetDemandesByManagerQuery(managerId, ToutVoir: IsAdmin(), EstRh: IsRh()), ct);
+        // v191 : « Valider les congés › Valider » au périmètre « Toute l'entreprise » (hors RH, qui garde sa file) :
+        // toutes les demandes, comme l'Admin.
+        var toutVoir = IsAdmin() || (!IsRh() && await PorteeEntrepriseAsync("conges.validation.Validate", ct));
+        var result = await _mediator.Send(new GetDemandesByManagerQuery(managerId, ToutVoir: toutVoir, EstRh: IsRh()), ct);
         return Ok(result);
     }
 
@@ -125,6 +128,9 @@ public class CongesController : ControllerBase
         var year = annee is >= 2000 and <= 2100 ? annee.Value : DateTime.UtcNow.Year;
 
         if (IsPrivilegedHrOrAdmin())
+            return Ok(await _mediator.Send(new GetCongesEquipeQuery(year, null, "Toute l'entreprise"), ct));
+        // v191 : « Congés de l'équipe » au périmètre « Toute l'entreprise » (rôle ou compte) : tout le monde.
+        if (await PorteeEntrepriseAsync("conges.equipe.View", ct))
             return Ok(await _mediator.Send(new GetCongesEquipeQuery(year, null, "Toute l'entreprise"), ct));
 
         var role = User.GetAuthRole();
@@ -233,9 +239,11 @@ public class CongesController : ControllerBase
 
     /// <summary>GET /api/conges/rh/pending-count — Demandes RH en attente (dashboard)</summary>
     [HttpGet("rh/pending-count")]
-    [Authorize(Roles = "Admin,RH")]
     public async Task<IActionResult> GetPendingRhCount(CancellationToken ct)
     {
+        // v191 : comme l'étape RH (Admin, RH ou validation à « Toute l'entreprise »).
+        if (!await PeutEtapeRhAsync(ct))
+            return Forbid();
         var count = await _mediator.Send(new GetPendingCongesRhCountQuery(), ct);
         return Ok(new { count });
     }
@@ -458,7 +466,7 @@ public class CongesController : ControllerBase
 
     /// <summary>PUT /api/conges/{id}/valider-rh</summary>
     [HttpPut("{id:guid}/valider-rh")]
-    [Authorize(Roles = "Admin,RH")]
+    // v191 : plus de liste de rôles figée — Admin, RH ou « Valider les congés › Valider » à « Toute l'entreprise ».
     public async Task<IActionResult> ValiderRh(
         Guid id,
         [FromBody] ValiderCongeRequest? request,
@@ -471,6 +479,8 @@ public class CongesController : ControllerBase
         var iam = await EnsureLeaveValidationIamAsync(ct);
         if (iam is not null)
             return iam;
+        if (!await PeutEtapeRhAsync(ct))
+            return Forbid();
 
         if (!IsAdmin())
         {
@@ -517,7 +527,7 @@ public class CongesController : ControllerBase
                     return forbidden;
             }
         }
-        else if (demande.Statut == StatutDemande.EnAttenteRh && !IsPrivilegedHrOrAdmin())
+        else if (demande.Statut == StatutDemande.EnAttenteRh && !await PeutEtapeRhAsync(ct))
         {
             return Forbid();
         }
@@ -735,6 +745,21 @@ public class CongesController : ControllerBase
     private async Task<bool> DroitAccordeAsync(string action, CancellationToken ct) =>
         (await _policy.EvaluateAsync(new PolicyRequest(RequireActorId() ?? Guid.Empty, User.GetAuthRole() ?? "", action, "platform"), ct)).Allowed;
 
+    /// <summary>
+    /// v191 — Droit accordé au périmètre « Toute l'entreprise » (rôle ou compte) : il vaut pour n'importe quel
+    /// collaborateur (un identifiant quelconque n'est couvert que par ce périmètre). Admin et RH l'ont par défaut.
+    /// </summary>
+    private async Task<bool> PorteeEntrepriseAsync(string action, CancellationToken ct) =>
+        (await _policy.EvaluateAsync(new PolicyRequest(
+            RequireActorId() ?? Guid.Empty, User.GetAuthRole() ?? "", action, "employee", Guid.NewGuid().ToString()), ct)).Allowed;
+
+    /// <summary>
+    /// v191 — Étape RH du circuit (demandes « en attente RH ») : Admin, RH, ou « Valider les congés › Valider » au
+    /// périmètre « Toute l'entreprise » (par défaut : Admin et RH seulement, rien ne change à l'installation).
+    /// </summary>
+    private async Task<bool> PeutEtapeRhAsync(CancellationToken ct) =>
+        IsPrivilegedHrOrAdmin() || await PorteeEntrepriseAsync("conges.validation.Validate", ct);
+
     private async Task<IActionResult?> EnsureLeaveValidationIamAsync(CancellationToken ct)
     {
         var role = User.GetAuthRole() ?? "";
@@ -872,6 +897,10 @@ public class CongesController : ControllerBase
         var demande = await _demandeRepo.GetByIdAsync(demandeId, ct);
         if (demande is null)
             return NotFound();
+
+        // v191 — Validation accordée au périmètre « Toute l'entreprise » : toute demande.
+        if (await PorteeEntrepriseAsync("conges.validation.Validate", ct))
+            return null;
 
         if (_rebac is null)
             return Forbid();

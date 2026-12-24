@@ -42,7 +42,7 @@ describe('aperçu du menu par rôle', () => {
     expect(groupe('Pilote', sansFil, 'communication')).toBeUndefined();
   });
 
-  it('un écran que le serveur réserve à d’autres rôles reste masqué, même accordé', () => {
+  it('un écran accordé s’ouvre (v191 : plus de liste réservée hors gestion des droits)', () => {
     // Cas signalé : régimes, accès heure de sortie, validation et historique des congés accordés
     // à un rôle que les API refusent.
     const cles = [...defauts('Ingénieur'), 'pointage.equipe.View:Self', 'pointage.regimes.View:Self',
@@ -50,14 +50,17 @@ describe('aperçu du menu par rôle', () => {
       'pointage.correspondances.View:Self'];
     // v67 : « Heure de sortie » n'est jamais donnée par un rôle (Super Admin, compte par compte).
     // v152 : « Pointages de l'équipe » et « Régimes horaires » accordés s'ouvrent réellement (le serveur
-    // accepte la rubrique accordée) ; « Correspondance pointeuses » reste réservée par le serveur.
+    // accepte la rubrique accordée) ; v191 : « Correspondance pointeuses » aussi.
     const pointage = groupe('Ingénieur', cles, 'pointage')!.entrees;
     expect(pointage[0]).toBe('Mon suivi');
     expect(pointage).not.toContain('Heure de sortie');
-    expect(pointage).not.toContain('Correspondance pointeuses');
+    expect(pointage).toContain('Correspondance pointeuses');
     expect(pointage.length).toBeGreaterThan(1);
     // v67 : « Historique des congés » accordé s'ouvre réellement (le serveur ne le réserve plus à Admin / RH).
-    expect(groupe('Ingénieur', cles, 'conges')!.entrees).toEqual(['Mes congés', 'Congés de ma cellule', 'Historique des congés']);
+    // v191 : « Valider les congés » accordé s'ouvre aussi (plus de liste réservée par le serveur).
+    const conges = groupe('Ingénieur', cles, 'conges')!.entrees;
+    expect(conges).toEqual(expect.arrayContaining(['Mes congés', 'Congés de ma cellule', 'Historique des congés']));
+    expect(conges.length).toBe(4);
     // Admin (joker) : « Mes évaluations » CQ est réservé aux pilotes par le service Qualité.
     expect(groupe('Admin', ['*:Global'], 'controle-qualite')!.entrees).not.toContain('Mes évaluations');
   });

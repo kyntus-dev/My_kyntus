@@ -138,6 +138,7 @@
 .ar-perimetre:disabled { opacity: 0.45; }
 
 .ar-jauge.ajout { background: var(--success); }
+.ar-jauge.retrait { background: var(--danger); }
 
 .ua-pills { display: grid; grid-template-columns: repeat(4, 104px); gap: 6px; }
 

@@ -41,7 +41,7 @@ public interface ISubjectPermissionOverrides
 
 /// <summary>
 /// v190 — Périmètre d'un droit accordé à un compte (« Accès par compte ») : Global, Pole, Cellule, Service,
-/// Subtree ou Self. null : pas de droit accordé, ou ancien droit sans périmètre (= Self).
+/// Subtree ou Self. null : pas de droit accordé, ou droit enregistré avant v190 sans périmètre (ancienne règle).
 /// </summary>
 public interface ISubjectPermissionScopes
 {

@@ -19,7 +19,7 @@ async function auth(req, res, next) {
           ? {
               code: "ADMIN_RESTRICTED",
               action: retiree,
-              message: "Cette fonctionnalité vous a été retirée par le Super Admin.",
+              message: "Cette fonctionnalité vous a été retirée.",
             }
           : {
               code: "ACCESS_REVOKED",

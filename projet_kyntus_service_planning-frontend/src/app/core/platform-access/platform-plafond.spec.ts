@@ -18,14 +18,17 @@ describe('rôles acceptés par le serveur', () => {
     expect(plafondAutorise(e('pointage.regimes'), 'Ingénieur', 'View')).toBe(true);
     expect(plafondAutorise(e('pointage.regimes'), 'RH', 'View')).toBe(true);
     expect(plafondAutorise(e('pointage.regimes'), 'RH', 'Configure')).toBe(true);
-    // Toujours réservés par le serveur : Accès par rôle / par compte, Rôles, synchronisation des pointeuses.
+    // Toujours réservés : Accès par rôle et Rôles (gestion des droits).
     expect(plafondAutorise(e('admin.access'), 'RH', 'Configure')).toBe(false);
     expect(plafondAutorise(e('admin.roles'), 'RH', 'Act')).toBe(false);
-    expect(plafondAutorise(e('pointage.correspondances'), 'Superviseur', 'View')).toBe(false);
+    // v191 : plus de liste réservée pour les pointeuses, les congés, la formation et le contrôle qualité.
+    for (const id of ['pointage.correspondances', 'conges.equipe', 'conges.validation', 'formation.planification',
+      'formation.suivi-initiale', 'cq.evaluations', 'cq.coaching', 'cq.self', 'cq.parametres', 'cq.admin']) {
+      expect(plafondAutorise(e(id), 'Ingénieur', 'View'), id).toBe(true);
+    }
     // v67 : « Heure de sortie » n'est plus une rubrique (Super Admin, compte par compte).
     expect(e('pointage.acces-sortie')).toBeUndefined();
     expect(e('pointage.heure-sortie')).toBeUndefined();
-    expect(plafondAutorise(e('conges.validation'), 'Pilote', 'View')).toBe(false);
     // v67 : l'historique des congés accordé à un superviseur s'ouvre réellement.
     expect(plafondAutorise(e('conges.history'), 'Superviseur', 'View')).toBe(true);
     expect(plafondAutorise(e('pointage.equipe'), 'Coach', 'View')).toBe(true);

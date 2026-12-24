@@ -4,14 +4,16 @@ import {
   basculerConfigurer,
   changementsCompte,
   choisirNiveau,
+  choisirPortee,
+  configurerOuvert,
   niveauCompte,
-  niveauPossible,
   niveauRole,
   porteesDepuis,
 } from './compte-niveau.util';
 import { etatsDepuis } from './user-access.util';
 
-const ecran = (verbs: Partial<Record<'View' | 'Act' | 'Validate' | 'Configure', { role: boolean; exception?: boolean | null; scope?: string; roleScope?: string }>>): UserAccessScreenDto => ({
+type V = { role: boolean; exception?: boolean | null; scope?: string; roleScope?: string };
+const ecran = (verbs: Partial<Record<'View' | 'Act' | 'Validate' | 'Configure', V>>): UserAccessScreenDto => ({
   id: 'conges.validation',
   label: 'Validation des congés',
   module: 'Congés',
@@ -25,55 +27,62 @@ const ecran = (verbs: Partial<Record<'View' | 'Act' | 'Validate' | 'Configure', 
   })),
 });
 
-describe('v190 — Accès par compte : mêmes réglages que par rôle', () => {
-  it('le compte garde le niveau du rôle : un niveau plus bas n’est pas proposé', () => {
+describe('v190/v191 — Accès par compte : mêmes réglages que par rôle, ajout et retrait', () => {
+  it('monter à « Valider » ajoute Modifier et Valider, Consulter reste celui du rôle', () => {
     const e = ecran({ View: { role: true }, Act: { role: false }, Validate: { role: false } });
-    expect(niveauRole(e)).toBe('View');
-    expect(niveauPossible(e, 'Aucun')).toBe(false);
-    const m = choisirNiveau(e, etatsDepuis([e]), 'Aucun');
-    expect(niveauCompte(e, m)).toBe('View');
-  });
-
-  it('monter à « Valider » ajoute Modifier et Valider au compte, pas Consulter (déjà du rôle)', () => {
-    const e = ecran({ View: { role: true }, Act: { role: false }, Validate: { role: false } });
-    const m = choisirNiveau(e, etatsDepuis([e]), 'Validate');
+    const m = choisirNiveau(e, etatsDepuis([e]), 'Validate', 'Pole');
     expect(m.get('conges.validation.View')).toBe('herite');
     expect(m.get('conges.validation.Act')).toBe('accorde');
     expect(m.get('conges.validation.Validate')).toBe('accorde');
     expect(niveauCompte(e, m)).toBe('Validate');
-    // Redescendre au niveau du rôle retire seulement les ajouts.
-    const r = choisirNiveau(e, m, 'View');
+    const r = choisirNiveau(e, m, 'View', 'Pole');
     expect([...r.values()].every((x) => x === 'herite')).toBe(true);
   });
 
-  it('un retrait déjà enregistré reste, et choisir le niveau du rôle le lève', () => {
-    const e = ecran({ View: { role: true }, Act: { role: true, exception: false } });
-    const etats = etatsDepuis([e]);
-    expect(niveauCompte(e, etats)).toBe('View');
-    const m = choisirNiveau(e, etats, 'Act');
-    expect(m.get('conges.validation.Act')).toBe('herite');
+  it('v191 — baisser sous le rôle retire les droits au compte', () => {
+    const e = ecran({ View: { role: true }, Act: { role: true }, Configure: { role: true } });
+    expect(niveauRole(e)).toBe('Act');
+    const m = choisirNiveau(e, etatsDepuis([e]), 'View', 'Pole');
+    expect(m.get('conges.validation.Act')).toBe('retire');
+    expect(m.get('conges.validation.View')).toBe('herite');
+    const aucun = choisirNiveau(e, etatsDepuis([e]), 'Aucun', 'Pole');
+    expect(aucun.get('conges.validation.View')).toBe('retire');
+    expect(aucun.get('conges.validation.Configure')).toBe('retire');
+    expect(niveauCompte(e, aucun)).toBe('Aucun');
   });
 
-  it('« Configurer » ajouté ouvre aussi Consulter ; donné par le rôle, on n’y touche pas', () => {
-    const e = ecran({ View: { role: false }, Configure: { role: false } });
-    const m = basculerConfigurer(e, etatsDepuis([e]));
-    expect(m.get('conges.validation.Configure')).toBe('accorde');
+  it('v191 — « Configurer » du rôle se retire et se rétablit', () => {
+    const e = ecran({ View: { role: true }, Configure: { role: true } });
+    const off = basculerConfigurer(e, etatsDepuis([e]), 'Pole');
+    expect(off.get('conges.validation.Configure')).toBe('retire');
+    expect(configurerOuvert(e, off)).toBe(false);
+    expect(basculerConfigurer(e, off, 'Pole').get('conges.validation.Configure')).toBe('herite');
+    // Ajouté (pas dans le rôle) : ouvre aussi Consulter.
+    const sans = ecran({ View: { role: false }, Configure: { role: false } });
+    const on = basculerConfigurer(sans, etatsDepuis([sans]), 'Self');
+    expect(on.get('conges.validation.View')).toBe('accorde');
+  });
+
+  it('v191 — changer le périmètre d’un droit du rôle le règle pour ce compte ; revenir à celui du rôle l’efface', () => {
+    const e = ecran({ View: { role: true, roleScope: 'Global' }, Act: { role: false } });
+    const m = choisirPortee(e, etatsDepuis([e]), 'Cellule');
     expect(m.get('conges.validation.View')).toBe('accorde');
-    const duRole = ecran({ View: { role: true }, Configure: { role: true } });
-    expect(basculerConfigurer(duRole, etatsDepuis([duRole])).get('conges.validation.Configure')).toBe('herite');
+    expect(m.get('conges.validation.Act')).toBe('herite');
+    expect(choisirPortee(e, m, 'Global').get('conges.validation.View')).toBe('herite');
   });
 
-  it('le périmètre part de celui enregistré, sinon de celui du rôle, sinon « Soi-même »', () => {
-    expect(porteesDepuis([ecran({ View: { role: false, exception: true, scope: 'Cellule' } })]).get('conges.validation')).toBe('Cellule');
+  it('périmètre affiché : réglé pour le compte, sinon rôle, sinon ajout, sinon « Soi-même »', () => {
+    expect(porteesDepuis([ecran({ View: { role: true, exception: true, scope: 'Cellule', roleScope: 'Global' } })]).get('conges.validation')).toBe('Cellule');
     expect(porteesDepuis([ecran({ View: { role: true, roleScope: 'Global' } })]).get('conges.validation')).toBe('Global');
+    expect(porteesDepuis([ecran({ View: { role: false, exception: true, scope: 'Service' } })]).get('conges.validation')).toBe('Service');
     expect(porteesDepuis([ecran({ View: { role: false } })]).get('conges.validation')).toBe('Self');
   });
 
-  it('les changements portent le périmètre des ajouts, et un changement de périmètre seul est envoyé', () => {
+  it('les changements portent le périmètre des droits accordés', () => {
     const e = ecran({ View: { role: false, exception: true, scope: 'Self' }, Act: { role: false } });
     const initial = etatsDepuis([e]);
     const p0 = porteesDepuis([e]);
-    const courant = choisirNiveau(e, initial, 'Act');
+    const courant = choisirPortee(e, choisirNiveau(e, initial, 'Act', 'Self'), 'Pole');
     const p1 = new Map(p0).set('conges.validation', 'Pole');
     expect(changementsCompte([e], initial, courant, p0, p1)).toEqual([
       { action: 'conges.validation.Act', etat: 'accorde', scope: 'Pole' },

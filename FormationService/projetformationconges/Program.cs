@@ -60,26 +60,34 @@ builder.Services.AddHostedService<Formation.Infrastructure.Services.CatalogDeadl
 builder.Services.AddKyntusJwtAuthentication(builder.Configuration);
 builder.Services.AddAuthorization(options =>
 {
+    // v191 — Rôles historiques, ou rubrique accordée dans « Accès par rôle » / « Accès par compte » (additif).
+    static Microsoft.AspNetCore.Http.HttpContext? HttpDe(Microsoft.AspNetCore.Authorization.AuthorizationHandlerContext ctx) =>
+        ctx.Resource as Microsoft.AspNetCore.Http.HttpContext
+        ?? (ctx.Resource as Microsoft.AspNetCore.Mvc.Filters.AuthorizationFilterContext)?.HttpContext;
     options.AddPolicy("CanPlanContinue", policy =>
-        policy.RequireAssertion(ctx =>
+        policy.RequireAssertion(async ctx =>
         {
             var role = ctx.User.GetAuthRole();
-            if (string.IsNullOrWhiteSpace(role)) return false;
-            return role.Equals("Admin", StringComparison.OrdinalIgnoreCase)
-                || role.Equals("RH", StringComparison.OrdinalIgnoreCase)
-                || KyntusRoleNames.IsChefDeProjet(role)
-                || KyntusRoleNames.IsSuperviseur(role)
-                || KyntusRoleNames.IsQualiticien(role);
+            if (!string.IsNullOrWhiteSpace(role)
+                && (role.Equals("Admin", StringComparison.OrdinalIgnoreCase)
+                    || role.Equals("RH", StringComparison.OrdinalIgnoreCase)
+                    || KyntusRoleNames.IsChefDeProjet(role)
+                    || KyntusRoleNames.IsSuperviseur(role)
+                    || KyntusRoleNames.IsQualiticien(role)))
+                return true;
+            return await Kyntus.Iam.DroitsAccordes.RubriqueAccordeeAsync(HttpDe(ctx), "formation.planification");
         }));
     options.AddPolicy("CanRecordInitialQuiz", policy =>
-        policy.RequireAssertion(ctx =>
+        policy.RequireAssertion(async ctx =>
         {
             var role = ctx.User.GetAuthRole();
-            if (string.IsNullOrWhiteSpace(role)) return false;
-            return role.Equals("Admin", StringComparison.OrdinalIgnoreCase)
-                || role.Equals("Formateur", StringComparison.OrdinalIgnoreCase)
-                || role.Equals("Equipe_Formation", StringComparison.OrdinalIgnoreCase)
-                || role.Equals("Equipe formation", StringComparison.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(role)
+                && (role.Equals("Admin", StringComparison.OrdinalIgnoreCase)
+                    || role.Equals("Formateur", StringComparison.OrdinalIgnoreCase)
+                    || role.Equals("Equipe_Formation", StringComparison.OrdinalIgnoreCase)
+                    || role.Equals("Equipe formation", StringComparison.OrdinalIgnoreCase)))
+                return true;
+            return await Kyntus.Iam.DroitsAccordes.RubriqueAccordeeAsync(HttpDe(ctx), "formation.suivi-initiale");
         }));
 });
 

@@ -23,7 +23,7 @@ public sealed class PolicyEvaluator(
             {
                 var restrictions = await adminRestrictions.GetAsync(request.SubjectId, ct);
                 if (restrictions.IsDenied(action))
-                    return new PolicyDecision(false, "Retiré par le Super Admin");
+                    return new PolicyDecision(false, "Fonctionnalité retirée");
             }
             return new PolicyDecision(true);
         }
@@ -43,15 +43,18 @@ public sealed class PolicyEvaluator(
                 && parts.Value.Verb != "View"
                 && await overrides.GetOverrideAsync(request.SubjectId, parts.Value.Screen + ".View", ct) == false)
                 return new PolicyDecision(false, "Écran retiré pour ce compte");
+            // v191 — Droit réglé pour le compte avec un périmètre (Accès par compte) : ce périmètre fait foi pour
+            // cette action, à la place de celui du rôle (ni plus, ni moins).
+            if (exception == true && grantScopes is not null
+                && await grantScopes.GetGrantScopeAsync(request.SubjectId, action, ct) is { } porteeCompte)
+            {
+                return await CouvreAsync(IamScopes.Normaliser(porteeCompte), request, ct)
+                    ? new PolicyDecision(true)
+                    : new PolicyDecision(false, "Hors du périmètre accordé à ce compte");
+            }
             if (exception == true
                 && (string.IsNullOrWhiteSpace(request.ResourceId)
                     || (Guid.TryParse(request.ResourceId, out var own) && own == request.SubjectId)))
-                return new PolicyDecision(true);
-            // v190 — Droit accordé au compte avec un périmètre (Accès par compte) : il couvre les ressources de
-            // ce périmètre, comme un droit de rôle. Le rôle reste vérifié ensuite (il ne perd rien).
-            if (exception == true && grantScopes is not null
-                && await grantScopes.GetGrantScopeAsync(request.SubjectId, action, ct) is { } porteeCompte
-                && await CouvreAsync(IamScopes.Normaliser(porteeCompte), request, ct))
                 return new PolicyDecision(true);
         }
 

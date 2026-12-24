@@ -86,7 +86,7 @@ public sealed class DirectoryHttpPolicyEvaluator(HttpClient http, IServiceProvid
             var restrictions = services.GetService<IAdminRestrictionProvider>();
             if (restrictions is not null && request.SubjectId != Guid.Empty
                 && (await restrictions.GetAsync(request.SubjectId, ct)).IsDenied(request.Action.Trim()))
-                return new PolicyDecision(false, "Retiré par le Super Admin");
+                return new PolicyDecision(false, "Fonctionnalité retirée");
             return new PolicyDecision(true);
         }
 

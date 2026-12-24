@@ -31,6 +31,8 @@ public class DroitsAccordesTests
     [InlineData("GET", "/api/users/export", "admin.users.View")]                 // Exporter suit Consulter
     [InlineData("GET", "/api/planning/app-guides", "aide.guides.View")]
     [InlineData("POST", "/api/planning/app-guides", "aide.guides.Configure")]
+    [InlineData("POST", "/api/planning/pointage/synchroniser", "pointage.correspondances.Act")]   // v191
+    [InlineData("GET", "/api/planning/pointage/etat", "pointage.correspondances.View")]           // v191
     public void Une_API_est_ouverte_par_sa_rubrique(string methode, string chemin, string cle)
         => Assert.Equal(new[] { cle }, DroitsAccordes.ClesPour(methode, chemin));
 
@@ -40,7 +42,6 @@ public class DroitsAccordesTests
     [InlineData("POST", "/api/roles")]                           // Rôles
     [InlineData("GET", "/api/reclamation/12")]                   // réclamation par numéro : contrôle propre
     [InlineData("GET", "/api/reclamation/historique")]
-    [InlineData("POST", "/api/planning/pointage/synchroniser")]  // pointeuses : liste écrite en dur conservée
     [InlineData("GET", "/api/planning/app-guides/mine")]         // pour tous
     public void Ces_API_ne_s_ouvrent_jamais_par_un_droit_accorde(string methode, string chemin)
         => Assert.Empty(DroitsAccordes.ClesPour(methode, chemin));
@@ -82,9 +83,27 @@ public class DroitsAccordesTests
     public async Task Acces_par_role_accorde_a_RH_reste_refuse()
         => Assert.False((await Essai("RH", "PUT", "/api/iam/permissions", new[] { "Admin" }, "admin.access.Configure")).Ok);
 
+    // v191 — Plus de liste réservée : « Correspondance pointeuses › Modifier » ouvre la synchronisation, et
+    // « Pointages de l'équipe » (plus large, donné aux encadrants) ne l'ouvre pas.
     [Fact]
-    public async Task Synchronisation_des_pointeuses_garde_sa_liste()
-        => Assert.False((await Essai("Coach", "POST", "/api/planning/pointage/synchroniser", new[] { "Admin" }, "pointage.correspondances.Act")).Ok);
+    public async Task Synchronisation_des_pointeuses_par_la_rubrique_correspondances()
+    {
+        Assert.True((await Essai("Coach", "POST", "/api/planning/pointage/synchroniser", new[] { "Admin" }, "pointage.correspondances.Act")).Ok);
+        Assert.False((await Essai("Coach", "POST", "/api/planning/pointage/synchroniser", new[] { "Admin" }, "pointage.correspondances.View")).Ok);
+        Assert.False((await Essai("Superviseur", "GET", "/api/planning/pointage/etat", new[] { "Admin", "RH" }, "pointage.equipe.View")).Ok);
+    }
+
+    [Theory]
+    [InlineData("GET", "formation.planification.View", true)]
+    [InlineData("GET", "formation.planification.Act", true)]
+    [InlineData("POST", "formation.planification.View", false)]
+    [InlineData("POST", "formation.planification.Act", true)]
+    [InlineData("GET", "formation.self.View", false)]
+    public async Task V191_rubrique_accordee_pour_une_politique_en_code(string methode, string droit, bool attendu)
+    {
+        var (_, http, _) = Contexte("Formateur", methode, "/api/formations/catalog", [droit]);
+        Assert.Equal(attendu, await DroitsAccordes.RubriqueAccordeeAsync(http, "formation.planification"));
+    }
 
     // ── [RolesKyntus] : même règle ─────────────────────────────────────────────────────────────────
 

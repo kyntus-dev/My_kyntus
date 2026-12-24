@@ -191,7 +191,7 @@ public class UsersController(
         }
         if (!cibleAdmin)
             return null;
-        const string message = "Les comptes administrateurs sont gérés par le Super Admin : action impossible pour un administrateur restreint.";
+        const string message = "Les comptes administrateurs ne sont pas modifiables avec votre compte.";
         return StatusCode(StatusCodes.Status403Forbidden, new { code = "ADMIN_RESTRICTED", error = message, message });
     }
 
@@ -219,8 +219,21 @@ public class UsersController(
             // AuthService indisponible : il refusera de toute façon de modifier le compte Super Admin.
             return null;
         }
-        const string message = "Compte Super Admin : seul le Super Admin peut le modifier, le réinitialiser ou le désactiver.";
-        return StatusCode(StatusCodes.Status403Forbidden, new { code = "SUPER_ADMIN_PROTECTED", error = message, message });
+        // v191 — Super Admin invisible : pour les autres comptes, ce compte n'existe pas.
+        return NotFound(new { message = $"Utilisateur {cibleId} introuvable." });
+    }
+
+    /// <summary>v191 — Le Super Admin n'apparaît dans les listes que pour lui-même.</summary>
+    private async Task<List<UserDto>> SansSuperAdminAsync(IEnumerable<UserDto> users, CancellationToken ct)
+    {
+        var liste = users.ToList();
+        if (KyntusAdminClaims.IsSuperAdmin(User) || liste.Count == 0)
+            return liste;
+        var connus = HttpContext.RequestServices.GetService<ISuperAdminsConnus>();
+        if (connus is null)
+            return liste;
+        var (ids, _) = await connus.GetAsync(ct);
+        return ids.Count == 0 ? liste : liste.Where(u => !ids.Contains(u.Id)).ToList();
     }
 
     private sealed record EstSuperAdminReponse(bool SuperAdmin);
@@ -281,13 +294,13 @@ public class UsersController(
             if (authUserId is not > 0)
                 return Unauthorized();
 
-            return Ok(await userService.GetUsersForSupervisorAsync(
+            return Ok(await SansSuperAdminAsync(await userService.GetUsersForSupervisorAsync(
                 authUserId.Value,
-                ct));
+                ct), ct));
         }
 
         var users = await userService.GetAllUsersAsync();
-        return Ok(users);
+        return Ok(await SansSuperAdminAsync(users, ct));
     }
 
     [HttpGet("by-subservice/{subServiceId}")]
@@ -314,7 +327,7 @@ public class UsersController(
         }
 
         var users = await userService.GetUsersBySubServiceAsync(subServiceId);
-        return Ok(users);
+        return Ok(await SansSuperAdminAsync(users, ct));
     }
 
     [HttpGet("managers-by-subservice/{subServiceId}")]
@@ -322,7 +335,7 @@ public class UsersController(
     public async Task<ActionResult<List<UserDto>>> GetManagersBySubService(int subServiceId, CancellationToken ct)
     {
         var users = await mediator.Send(new GetManagersBySubServiceQuery(subServiceId), ct);
-        return Ok(users);
+        return Ok(await SansSuperAdminAsync(users, ct));
     }
 
     [HttpPost("sync-to-conge")]
@@ -399,7 +412,7 @@ public class UsersController(
             return Forbid();
 
         var user = await userService.GetUserByIdAsync(id);
-        if (user == null)
+        if (user == null || (await SansSuperAdminAsync([user], ct)).Count == 0)
             return NotFound(new { message = $"Utilisateur {id} introuvable." });
         return Ok(user);
     }

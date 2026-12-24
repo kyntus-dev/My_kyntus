@@ -123,10 +123,10 @@ internal static class IamCaller
             return null;
         var liste = writes.ToList();
         if (liste.Any(w => string.Equals(PlatformAccessCatalog.NormalizeRole(w.Role ?? string.Empty), KyntusAdminClaims.AdminRole, StringComparison.OrdinalIgnoreCase)))
-            return Forbidden("Seul le Super Admin peut modifier les droits du rôle Admin.");
+            return Forbidden("Les droits du rôle Admin ne sont pas modifiables avec votre compte.");
         var denied = await DeniedAsync(user, restrictions, ct);
         if (denied.Count > 0 && liste.Any(w => !AdminAccessCatalog.ActionAllowed(denied, w.Action)))
-            return Forbidden("Vous ne pouvez pas accorder ni retirer une fonctionnalité qui vous a été retirée par le Super Admin.");
+            return Forbidden("Vous ne pouvez pas accorder ni retirer une fonctionnalité qui vous a été retirée.");
         return null;
     }
 
