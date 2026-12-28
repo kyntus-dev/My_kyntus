@@ -117,6 +117,7 @@ import {
   scopeRoleKind,
   type ScopeRoleKind,
 } from '../../../../core/org/org-scope-tree';
+import { DateIntegrationComponent } from '../../components/date-integration.component';
 import { OrgScopeTreeSelectComponent } from '../../components/org-scope-tree-select.component';
 import {
   buildCrossRoleOverwriteMessage,
@@ -180,7 +181,7 @@ type WizardStepId = 'identity' | 'position' | 'pathway' | 'finalize';
 @Component({
   selector: 'app-user-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LucideIconComponent, KyntusSelectSyncDirective, KyntusPageHeaderComponent, ContractFieldsComponent, OrgScopeTreeSelectComponent, KyDateOuvreeComponent],
+  imports: [CommonModule, FormsModule, RouterLink, LucideIconComponent, KyntusSelectSyncDirective, KyntusPageHeaderComponent, ContractFieldsComponent, DateIntegrationComponent, OrgScopeTreeSelectComponent, KyDateOuvreeComponent],
   templateUrl: './user-form.component.html',
   styleUrls: ['./user-form.component.css']
 })
@@ -244,7 +245,8 @@ export class UserFormComponent implements OnInit, OnDestroy {
   roles: RoleOption[] = [];
   private loadedManagedServiceIds: number[] = [];
   private loadedManagedSubServiceIds: number[] = [];
-  private loadedUserGuid = '';
+  /** v202 : lu aussi par le gabarit (date d’intégration). */
+  loadedUserGuid = '';
   customEmployeeFields: EmployeeImportFieldConfig[] = [];
   customFieldValues: Record<string, string> = {};
 

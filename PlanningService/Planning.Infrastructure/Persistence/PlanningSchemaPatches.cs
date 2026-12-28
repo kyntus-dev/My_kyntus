@@ -1488,6 +1488,7 @@ public static class PlanningSchemaPatches
         await db.Database.ExecuteSqlRawAsync(
             """
             ALTER TABLE user_hr_profiles ADD COLUMN IF NOT EXISTS "FormationTermineeLe" date NULL;
+            ALTER TABLE user_hr_profiles ADD COLUMN IF NOT EXISTS "DateIntegrationProduction" date NULL;
             ALTER TABLE "Avertissements" ADD COLUMN IF NOT EXISTS "Code" character varying(8) NULL;
             """,
             ct);

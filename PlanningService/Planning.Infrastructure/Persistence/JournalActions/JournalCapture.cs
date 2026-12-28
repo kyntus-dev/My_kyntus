@@ -81,6 +81,7 @@ public static class JournalCapture
         ["NiveauScolaire"] = "Niveau scolaire", ["IntitulesEtudes"] = "Études", ["EnFormation"] = "En formation",
         ["TypeFormation"] = "Type de formation", ["DateDebutFormation"] = "Début de formation",
         ["DateFinFormationPrevue"] = "Fin de formation prévue", ["FormationTermineeLe"] = "Formation terminée le",
+        ["DateIntegrationProduction"] = "Date d'intégration en production",
         ["ChefDeProjetId"] = "Chef de projet", ["SuperviseurId"] = "Superviseur", ["ReferentTechniqueId"] = "Référent technique",
         ["NiveauExpertiseMetier"] = "Expertise métier",
         ["StartDate"] = "Début", ["EndDate"] = "Fin", ["Reason"] = "Motif", ["AbsenceType"] = "Type d'absence", ["Status"] = "Statut",

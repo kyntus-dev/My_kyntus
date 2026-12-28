@@ -2,6 +2,7 @@
 using Kyntus.Identity.Jwt;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Planning.Application.Presence;
 using KyntusRoleNames = Kyntus.Messaging.Contracts.KyntusRoleNames;
@@ -86,6 +87,57 @@ public sealed class PresencesController(IPresenceService presences, IPolicyEvalu
         await Planning.Infrastructure.Services.Presence.PresenceVuePersonnelle.DefinirAsync(db, body.Email, body.Actif, ct);
         return NoContent();
     }
+
+    /// <summary>v202 — Date d'intégration en production d'un agent (automatique et saisie à la main). Admin / RH.</summary>
+    [HttpGet("integration/{userGuid:guid}")]
+    public async Task<IActionResult> Integration(Guid userGuid, CancellationToken ct)
+    {
+        if (!EstAdminOuRh()) return Forbid();
+        var profil = await ProfilAsync(userGuid, ct);
+        return Ok(IntegrationDto(profil));
+    }
+
+    /// <summary>
+    /// v202 — Saisit (ou efface, date null) la date d'intégration en production : la paie commence ce jour-là.
+    /// Aucune fiche n'est modifiée automatiquement.
+    /// </summary>
+    [HttpPut("integration/{userGuid:guid}")]
+    public async Task<IActionResult> DefinirIntegration(Guid userGuid, [FromBody] IntegrationRequest body, CancellationToken ct)
+    {
+        if (!EstAdminOuRh()) return Forbid();
+        var profil = await ProfilAsync(userGuid, ct);
+        if (profil is null) return NotFound(new { message = "Fiche introuvable dans le Planning." });
+        if (body?.Date is DateOnly date)
+        {
+            if (profil.EnFormation)
+                return BadRequest(new { message = "Agent encore en formation : décochez « En formation » et enregistrez la fiche d'abord." });
+            if (profil.FinFormationEffective() is null)
+                return BadRequest(new { message = "Aucune formation connue pour cet agent." });
+            if (profil.DateDebutFormation is DateOnly debut && date < debut)
+                return BadRequest(new { message = $"La date d'intégration ne peut pas précéder le début de la formation ({debut:dd/MM/yyyy})." });
+        }
+        profil.DateIntegrationProduction = body?.Date;
+        profil.UpdatedAt = DateTimeOffset.UtcNow;
+        await HttpContext.RequestServices.GetRequiredService<Planning.Infrastructure.Persistence.AppDbContext>().SaveChangesAsync(ct);
+        return Ok(IntegrationDto(profil));
+    }
+
+    private async Task<Planning.Domain.Entities.UserHrProfile?> ProfilAsync(Guid userGuid, CancellationToken ct)
+    {
+        var db = HttpContext.RequestServices.GetRequiredService<Planning.Infrastructure.Persistence.AppDbContext>();
+        return await db.UserHrProfiles.FirstOrDefaultAsync(p => db.Users.Any(u => u.Id == p.UserId && u.Guid == userGuid), ct);
+    }
+
+    private static object IntegrationDto(Planning.Domain.Entities.UserHrProfile? p) => new
+    {
+        enFormation = p?.EnFormation ?? false,
+        aEteEnFormation = p?.FinFormationEffective() is not null,
+        dateAutomatique = p?.FinFormationAutomatique()?.AddDays(1),
+        dateSaisie = p?.DateIntegrationProduction,
+        dateEntree = p?.DateEntree ?? p?.DateEmbauche,
+    };
+
+    public sealed record IntegrationRequest(DateOnly? Date);
 
     public sealed record VuePersonnelleRequest(string Email, bool Actif);
 

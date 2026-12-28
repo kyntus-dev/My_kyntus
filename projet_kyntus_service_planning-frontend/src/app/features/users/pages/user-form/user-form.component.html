@@ -1170,6 +1170,11 @@
               </label>
             </div>
 
+            <!-- v202 : fin de formation → date d'intégration en production (Admin / RH), enregistrée à part. -->
+            @if (isEditMode && !hrProfile.enFormation && loadedUserGuid) {
+              <app-date-integration [guid]="loadedUserGuid" />
+            }
+
             @if (hrProfile.enFormation) {
               <!-- v48 : type de formation, obligatoire dès la création. -->
               <div class="form-group">
