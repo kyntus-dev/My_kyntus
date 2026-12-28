@@ -81,12 +81,16 @@ export function apercuModification(
   return { debut: a, fin: b, jours: joursOuvrables(a, b) };
 }
 
-/** Message d'erreur, ou null si la modification peut être envoyée. */
+/**
+ * Message d'erreur, ou null si la modification peut être envoyée.
+ * v199 — debutPasseAutorise : droit « Modifier un congé à une date passée ».
+ */
 export function controlerModification(
   d: DemandeModifiable,
   debut: string,
   fin: string,
   aujourdhui: string,
+  debutPasseAutorise = false,
 ): string | null {
   if (!estModifiable(d)) return 'Cette demande ne peut plus être modifiée.';
   const p = apercuModification(d, debut, fin);
@@ -94,7 +98,7 @@ export function controlerModification(
   if (!p.fin) return 'La date de fin est obligatoire.';
   if (p.fin < p.debut) return 'La date de fin doit être postérieure ou égale à la date de début.';
   if (p.jours <= 0) return 'La période ne contient aucun jour ouvrable.';
-  if (p.debut !== iso(d.dateDebut) && p.debut < iso(aujourdhui)) {
+  if (!debutPasseAutorise && p.debut !== iso(d.dateDebut) && p.debut < iso(aujourdhui)) {
     return 'La nouvelle date de début ne peut pas être dans le passé.';
   }
   if (p.debut === iso(d.dateDebut) && p.fin === iso(d.dateFin)) {

@@ -50,7 +50,8 @@ public sealed class ModifierCongeHandler(
             acteur?.NomComplet,
             acteurRole,
             request.Commentaire,
-            samedis: calendrier);
+            samedis: calendrier,
+            debutPasseAutorise: request.DebutPasseAutorise);
 
         // Contrôles sur la nouvelle période (rien n'est enregistré si l'un d'eux échoue).
         if (demande.TypeConge == TypeConge.Annuel

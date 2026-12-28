@@ -693,6 +693,15 @@ public class CongesController : ControllerBase
                 message = "Cette demande ne fait pas partie de votre périmètre.",
             });
 
+        // v199 — Nouveau début dans le passé : droit « Modifier un congé à une date passée », dans son périmètre.
+        var debutPasse = false;
+        if (request.DateDebut.Date < DateTime.UtcNow.Date)
+        {
+            var passe = await PerimetreCongesAsync("conges.modification-passe.Act", ct);
+            debutPasse = passe.Error is null
+                && (passe.EmployeIds is null || passe.EmployeIds.Contains(demande.EmployeId));
+        }
+
         var result = await _mediator.Send(new ModifierCongeCommand(
             id,
             request.DateDebut,
@@ -701,7 +710,8 @@ public class CongesController : ControllerBase
             actorId.Value,
             User.GetAuthRole(),
             User.GetEmail(),
-            KyntusAdminClaims.IsSuperAdmin(User)), ct);
+            KyntusAdminClaims.IsSuperAdmin(User),
+            debutPasse), ct);
         return Ok(result);
     }
 

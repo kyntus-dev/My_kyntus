@@ -303,6 +303,12 @@ export class CongeHistoriqueComponent implements OnInit {
     return this.access.canAct('conges.modification');
   }
 
+  /** v199 — Droit « Modifier un congé à une date passée » (Admin / RH par défaut ; revérifié par le serveur). */
+  get peutDaterDansLePasse(): boolean {
+    this.access.permissionKeys();
+    return this.access.canAct('conges.modification-passe');
+  }
+
   peutModifierLigne(d: DemandeCongeDto): boolean {
     // v111 : un congé suspendu s'ouvre aussi (changement de statut seulement).
     return this.peutModifier && estOuvrable(d);
@@ -395,7 +401,7 @@ export class CongeHistoriqueComponent implements OnInit {
 
   get editControle(): string | null {
     if (!this.editDemande) return null;
-    return controlerModification(this.editDemande, this.editDebut, this.editFin, this.aujourdhuiIso());
+    return controlerModification(this.editDemande, this.editDebut, this.editFin, this.aujourdhuiIso(), this.peutDaterDansLePasse);
   }
 
   enregistrerModification(): void {

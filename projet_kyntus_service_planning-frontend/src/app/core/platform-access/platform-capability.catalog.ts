@@ -245,6 +245,8 @@ export const PLATFORM_SCREENS: readonly PlatformScreen[] = [
   // v67 : accordé à un rôle ou à un compte, le bouton « Modifier » fonctionne réellement (même périmètre
   // que l'historique) ; il suppose aussi l'accès à « Historique des congés ».
   { id: 'conges.modification', label: 'Modifier les demandes de congé', module: 'Congés', view: ADMIN_RH, act: ADMIN_RH },
+  // v199 : nouvelle date de début dans le passé ; suppose aussi « Modifier les demandes de congé ».
+  { id: 'conges.modification-passe', label: 'Modifier un congé à une date passée', module: 'Congés', view: ADMIN_RH, act: ADMIN_RH },
 
   { id: 'documentation.module', label: 'Module Documentation (accès au menu)', module: 'Documentation', view: SELF, defaultScope: 'Self' },
   // v48 : Process Bytel — lecture pour tous (selon la visibilité choisie à l'envoi), dépôt pour RH / Admin / chef de projet.
