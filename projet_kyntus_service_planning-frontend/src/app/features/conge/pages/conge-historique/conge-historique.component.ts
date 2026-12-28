@@ -130,7 +130,8 @@ export class CongeHistoriqueComponent implements OnInit {
 
   ngOnInit(): void {
     const current = new Date().getFullYear();
-    this.yearOptions = Array.from({ length: 6 }, (_, i) => current - i);
+    // v203 : l'année suivante aussi (congés déjà posés), puis l'année en cours et les cinq précédentes.
+    this.yearOptions = Array.from({ length: 7 }, (_, i) => current + 1 - i);
 
     const qp = this.route.snapshot.queryParamMap;
     const annee = Number(qp.get('annee'));
