@@ -57,7 +57,9 @@ export function categorieEvp(type: string): number {
 export const COLONNES_HS = ['HS avant 21h (h)', 'HS après 21h (h)', 'HS dim./férié (h)', 'Total HS (h)', 'Détail HS'] as const;
 
 /** v61 : présences de la ligne (mois civil + décalage). */
-export const COLONNES_PRESENCE = ['Jrs présents (pointage/saisie)', 'Présents par défaut (24→fin)', 'Abs. déduites avant le 1er'] as const;
+export const COLONNES_PRESENCE = ['Jrs présents (pointage/saisie)', 'Présents par défaut (24→fin)', 'Abs. déduites avant le 1er',
+  // v200 : jours passés sans pointage, sans motif et sans planning.
+  'Jours vides (non payés)'] as const;
 
 export const COLONNES_FIN = [
   'Formation',
@@ -122,6 +124,8 @@ export interface LignePaie {
   presentsParDefaut: number;
   /** v61 : absences déduites du 24 du mois précédent à la veille du 1er (hors colonnes). */
   absencesAvantMois: number;
+  /** v200 : jours passés du mois sans pointage, motif ni planning, retirés des jours payés. */
+  joursVides: number;
   /** v61 : heures supplémentaires de la période de référence, en heures. */
   hsAvant21: number;
   hsApres21: number;
@@ -291,6 +295,66 @@ export function joursPayes(joursProduction: number, joursPeriode: number, absenc
   return Math.max(0, base - Math.max(0, Math.trunc(absencesDeduites)));
 }
 
+/** v200 — Une suite d'au moins 6 jours vides en début ou fin de mois vaut une entrée tardive ou un départ (prorata). */
+const BLOC_VIDE_PRORATA = 6;
+
+/**
+ * v200 — Jours vides, non payés : jour de production PASSÉ sans pointage, sans motif et sans planning.
+ * - Au bord du mois (pas encore venu, ou plus revenu) : tout le bloc est hors production, comme avant une
+ *   date d'entrée (samedis et fériés compris) → `bord`.
+ * - Ailleurs : chaque jour vide du lundi au vendredi est retiré ; le samedi seulement si toute sa semaine est
+ *   vide → `interieurs`. Un samedi ou un dimanche travaillé rend un jour vide de la semaine (repos).
+ * Un samedi non travaillé, un férié, un jour à venir ou sans donnée n'est jamais retiré à lui seul.
+ */
+export function joursVidesNonPayes(
+  jours: readonly string[],
+  lire: (jour: string) => { code: string | null; pointages?: readonly string[] | null } | undefined,
+  enProduction: (jour: string) => boolean,
+  aujourdhui: string,
+): { bord: number; interieurs: number } {
+  const jourSemaine = (j: string) => {
+    const [y, m, d] = j.split('-').map(Number);
+    return new Date(y, m - 1, d).getDay();
+  };
+  const sansRien = (j: string) => {
+    const d = lire(j);
+    return j < aujourdhui && !!d && !d.code && !(d.pointages?.length);
+  };
+  const travaille = (j: string) => {
+    const d = lire(j);
+    return !!d && (d.code === 'P' || (d.pointages?.length ?? 0) > 0);
+  };
+  const lundiDe = (j: string) => addJour(j, -((jourSemaine(j) + 6) % 7));
+
+  const prod = jours.filter(enProduction);
+  const inactif = (j: string) => sansRien(j) || (j < aujourdhui && lire(j)?.code === 'F');
+  const bloc = (liste: readonly string[]) => {
+    const fin = liste.findIndex((j) => !inactif(j));
+    const b = fin < 0 ? liste : liste.slice(0, fin);
+    return b.length >= BLOC_VIDE_PRORATA && b.some((j) => sansRien(j) && jourSemaine(j) !== 6) ? b : [];
+  };
+  const horsProduction = new Set([...bloc(prod), ...bloc([...prod].reverse())]);
+  // Repos : un jour vide rendu par samedi ou dimanche travaillé de la même semaine (jamais avant
+  // la première venue ni après la dernière).
+  const repos = new Set<string>();
+  for (const lundi of new Set(jours.map(lundiDe))) {
+    let credit = [5, 6].filter((n) => travaille(addJour(lundi, n))).length;
+    for (let n = 0; n < 5 && credit > 0; n++) {
+      const j = addJour(lundi, n);
+      if (sansRien(j) && enProduction(j) && !horsProduction.has(j)) { repos.add(j); credit--; }
+    }
+  }
+  const vide = (j: string) => sansRien(j) && !repos.has(j);
+  const semaineVide = (samedi: string) => {
+    const semaine = [1, 2, 3, 4, 5].map((n) => addJour(samedi, -n)).filter((j) => enProduction(j) && lire(j) && !horsProduction.has(j));
+    return semaine.some(vide) && semaine.every((j) => vide(j) || lire(j)?.code === 'F');
+  };
+
+  const interieurs = prod.filter((j) => !horsProduction.has(j) && vide(j)
+    && (jourSemaine(j) !== 6 || semaineVide(j))).length;
+  return { bord: horsProduction.size, interieurs };
+}
+
 export function typePaie(type: string): string {
   return type.toLowerCase().startsWith('sous') ? 'Sous-Traitant' : 'Salarié';
 }
@@ -324,6 +388,15 @@ export function lignePaie(
   });
   const production = colonnes.map((j) => estJourProduction(agent, j, plage));
   const joursProduction = production.filter(Boolean).length;
+  // v200 : jours vides du mois (pointage d'abord : la date d'entrée seule ne suffit pas). Sans pointeuse reliée,
+  // un jour vide ne prouve rien : il reste payé et la ligne est signalée.
+  const lireJour = (j: string) => parJourMois.get(j) ?? parJour.get(j);
+  const vides = joursVidesNonPayes(colonnes, lireJour, (j) => estJourProduction(agent, j, plage), aujourdhui);
+  const nbVides = vides.bord + vides.interieurs;
+  const sansPointeuse = agent.pointeuseReliee === false;
+  const bordNonPaye = sansPointeuse ? 0 : vides.bord;
+  const interieursNonPayes = sansPointeuse ? 0 : vides.interieurs;
+  const joursVides = bordNonPaye + interieursNonPayes;
   // v69 : jours du 24 à la fin du mois précédent, affichés pour les absences seulement (mêmes règles
   // que leur décompte : jour de production → code réel ; jour de formation → FOR ; sinon vide).
   const joursAvant = civil
@@ -372,7 +445,9 @@ export function lignePaie(
   const absencesAvantMois = civil ? CODES_DEDUITS.reduce((n, c) => n + compte(c, civil.mois.du), 0) : 0;
   const joursPresents = colonnes.filter((j, i) => production[i] && !parDefaut(j)
     && (codes[i] === 'P' || (partiel(j) && codes[i] !== 'FOR' && codes[i] !== 'F'))).length;
-  const presentsParDefaut = colonnes.filter((j, i) => production[i] && parDefaut(j) && reelDe(j) !== 'F').length;
+  // v200 : un jour déjà passé et vide n'est plus présenté comme présent.
+  const presentsParDefaut = colonnes.filter((j, i) => production[i] && parDefaut(j) && reelDe(j) !== 'F'
+    && (sansPointeuse || j >= aujourdhui || !lireJour(j) || !!reelDe(j))).length;
 
   // v61 : heures supplémentaires de la période de référence, jours de production seulement.
   const joursHs = agent.jours.filter((j) => {
@@ -418,6 +493,15 @@ export function lignePaie(
   if (sortieDansPeriode) alertes.push('Sortie pendant la période');
   if (elements.some((e) => e.type.includes('à valoriser'))) alertes.push('EVP à valoriser');
 
+  if (nbVides > 0) alertes.push(sansPointeuse
+    ? `${nbVides} jour(s) vide(s) payé(s) : pointeuse non reliée, à vérifier`
+    : `${nbVides} jour(s) vide(s) non payé(s) à vérifier`);
+  if (civil && !sansPointeuse) {
+    const avant = joursVidesNonPayes(joursAvantMois(du, civil.mois), lireJour, (j) => estJourProduction(agent, j, plage), aujourdhui);
+    const n = avant.bord + avant.interieurs;
+    if (n > 0) alertes.push(`${n} jour(s) vide(s) avant le 1er, non déduit(s) ici`);
+  }
+
   const integration = dateIntegration(agent);
   let statutPaie = 'Production';
   if (joursProduction === 0 && formation > 0) statutPaie = 'En formation – hors paie';
@@ -425,6 +509,7 @@ export function lignePaie(
   else if (formation > 0 && integration && integration >= debut && integration <= fin)
     statutPaie = `Intégré en production le ${ddmmyyyy(integration)} (prorata)`;
   else if (joursProduction < colonnes.length) statutPaie = 'Prorata (entrée, sortie ou formation)';
+  else if (joursVides > 0) statutPaie = 'Jours vides non payés';
 
   return {
     userId: agent.userId,
@@ -445,7 +530,7 @@ export function lignePaie(
     }).length,
     deduits,
     nonDeduits,
-    jrsTravailles: joursPayes(joursProduction, colonnes.length, totalAbsences),
+    jrsTravailles: joursPayes(joursProduction - bordNonPaye, colonnes.length, totalAbsences + interieursNonPayes),
     totalAbsences,
     retardMinutes: retard,
     cumulRetards: hhmmss(retard),
@@ -457,6 +542,7 @@ export function lignePaie(
     joursPresents,
     presentsParDefaut,
     absencesAvantMois,
+    joursVides,
     hsAvant21: heures(hs.avant),
     hsApres21: heures(hs.apres),
     hsDimancheFerie: heures(hs.dimFerie),
@@ -499,6 +585,7 @@ export function valeursPaie(l: LignePaie): (string | number)[] {
     l.joursPresents,
     l.presentsParDefaut,
     l.absencesAvantMois,
+    l.joursVides,
     l.jrsTravailles,
     l.totalAbsences,
     l.cumulRetards,
@@ -557,6 +644,7 @@ export function totauxControle(lignes: readonly LignePaie[]): [string, number][]
     ['dont agents en formation – hors paie (bleu)', lignes.filter((l) => l.etatFormation === 'en-formation').length],
     ['dont formation terminée pendant la période – prorata (vert d’eau)', lignes.filter((l) => l.etatFormation === 'integre').length],
     ['Total jours travaillés', somme((l) => l.jrsTravailles)],
+    ['Total jours vides non payés', somme((l) => l.joursVides)],
     ['Total absences déduites', somme((l) => l.totalAbsences)],
     ['Total pénalités (DH)', somme((l) => l.penalite)],
     ['Retards et manquements pénalisés (feuille Détail pénalités)', lignes.reduce((n, l) => n + l.occurrences.length, 0)],
@@ -584,7 +672,8 @@ export function reglesExport(du: string, au: string, mois?: { du: string; au: st
     : [`Période : du ${ddmmyyyy(du)} au ${ddmmyyyy(au)}. Colonnes de jours : du lundi au samedi.`];
   return [
     ...periode,
-    `Jrs travaillés = ${JOURS_PAIE} × jours de production ÷ jours lundi-samedi de la période − absences déduites (mois complet : ${JOURS_PAIE} − absences déduites). Jamais négatif, arrondi à 2 décimales.`,
+    `Jrs travaillés : mois complet = ${JOURS_PAIE} − absences déduites − jours vides ; mois incomplet = jours de production du lundi au samedi (${JOURS_PAIE} au plus) − absences déduites − jours vides. Nombre entier, jamais négatif.`,
+    'Jours vides (non payés) : jours passés sans pointage, sans motif et sans planning publié. Un samedi n’est retiré que si toute sa semaine est vide. Au moins 6 jours vides de suite en début ou fin de mois : comptés comme avant l’entrée ou après la sortie. Un samedi ou dimanche travaillé rend un jour de repos. Agent sans pointeuse reliée : jours vides payés, ligne signalée.',
     'Jours de production : entre la date d’entrée et la date de sortie, hors jours de formation.',
     `Absences déduites : ${CODES_DEDUITS.join(', ')}. Affichées sans être déduites : ${CODES_NON_DEDUITS.join(', ')}. Comptées sur les jours de production seulement.`,
     'Agent en formation : présent dans le fichier, 0 jour payé tant qu’il n’a pas intégré la production. Intégré pendant la période : payé au prorata de ses jours de production.',

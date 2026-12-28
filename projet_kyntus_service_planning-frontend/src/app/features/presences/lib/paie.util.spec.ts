@@ -31,12 +31,12 @@ describe('export paie', () => {
   it('reprend les 52 colonnes du fichier d’octobre 2026 (27 jours du lundi au samedi), plus « Statut paie », « Type de formation » (v48) et les colonnes v61', () => {
     const entetes = entetesPaie('2026-10-01', '2026-10-31');
     // v61 : + 3 colonnes de présence, + 6 catégories d'EVP, + 5 colonnes d'heures supplémentaires.
-    // v195 : + AT, ENF, PAT (affichés, non déduits).
-    expect(entetes).toHaveLength(54 + 3 + 6 + 5 + 3);
+    // v195 : + AT, ENF, PAT (affichés, non déduits). v200 : + Jours vides (non payés).
+    expect(entetes).toHaveLength(54 + 3 + 6 + 5 + 3 + 1);
     expect(entetes.slice(0, 4)).toEqual(['Type', 'Affectation', 'Pilote', 'jeu\n01/10']);
     expect(entetes).not.toContain('dim\n04/10');
     expect(entetes.slice(-2)).toEqual(['Sortie (AR)', 'Statut paie']);
-    expect(entetes.slice(-41, -34)).toEqual(['Formation', 'Type de formation', 'Date entrée', 'Abs. partielle', 'ABS N (déduit)', 'AM (déduit)', 'AR (déduit)']);
+    expect(entetes.slice(-42, -35)).toEqual(['Formation', 'Type de formation', 'Date entrée', 'Abs. partielle', 'ABS N (déduit)', 'AM (déduit)', 'AR (déduit)']);
     // Les colonnes existantes gardent leur ordre relatif.
     const ordre = ['Jrs travaillés', 'Total des absences', 'Cumul retards', 'Manque de Pointage', 'Commentaire Présence', 'Éléments Variables de Paie', 'Total EVP', 'Montant pénalité', 'Origine pénalité', 'Sortie (AR)', 'Statut paie'];
     expect(ordre.map((c) => entetes.indexOf(c))).toEqual([...ordre.map((c) => entetes.indexOf(c))].sort((a, b) => a - b));
@@ -397,5 +397,72 @@ describe('v195 — chaque motif pris en compte, absence partielle et retard just
       ? jour(d, 'P', { retardEntreeMinutes: 90, retardRetenuMinutes: 90 }) : jour(d, 'P')));
     expect(penalitesAgent(nonAut, { du, au, saisies: [], precedents: [null, null] }).occurrences.map((o) => o.code)).toEqual(['R02']);
     expect(lignePaie(a, [], du, au).cumulRetards).toBe('00:00:00');
+  });
+});
+
+describe('v200 — jours vides non payés (le pointage avant la date d’entrée)', () => {
+  const du = '2026-11-24';
+  const au = '2026-12-23';
+  const mois = moisCivilDePeriode(au);
+  const samediOuDimanche = (d: string) => [0, 6].includes(new Date(`${d}T12:00:00`).getDay());
+  /** Codes par défaut : P du lundi au vendredi, vide le week-end, F le 25/12. */
+  const ligne = (code: (d: string) => string | null | undefined, extra: Partial<PresenceAgentDto> = {}, aujourdhui = '2027-01-05') => {
+    const c = (d: string) => {
+      const v = code(d);
+      return v !== undefined ? v : d === '2026-12-25' ? 'F' : samediOuDimanche(d) ? null : 'P';
+    };
+    const ref = agent(joursDeLaPeriode(du, au).map((d) => jour(d, c(d))), extra);
+    const civ = agent(joursDeLaPeriode(mois.du, mois.au).map((d) => jour(d, c(d))), extra);
+    return lignePaie(ref, [], du, au, undefined, { mois, agentMois: civ, aujourdhui });
+  };
+
+  it('mois complet, samedis non travaillés : toujours 26', () => {
+    const l = ligne(() => undefined);
+    expect([l.jrsTravailles, l.joursVides, l.statutPaie]).toEqual([26, 0, 'Production']);
+  });
+
+  it('cas réel : rien du 27/11 au 15/12, présent depuis le 16/12, sans date d’entrée → 14', () => {
+    const cas = (d: string) => d >= '2026-11-25' && d <= '2026-12-15' && d !== '2026-11-26' ? null
+      : d === '2026-12-19' ? 'P' : d === '2026-12-24' ? 'ABS N' : undefined;
+    for (const aujourdhui of ['2026-12-28', '2027-01-05']) {
+      const l = ligne(cas, {}, aujourdhui);
+      expect([l.jrsTravailles, l.joursVides, l.statutPaie]).toEqual([14, 13, 'Jours vides non payés']);
+      expect(l.alertes).toContain('13 jour(s) vide(s) non payé(s) à vérifier');
+    }
+  });
+
+  it('entré dans l’application le 01/12 mais venu le 16/12 : 14 aussi', () => {
+    expect(ligne((d) => d <= '2026-12-15' ? null : undefined, { dateEntree: '2026-12-01' }).jrsTravailles).toBe(14);
+  });
+
+  it('un jour vide isolé, ou une semaine vide (samedi compris)', () => {
+    expect(ligne((d) => d === '2026-12-09' ? null : undefined).jrsTravailles).toBe(25);
+    expect(ligne((d) => d === '2026-12-01' ? null : undefined).jrsTravailles).toBe(25);
+    const l = ligne((d) => d >= '2026-12-07' && d <= '2026-12-11' ? null : undefined);
+    expect([l.jrsTravailles, l.joursVides]).toEqual([20, 6]);
+  });
+
+  it('samedi travaillé : le jour de repos de la semaine reste payé', () => {
+    const l = ligne((d) => d === '2026-12-12' ? 'P' : d === '2026-12-09' ? null : undefined);
+    expect([l.jrsTravailles, l.joursVides]).toEqual([26, 0]);
+  });
+
+  it('CP payés, absences déduites, jamais deux fois', () => {
+    expect(ligne((d) => d >= '2026-12-07' && d <= '2026-12-11' ? 'CP' : undefined).jrsTravailles).toBe(26);
+    expect(ligne((d) => d === '2026-12-09' ? 'AM' : d === '2026-12-10' ? null : undefined).jrsTravailles).toBe(24);
+  });
+
+  it('jamais venu : 0 jour, férié compris', () => {
+    expect(ligne((d) => d === '2026-12-25' ? 'F' : null).jrsTravailles).toBe(0);
+  });
+
+  it('jours à venir : jamais vides', () => {
+    expect(ligne((d) => d >= '2026-12-10' ? null : undefined, {}, '2026-12-10').jrsTravailles).toBe(26);
+  });
+
+  it('pointeuse non reliée : payé, mais signalé', () => {
+    const l = ligne(() => null, { pointeuseReliee: false });
+    expect([l.jrsTravailles, l.joursVides]).toEqual([26, 0]);
+    expect(l.alertes.some((a) => a.includes('pointeuse non reliée'))).toBe(true);
   });
 });

@@ -177,7 +177,8 @@
               @for (c of codesDeduits; track c) { <th class="pze-g-deduit">{{ c }}</th> }
               @for (c of codesNonDeduits; track c) { <th>{{ c }}</th> }
               <th class="pze-g-paie" title="Statut paie : production, prorata, en formation">Statut</th>
-              <th class="pze-g-paie" title="26 × jours de production ÷ jours lundi-samedi − absences déduites">Jrs trav.</th>
+              <th class="pze-g-paie" title="26 (ou jours de production si le mois est incomplet) − absences déduites − jours vides">Jrs trav.</th>
+              <th class="pze-g-paie" title="Jours passés sans pointage, sans motif et sans planning : non payés">Vides</th>
               <th class="pze-g-paie">Total abs.</th>
               <th class="pze-g-paie" title="Retards non autorisés">Retards</th>
               <th class="pze-g-paie">Pénalité</th>
@@ -218,6 +219,7 @@
                   }
                 </td>
                 <td class="pze-n pze-g-paie"><b>{{ l.jrsTravailles }}</b></td>
+                <td class="pze-n pze-g-paie" [class.ku-neg]="l.joursVides > 0">{{ l.joursVides || '' }}</td>
                 <td class="pze-n pze-g-paie" [class.ku-neg]="l.totalAbsences > 0">{{ l.totalAbsences || '' }}</td>
                 <td class="ku-mono pze-g-paie" [class.ku-neg]="l.retardMinutes > 0">{{ l.retardMinutes ? l.cumulRetards : '' }}</td>
                 <td class="pze-n pze-g-paie" [class.ku-neg]="l.penalite < 0" [title]="l.originePenalite">{{ l.penalite || '' }}</td>
