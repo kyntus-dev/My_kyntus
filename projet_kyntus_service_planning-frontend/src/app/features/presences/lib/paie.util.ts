@@ -9,8 +9,8 @@ import { libelleTypeFormation } from '../../../core/hr/type-formation.util';
  *
  * Règles relevées dans le fichier et vérifiées ligne à ligne :
  * - colonnes de jours : du lundi au samedi de la période (pas de dimanche) ;
- * - absences déduites : ABS N, AM, AR, CSS, MAT → « Total des absences » ;
- *   ABS, CP, DF et REC sont affichés mais ne sont pas déduits ;
+ * - absences déduites : ABS N, AM, AR, CSS, MAT et (v201) ABS → « Total des absences » ;
+ *   CP, DF et REC sont affichés mais ne sont pas déduits ;
  * v30 (règles validées par la direction) :
  * - paie sur 26 jours : mois complet = 26 − absences déduites ;
  *   v64 : période incomplète (entrée, sortie, intégration après formation) = jours de production
@@ -25,10 +25,10 @@ import { libelleTypeFormation } from '../../../core/hr/type-formation.util';
  *   l'ancienne règle « −50 par heure de retard cumulé » ; « Cumul retards » reste affiché.
  */
 export const JOURS_PAIE = 26;
-export const CODES_DEDUITS = ['ABS N', 'AM', 'AR', 'CSS', 'MAT'] as const;
+export const CODES_DEDUITS = ['ABS N', 'AM', 'AR', 'CSS', 'MAT', 'ABS'] as const; // v201 : absence autorisée non payée
 // v195 : AT (accident de travail), ENF (enfant malade) et PAT (paternité) n'apparaissaient nulle part : affichés,
 // non déduits (même règle que le serveur, liste des motifs du tableau de présence).
-export const CODES_NON_DEDUITS = ['ABS', 'CP', 'DF', 'REC', 'AT', 'ENF', 'PAT'] as const;
+export const CODES_NON_DEDUITS = ['CP', 'DF', 'REC', 'AT', 'ENF', 'PAT'] as const;
 
 /**
  * v61 : éléments variables de paie rangés par catégorie (une colonne de montant chacune).
@@ -355,6 +355,20 @@ export function joursVidesNonPayes(
   return { bord: horsProduction.size, interieurs };
 }
 
+/**
+ * v201 — Départ d'après le motif AR (« Ne travaille plus ») : premier jour AR après la dernière présence.
+ * Un AR suivi d'une nouvelle présence (jour passé ou jour même) n'est pas un départ. null : aucun départ.
+ */
+export function premierJourAr(aujourdhui: string, ...agents: (PresenceAgentDto | null | undefined)[]): string | null {
+  const jours = agents.flatMap((a) => a?.jours ?? []);
+  const max = jours
+    .filter((j) => j.jour.slice(0, 10) <= aujourdhui && j.code !== 'AR' && (j.code === 'P' || j.code === 'FOR' || (j.pointages?.length ?? 0) > 0))
+    .reduce((m, j) => (j.jour.slice(0, 10) > m ? j.jour.slice(0, 10) : m), '');
+  return jours
+    .filter((j) => j.code === 'AR' && j.jour.slice(0, 10) > max)
+    .reduce<string | null>((m, j) => (m === null || j.jour.slice(0, 10) < m ? j.jour.slice(0, 10) : m), null);
+}
+
 export function typePaie(type: string): string {
   return type.toLowerCase().startsWith('sous') ? 'Sous-Traitant' : 'Salarié';
 }
@@ -366,9 +380,15 @@ export function typePaie(type: string): string {
  * absences déduites sur la période 24 → 23, y compris les jours du mois précédent (hors colonnes).
  */
 export function lignePaie(
-  agent: PresenceAgentDto, evp: readonly EvpDto[], du: string, au: string, penalites?: PenaliteAgent,
+  agentLu: PresenceAgentDto, evp: readonly EvpDto[], du: string, au: string, penalites?: PenaliteAgent,
   civil?: OptionsMoisCivil,
 ): LignePaie {
+  // v201 — Après un départ (AR), plus aucun jour n'est payé, même sans date de sortie sur la fiche.
+  const depart = premierJourAr(civil?.aujourdhui ?? aujourdhuiIso(), agentLu, civil?.agentMois);
+  const veille = depart ? addJour(depart, -1) : null;
+  const sortieFiche = agentLu.dateSortie?.slice(0, 10) ?? null;
+  const departSansSortie = !!veille && (!sortieFiche || sortieFiche > veille);
+  const agent: PresenceAgentDto = departSansSortie ? { ...agentLu, dateSortie: veille } : agentLu;
   const reference = joursOuvres(du, au);
   const colonnes = civil ? joursOuvres(civil.mois.du, civil.mois.au) : reference;
   const parJour = new Map(agent.jours.map((j) => [j.jour.slice(0, 10), j]));
@@ -433,9 +453,10 @@ export function lignePaie(
     AR: compte('AR'),
     CSS: compte('CSS'),
     MAT: compte('MAT'),
+    ABS: compte('ABS'),
   };
   const nonDeduits = {
-    ABS: compte('ABS'), CP: compte('CP'), DF: compte('DF'), REC: compte('REC'),
+    CP: compte('CP'), DF: compte('DF'), REC: compte('REC'),
     AT: compte('AT'), ENF: compte('ENF'), PAT: compte('PAT'),
   };
   const totalAbsences = Object.values(deduits).reduce((s, v) => s + v, 0);
@@ -490,7 +511,8 @@ export function lignePaie(
   const nonQualifiees = deduits['ABS N'];
   if (nonQualifiees > 0) alertes.push(`${nonQualifiees} ABS N à confirmer`);
   if (agent.totaux.manquesPointage > 0) alertes.push(`${agent.totaux.manquesPointage} pointage(s) manquant(s)`);
-  if (sortieDansPeriode) alertes.push('Sortie pendant la période');
+  if (departSansSortie) alertes.push(`Ne travaille plus depuis le ${ddmm(depart!)} : date de sortie à vérifier sur la fiche`);
+  else if (sortieDansPeriode) alertes.push('Sortie pendant la période');
   if (elements.some((e) => e.type.includes('à valoriser'))) alertes.push('EVP à valoriser');
 
   if (nbVides > 0) alertes.push(sansPointeuse
@@ -550,7 +572,8 @@ export function lignePaie(
     hsDetail,
     penalite: penalites?.montant ? -penalites.montant : 0,
     originePenalite: penalites?.origine ?? '',
-    sortie: sortieDansPeriode ? `Sorti le ${ddmmyyyy(sortie!)} (pendant la période) — à vérifier` : '',
+    sortie: departSansSortie ? `Ne travaille plus (AR) depuis le ${ddmmyyyy(depart!)} — date de sortie à vérifier`
+      : sortieDansPeriode ? `Sorti le ${ddmmyyyy(sortie!)} (pendant la période) — à vérifier` : '',
     statutPaie,
     joursProduction,
     etatFormation: etatFormation(formation, joursProduction),
@@ -676,6 +699,7 @@ export function reglesExport(du: string, au: string, mois?: { du: string; au: st
     'Jours vides (non payés) : jours passés sans pointage, sans motif et sans planning publié. Un samedi n’est retiré que si toute sa semaine est vide. Au moins 6 jours vides de suite en début ou fin de mois : comptés comme avant l’entrée ou après la sortie. Un samedi ou dimanche travaillé rend un jour de repos. Agent sans pointeuse reliée : jours vides payés, ligne signalée.',
     'Jours de production : entre la date d’entrée et la date de sortie, hors jours de formation.',
     `Absences déduites : ${CODES_DEDUITS.join(', ')}. Affichées sans être déduites : ${CODES_NON_DEDUITS.join(', ')}. Comptées sur les jours de production seulement.`,
+    'Départ (AR, « Ne travaille plus ») : aucun jour payé à partir du premier jour AR, jusqu’à la fin du mois, même sans date de sortie. Ces jours sont hors production : ils ne sont pas comptés en plus dans les absences.',
     'Agent en formation : présent dans le fichier, 0 jour payé tant qu’il n’a pas intégré la production. Intégré pendant la période : payé au prorata de ses jours de production.',
     'Montant pénalité : référentiel unifié (feuille « Référentiel »), détail ligne par ligne dans « Détail pénalités ».',
     'Retards R01 à R03 : calculés depuis le pointage, chaque jour de production en retard d’arrivée non autorisé (31 à 60 min : R01 ; plus de 1 h à 2 h : R02 ; plus de 2 h : R03).',
@@ -840,7 +864,7 @@ export async function classeurExportPaie(
   titre('Légende');
   for (const c of Object.values(COULEURS_FORMATION)) legende(c.libelle, { bold: true, color: { argb: c.texte } }, c.fond);
   legende('FOR (texte bleu) : jour de formation, non payé', { bold: true, color: { argb: COULEUR_JOUR_FORMATION.texte } });
-  legende('ABS N, AM, AR, CSS, MAT en rouge : absences déduites', { bold: true, color: { argb: st.rouge } });
+  legende('ABS N, AM, AR, CSS, MAT, ABS en rouge : absences déduites', { bold: true, color: { argb: st.rouge } });
   legende('P en gris : présent', { color: { argb: st.discret } });
   if (avant.length) {
     legende(`Colonnes « abs. » sur fond gris : du ${ddmmyyyy(avant[0])} au ${ddmmyyyy(avant[avant.length - 1])}, pour vérifier les absences déduites seulement`,

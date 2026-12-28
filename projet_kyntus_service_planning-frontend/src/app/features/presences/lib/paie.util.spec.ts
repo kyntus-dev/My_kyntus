@@ -55,7 +55,7 @@ describe('export paie', () => {
     expect(joursPayes(0, 27, 0)).toBe(0);
   });
 
-  it('jours travaillés = 26 − absences déduites ; ABS, CP, DF, REC non déduits', () => {
+  it('jours travaillés = 26 − absences déduites (ABS comprise, v201) ; CP, DF, REC non déduits', () => {
     const du = '2026-10-01';
     const au = '2026-10-31';
     const codes: Record<string, string> = {
@@ -73,9 +73,10 @@ describe('export paie', () => {
     const l = lignePaie(a, evp, du, au);
 
     expect(joursOuvres(du, au)).toHaveLength(27);
-    expect(l.totalAbsences).toBe(3);
-    expect(l.nonDeduits).toEqual({ ABS: 1, CP: 1, DF: 0, REC: 1, AT: 0, ENF: 0, PAT: 0 });
-    expect(l.jrsTravailles).toBe(23);
+    expect(l.totalAbsences).toBe(4);
+    expect(l.deduits.ABS).toBe(1);
+    expect(l.nonDeduits).toEqual({ CP: 1, DF: 0, REC: 1, AT: 0, ENF: 0, PAT: 0 });
+    expect(l.jrsTravailles).toBe(22);
     expect(l.statutPaie).toBe('Production');
     expect(l.type).toBe('Sous-Traitant');
     expect(l.affectation).toBe('SFR FTTH');
@@ -464,5 +465,51 @@ describe('v200 — jours vides non payés (le pointage avant la date d’entrée
     const l = ligne(() => null, { pointeuseReliee: false });
     expect([l.jrsTravailles, l.joursVides]).toEqual([26, 0]);
     expect(l.alertes.some((a) => a.includes('pointeuse non reliée'))).toBe(true);
+  });
+});
+
+describe('v201 — absence autorisée non payée, rien après un départ (AR)', () => {
+  const du = '2026-11-24';
+  const au = '2026-12-23';
+  const mois = moisCivilDePeriode(au);
+  const ligne = (codes: Record<string, string>, extra: Partial<PresenceAgentDto> = {}, jx: Record<string, Partial<PresenceJourDto>> = {}) => {
+    const c = (d: string) => codes[d] ?? (d === '2026-12-25' ? 'F' : [0, 6].includes(new Date(`${d}T12:00:00`).getDay()) ? null : 'P');
+    const faire = (a: string, b: string) => agent(joursDeLaPeriode(a, b).map((d) => jour(d, c(d), jx[d] ?? {})), extra);
+    return lignePaie(faire(du, au), [], du, au, undefined, { mois, agentMois: faire(mois.du, mois.au), aujourdhui: '2026-12-28' });
+  };
+  const ar = (depuis: string, jusqua = '2026-12-28') => Object.fromEntries(joursDeLaPeriode(depuis, jusqua)
+    .filter((d) => d !== '2026-12-25' && ![0, 6].includes(new Date(`${d}T12:00:00`).getDay())).map((d) => [d, 'AR']));
+
+  it('ABS déduite comme les autres absences', () => {
+    const taj = ligne({ '2026-11-30': 'ABS', '2026-12-01': 'ABS', '2026-12-04': 'ABS N', '2026-12-10': 'ABS N', '2026-12-11': 'ABS N' });
+    expect([taj.jrsTravailles, taj.totalAbsences]).toEqual([21, 5]);
+    const radi = ligne({ '2026-11-25': 'ABS N', '2026-11-27': 'ABS', '2026-11-28': 'AM', '2026-12-03': 'AM', '2026-12-08': 'AM', '2026-12-22': 'ABS N', '2026-12-23': 'ABS N' });
+    expect(radi.jrsTravailles).toBe(19);
+  });
+
+  it('ABS partielle avec pointage : journée payée', () => {
+    const l = ligne({ '2026-12-04': 'ABS' }, {}, { '2026-12-04': { absencePartielle: true, pointages: ['08:00', '10:00'] } });
+    expect([l.jrsTravailles, l.totalAbsences]).toEqual([26, 0]);
+  });
+
+  it('parti depuis le 01/12 sans date de sortie : 0 jour', () => {
+    const l = ligne({ '2026-11-28': 'ABS N', '2026-11-30': 'ABS N', ...ar('2026-12-01') });
+    expect([l.jrsTravailles, l.presentsParDefaut]).toEqual([0, 0]);
+    expect(l.sortie).toContain('depuis le 01/12/2026');
+  });
+
+  it('parti le 15/12 : 12 jours, rien du 24 au 31 ; départ le 24/12 : 20 jours', () => {
+    expect(ligne(ar('2026-12-15')).jrsTravailles).toBe(12);
+    expect(ligne(ar('2026-12-24')).jrsTravailles).toBe(20);
+  });
+
+  it('même résultat que la date de sortie saisie, jamais déduit deux fois', () => {
+    expect(ligne(ar('2026-12-21', '2026-12-21'), { dateSortie: '2026-12-21' }).jrsTravailles).toBe(17);
+    expect(ligne(ar('2026-12-21'), { dateSortie: '2026-12-19' }).jrsTravailles).toBe(17);
+  });
+
+  it('AR puis de nouveau présent : pas un départ, le jour AR seul est déduit', () => {
+    const l = ligne({ '2026-12-08': 'AR' });
+    expect([l.jrsTravailles, l.sortie]).toEqual([25, '']);
   });
 });
