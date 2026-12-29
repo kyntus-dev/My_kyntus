@@ -32,11 +32,11 @@ describe('export paie', () => {
     const entetes = entetesPaie('2026-10-01', '2026-10-31');
     // v61 : + 3 colonnes de présence, + 6 catégories d'EVP, + 5 colonnes d'heures supplémentaires.
     // v195 : + AT, ENF, PAT (affichés, non déduits). v200 : + Jours vides (non payés).
-    expect(entetes).toHaveLength(54 + 3 + 6 + 5 + 3 + 1);
+    expect(entetes).toHaveLength(54 + 3 + 6 + 5 + 3 + 2);
     expect(entetes.slice(0, 4)).toEqual(['Type', 'Affectation', 'Pilote', 'jeu\n01/10']);
     expect(entetes).not.toContain('dim\n04/10');
     expect(entetes.slice(-2)).toEqual(['Sortie (AR)', 'Statut paie']);
-    expect(entetes.slice(-42, -35)).toEqual(['Formation', 'Type de formation', 'Date entrée', 'Abs. partielle', 'ABS N (déduit)', 'AM (déduit)', 'AR (déduit)']);
+    expect(entetes.slice(-43, -36)).toEqual(['Formation', 'Type de formation', 'Date entrée', 'Abs. partielle', 'ABS N (déduit)', 'AM (déduit)', 'AR (déduit)']);
     // Les colonnes existantes gardent leur ordre relatif.
     const ordre = ['Jrs travaillés', 'Total des absences', 'Cumul retards', 'Manque de Pointage', 'Commentaire Présence', 'Éléments Variables de Paie', 'Total EVP', 'Montant pénalité', 'Origine pénalité', 'Sortie (AR)', 'Statut paie'];
     expect(ordre.map((c) => entetes.indexOf(c))).toEqual([...ordre.map((c) => entetes.indexOf(c))].sort((a, b) => a - b));
@@ -514,7 +514,7 @@ describe('v201 — absence autorisée non payée, rien après un départ (AR)', 
   });
 });
 
-describe('v205 — samedis pendant une absence', () => {
+describe('v206 — samedis off (planning) pendant une absence', () => {
   const du = '2026-11-24';
   const au = '2026-12-23';
   const mois = moisCivilDePeriode(au);
@@ -528,24 +528,36 @@ describe('v205 — samedis pendant une absence', () => {
   };
 
   const samedis = (...j: string[]) => Object.fromEntries(j.map((x) => [x, 'AM']));
-  const alerte = (l: { alertes: string[] }) => l.alertes.find((a) => a.includes('samedi(s)')) ?? '';
 
-  it('cas réel : motif saisi par le responsable sur les 4 samedis → 3 jours', () => {
-    const l = ligne({ ...absent('AM', ['2026-11-27', '2026-12-29']), ...samedis('2026-11-28', '2026-12-05', '2026-12-12', '2026-12-19') });
-    expect([l.jrsTravailles, l.deduits.AM, alerte(l)]).toEqual([3, 23, '']);
+  it('cas réel : arrêt depuis le 27/11, samedis non travaillés → 3 jours, sans motif à saisir', () => {
+    const arret = absent('AM', ['2026-11-27', '2026-12-29']);
+    const vide = ligne(arret);
+    expect([vide.jrsTravailles, vide.deduits.AM, vide.samedisOff]).toEqual([3, 19, 4]);
+    // Motif déjà saisi sur une partie des samedis (12, 19 et 26/12) : même résultat, jamais compté deux fois.
+    const partiel = ligne({ ...arret, ...samedis('2026-12-12', '2026-12-19', '2026-12-26') });
+    expect([partiel.jrsTravailles, partiel.deduits.AM, partiel.samedisOff]).toEqual([3, 21, 2]);
   });
 
-  it('samedis laissés vides : rien d’inventé (7 jours), mais signalés', () => {
-    const l = ligne(absent('AM', ['2026-11-27', '2026-12-29']));
-    expect([l.jrsTravailles, l.deduits.AM]).toEqual([7, 19]);
-    expect(alerte(l)).toBe('4 samedi(s) pendant une absence sans motif, payé(s) : 28/11, 05/12, 12/12, 19/12');
+  it('semaine entière, ou vendredi et lundi ; pas une absence isolée, un congé payé ni un mois complet', () => {
+    expect(ligne(absent('AM', ['2026-12-07', '2026-12-11'])).jrsTravailles).toBe(20);
+    expect(ligne(absent('ABS N', ['2026-12-11', '2026-12-14'])).jrsTravailles).toBe(23);
+    expect(ligne(absent('ABS N', ['2026-12-11', '2026-12-11'])).jrsTravailles).toBe(25);
+    expect(ligne(absent('CP', ['2026-12-07', '2026-12-14'])).jrsTravailles).toBe(26);
+    expect(ligne({}).jrsTravailles).toBe(26);
   });
 
-  it('signalé : semaine entière, ou vendredi et lundi ; pas une absence isolée ni un congé payé', () => {
-    expect(alerte(ligne(absent('AM', ['2026-12-07', '2026-12-11'])))).toContain('12/12');
-    expect(alerte(ligne(absent('ABS N', ['2026-12-11', '2026-12-14'])))).toContain('12/12');
-    expect(alerte(ligne(absent('ABS N', ['2026-12-11', '2026-12-11'])))).toBe('');
-    expect(alerte(ligne(absent('CP', ['2026-12-07', '2026-12-14'])))).toBe('');
-    expect(alerte(ligne({ ...absent('AM', ['2026-12-07', '2026-12-14']), '2026-12-12': 'P' }))).toBe('');
+  it('un samedi sur deux : samedi planifié en AM déduit par son motif, samedi travaillé payé', () => {
+    const arret = absent('AM', ['2026-11-30', '2026-12-14']);
+    // 05/12 off, 12/12 planifié (AM) : 11 jours de semaine + 2 samedis.
+    const l = ligne({ ...arret, '2026-12-12': 'AM' });
+    expect([l.jrsTravailles, l.samedisOff]).toEqual([13, 1]);
+    expect(ligne({ ...arret, '2026-12-12': 'P' }).jrsTravailles).toBe(14);
+  });
+
+  it('absence puis jours vides jusqu’à la fin : samedi compté une seule fois', () => {
+    const vides = Object.fromEntries(joursDeLaPeriode('2026-12-14', '2026-12-31').filter((d) => d !== '2026-12-25').map((d) => [d, null]));
+    const l = ligne({ ...absent('AM', ['2026-12-07', '2026-12-11']), ...vides }, '2027-01-05');
+    // Du 01 au 05/12 : 5 jours ; semaine d'arrêt (6) retirée ; plus rien ensuite.
+    expect([l.samedisOff, l.jrsTravailles]).toEqual([1, 5]);
   });
 });
