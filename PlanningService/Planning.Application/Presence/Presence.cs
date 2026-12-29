@@ -112,11 +112,23 @@ public static class PresenceRegles
     /// <summary>
     /// v179 — Motif d'absence saisi à la main un jour qui ne se compte pas (samedi ou dimanche où l'agent n'était
     /// pas planifié, jour férié) : ignoré au tableau de présence et en paie. Un jour pointé garde son motif.
+    /// v205 — Exception : une absence non payée (AM, ABS N, ABS, AR, CSS, MAT) saisie un samedi par le responsable est
+    /// gardée et comptée, que l'agent soit planifié ou non : les 26 jours de paie comptent les samedis. Dimanches,
+    /// fériés, congés payés et autres motifs : règle inchangée. Rien n'est jamais saisi à la place du responsable.
     /// </summary>
     public static bool AbsenceHorsDecompte(string? codeSaisi, DateOnly jour, bool jourPlanifie, bool pointe) =>
         !pointe
+        && !SamediNonPaye(codeSaisi, jour)
         && PresenceCodes.VersAbsenceType(codeSaisi) is AbsenceType type
         && !CongeJours.Compte(type, jour, jourPlanifie, Planning.Application.Pointage.JoursFeries.Nom(jour) is not null);
+
+    private static readonly HashSet<string> AbsencesNonPayees = ["AM", "ABS N", "ABS", "AR", "CSS", "MAT"];
+
+    /// <summary>v205 — Absence non payée saisie un samedi non férié.</summary>
+    private static bool SamediNonPaye(string? codeSaisi, DateOnly jour) =>
+        jour.DayOfWeek == DayOfWeek.Saturday
+        && codeSaisi is not null && AbsencesNonPayees.Contains(codeSaisi)
+        && Planning.Application.Pointage.JoursFeries.Nom(jour) is null;
 
     /// <summary>
     /// Code calculé d'une journée, sans saisie du responsable :

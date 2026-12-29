@@ -369,6 +369,38 @@ export function premierJourAr(aujourdhui: string, ...agents: (PresenceAgentDto |
     .reduce<string | null>((m, j) => (m === null || j.jour.slice(0, 10) < m ? j.jour.slice(0, 10) : m), null);
 }
 
+/**
+ * v205 — Samedis vides pendant une absence, à renseigner par le responsable : les 26 jours de paie comptent les
+ * samedis, un samedi laissé vide reste donc payé. Signalés seulement : aucun motif n'est ajouté ici. Deux cas :
+ * - absent le jour ouvré d'avant (vendredi) et celui d'après (lundi), fériés sautés ;
+ * - toute la semaine absente (au moins 3 jours connus, aucun autre motif).
+ * Un samedi travaillé, déjà renseigné ou à venir n'est jamais signalé.
+ */
+export function samedisEnAbsence(aujourdhui: string, ...agents: (PresenceAgentDto | null | undefined)[]): string[] {
+  const jours = new Map(agents.flatMap((a) => a?.jours ?? []).map((j) => [j.jour.slice(0, 10), j]));
+  const motif = (j: string): string | null => {
+    const d = jours.get(j);
+    if (!d?.code || (d.absencePartielle && d.pointages?.length)) return null;
+    return (CODES_DEDUITS as readonly string[]).includes(d.code) ? d.code : null;
+  };
+  /** Premier jour ouvré non férié, en avançant ou en reculant (une semaine au plus). */
+  const voisin = (samedi: string, pas: 1 | -1): string => {
+    let j = addJour(samedi, pas === 1 ? 2 : -1);
+    for (let n = 0; n < 4 && jours.get(j)?.code === 'F'; n++) j = addJour(j, pas);
+    return j;
+  };
+  const res: string[] = [];
+  for (const [samedi, d] of jours) {
+    const [y, m, n] = samedi.split('-').map(Number);
+    if (new Date(y, m - 1, n).getDay() !== 6 || samedi > aujourdhui || d.code || d.pointages?.length) continue;
+    if (!motif(voisin(samedi, -1))) continue;
+    const semaine = [1, 2, 3, 4, 5].map((k) => addJour(samedi, -k)).filter((j) => jours.has(j) && jours.get(j)!.code !== 'F');
+    const semaineAbsente = semaine.length >= 3 && semaine.every((j) => !!motif(j));
+    if (semaineAbsente || motif(voisin(samedi, 1))) res.push(samedi);
+  }
+  return res.sort();
+}
+
 export function typePaie(type: string): string {
   return type.toLowerCase().startsWith('sous') ? 'Sous-Traitant' : 'Salarié';
 }
@@ -515,6 +547,10 @@ export function lignePaie(
   else if (sortieDansPeriode) alertes.push('Sortie pendant la période');
   if (elements.some((e) => e.type.includes('à valoriser'))) alertes.push('EVP à valoriser');
 
+  // v205 — Samedis de la période de référence vides pendant une absence : signalés, jamais remplis.
+  const samedisVides = samedisEnAbsence(civil?.aujourdhui ?? aujourdhuiIso(), agent, civil?.agentMois)
+    .filter((j) => j >= du && j <= au && estJourProduction(agent, j, plage));
+  if (samedisVides.length) alertes.push(`${samedisVides.length} samedi(s) pendant une absence sans motif, payé(s) : ${samedisVides.map(ddmm).join(', ')}`);
   if (nbVides > 0) alertes.push(sansPointeuse
     ? `${nbVides} jour(s) vide(s) payé(s) : pointeuse non reliée, à vérifier`
     : `${nbVides} jour(s) vide(s) non payé(s) à vérifier`);
@@ -699,6 +735,7 @@ export function reglesExport(du: string, au: string, mois?: { du: string; au: st
     'Jours vides (non payés) : jours passés sans pointage, sans motif et sans planning publié. Un samedi n’est retiré que si toute sa semaine est vide. Au moins 6 jours vides de suite en début ou fin de mois : comptés comme avant l’entrée ou après la sortie. Un samedi ou dimanche travaillé rend un jour de repos. Agent sans pointeuse reliée : jours vides payés, ligne signalée.',
     'Jours de production : entre la date d’entrée et la date de sortie, hors jours de formation.',
     `Absences déduites : ${CODES_DEDUITS.join(', ')}. Affichées sans être déduites : ${CODES_NON_DEDUITS.join(', ')}. Comptées sur les jours de production seulement.`,
+    'Samedi pendant une absence : déduit seulement si le responsable y a saisi le motif (AM, ABS N…) dans le tableau de présence. Un samedi laissé vide reste payé ; la ligne est signalée.',
     'Départ (AR, « Ne travaille plus ») : aucun jour payé à partir du premier jour AR, jusqu’à la fin du mois, même sans date de sortie. Ces jours sont hors production : ils ne sont pas comptés en plus dans les absences.',
     'Agent en formation : présent dans le fichier, 0 jour payé tant qu’il n’a pas intégré la production. Intégré pendant la période : payé au prorata de ses jours de production.',
     'Montant pénalité : référentiel unifié (feuille « Référentiel »), détail ligne par ligne dans « Détail pénalités ».',

@@ -513,3 +513,39 @@ describe('v201 — absence autorisée non payée, rien après un départ (AR)', 
     expect([l.jrsTravailles, l.sortie]).toEqual([25, '']);
   });
 });
+
+describe('v205 — samedis pendant une absence', () => {
+  const du = '2026-11-24';
+  const au = '2026-12-23';
+  const mois = moisCivilDePeriode(au);
+  const we = (d: string) => [0, 6].includes(new Date(`${d}T12:00:00`).getDay());
+  const absent = (code: string, ...plages: [string, string][]) => Object.fromEntries(plages.flatMap(([a, b]) =>
+    joursDeLaPeriode(a, b).filter((d) => !we(d) && d !== '2026-12-25').map((d) => [d, code])));
+  const ligne = (codes: Record<string, string | null>, aujourdhui = '2026-12-29') => {
+    const c = (d: string) => (d in codes ? codes[d] : d === '2026-12-25' ? 'F' : we(d) || d > aujourdhui ? null : 'P');
+    const faire = (a: string, b: string) => agent(joursDeLaPeriode(a, b).map((d) => jour(d, c(d))));
+    return lignePaie(faire(du, au), [], du, au, undefined, { mois, agentMois: faire(mois.du, mois.au), aujourdhui });
+  };
+
+  const samedis = (...j: string[]) => Object.fromEntries(j.map((x) => [x, 'AM']));
+  const alerte = (l: { alertes: string[] }) => l.alertes.find((a) => a.includes('samedi(s)')) ?? '';
+
+  it('cas réel : motif saisi par le responsable sur les 4 samedis → 3 jours', () => {
+    const l = ligne({ ...absent('AM', ['2026-11-27', '2026-12-29']), ...samedis('2026-11-28', '2026-12-05', '2026-12-12', '2026-12-19') });
+    expect([l.jrsTravailles, l.deduits.AM, alerte(l)]).toEqual([3, 23, '']);
+  });
+
+  it('samedis laissés vides : rien d’inventé (7 jours), mais signalés', () => {
+    const l = ligne(absent('AM', ['2026-11-27', '2026-12-29']));
+    expect([l.jrsTravailles, l.deduits.AM]).toEqual([7, 19]);
+    expect(alerte(l)).toBe('4 samedi(s) pendant une absence sans motif, payé(s) : 28/11, 05/12, 12/12, 19/12');
+  });
+
+  it('signalé : semaine entière, ou vendredi et lundi ; pas une absence isolée ni un congé payé', () => {
+    expect(alerte(ligne(absent('AM', ['2026-12-07', '2026-12-11'])))).toContain('12/12');
+    expect(alerte(ligne(absent('ABS N', ['2026-12-11', '2026-12-14'])))).toContain('12/12');
+    expect(alerte(ligne(absent('ABS N', ['2026-12-11', '2026-12-11'])))).toBe('');
+    expect(alerte(ligne(absent('CP', ['2026-12-07', '2026-12-14'])))).toBe('');
+    expect(alerte(ligne({ ...absent('AM', ['2026-12-07', '2026-12-14']), '2026-12-12': 'P' }))).toBe('');
+  });
+});
