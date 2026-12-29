@@ -522,7 +522,7 @@ describe('v207 — paie du 24 au 23', () => {
     .filter((d) => new Date(`${d}T12:00:00`).getDay() !== 0).map((d) => [d, code]));
   const ligne = (codes: Record<string, string | null>, extra: Partial<PresenceAgentDto> = {}, jx: Record<string, Partial<PresenceJourDto>> = {}, aujourdhui = '2026-12-29') => {
     const c = (d: string) => (d in codes ? codes[d] : d === '2026-12-25' ? 'F' : we(d) || d > aujourdhui ? null : 'P');
-    const faire = (a: string, b: string) => agent(joursDeLaPeriode(a, b).map((d) => jour(d, c(d), jx[d] ?? {})), extra);
+    const faire = (a: string, b: string) => agent(joursDeLaPeriode(a, b).map((d) => jour(d, c(d), jx[d] ?? {})), { role: 'Pilote', ...extra });
     return lignePaie(faire(du, au), [], du, au, undefined, undefined, { agentMois: faire('2026-12-01', '2026-12-31'), aujourdhui });
   };
 
@@ -567,15 +567,38 @@ describe('v207 — paie du 24 au 23', () => {
     expect(ligne(plage(null, '2026-11-24', '2026-12-31'), { pointeuseReliee: false }).jrsTravailles).toBe(22);
   });
 
-  it('v209 — cas réel : jours travaillés = cases P et CP, samedi vide jamais compté, même règle pour tous les rôles', () => {
+  it('v209 — cas réel : jours travaillés = cases P et CP, samedi vide jamais compté pour un pilote', () => {
     const am = Object.fromEntries(['2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16'].map((d) => [d, 'AM']));
     const agentA = { '2026-11-30': 'ABS N', '2026-12-05': 'P', '2026-12-19': 'P', ...am };
-    for (const role of ['Pilote', 'Superviseur']) {
-      const l = ligne(agentA, { role });
-      expect([l.jrsTravailles, l.joursPresents, l.totalAbsences]).toEqual([18, 18, 6]);
-    }
+    const l = ligne(agentA);
+    expect([l.jrsTravailles, l.joursPresents, l.totalAbsences]).toEqual([18, 18, 6]);
     expect(ligne({ ...agentA, '2026-11-30': 'CP' }).jrsTravailles).toBe(19);
     // Un jour vide en semaine n'est pas compté.
     expect(ligne({ '2026-12-09': null }).jrsTravailles).toBe(21);
+  });
+
+  it('v210 — samedi vide sans motif : compté pour tous les rôles sauf Pilote', () => {
+    const sup = { role: 'Superviseur' };
+    expect(ligne({}, sup).jrsTravailles).toBe(26);
+    expect(ligne({}).jrsTravailles).toBe(22);
+    expect(ligne({}, { role: 'Employee' }).jrsTravailles).toBe(22);
+    // Avec un motif, le samedi suit son motif.
+    expect(ligne({ '2026-12-12': 'ABS' }, sup).jrsTravailles).toBe(25);
+    expect(ligne({ '2026-12-12': 'CP' }, sup).jrsTravailles).toBe(26);
+    // Une absence isolée ne retire que son jour, un congé payé ne retire rien.
+    expect(ligne({ '2026-12-11': 'AM' }, sup).jrsTravailles).toBe(25);
+    expect(ligne(Object.fromEntries(['07', '08', '09', '10', '11', '14'].map((d) => [`2026-12-${d}`, 'CP'])), sup).jrsTravailles).toBe(26);
+  });
+
+  it('v210 — jamais au milieu d’un arrêt, ni avant l’arrivée, ni après le départ, ni à venir', () => {
+    const sup = { role: 'Référent technique' };
+    const arret = Object.fromEntries(Object.entries(plage('AM', '2026-11-27', '2026-12-29')).filter(([d]) => !we(d) && d !== '2026-12-25'));
+    expect(ligne(arret, sup).jrsTravailles).toBe(3);
+    expect(ligne({}, { ...sup, dateEntree: '2026-12-17' }).jrsTravailles).toBe(6);
+    expect(ligne(plage(null, '2026-11-24', '2026-12-16'), sup).jrsTravailles).toBe(6);
+    expect(ligne(plage(null, '2026-11-24', '2026-12-31'), sup).jrsTravailles).toBe(0);
+    expect(ligne({}, { ...sup, dateSortie: '2026-12-11' }).jrsTravailles).toBe(16);
+    // Le 10/12 : 13 jours P + samedis 28/11 et 05/12 ; le 12/12 pas encore compté.
+    expect(ligne({}, sup, {}, '2026-12-10').jrsTravailles).toBe(15);
   });
 });

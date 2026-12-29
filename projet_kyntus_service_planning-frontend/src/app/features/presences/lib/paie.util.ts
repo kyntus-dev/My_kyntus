@@ -375,6 +375,11 @@ export function premierJourAr(aujourdhui: string, ...agents: (PresenceAgentDto |
     .reduce<string | null>((m, j) => (m === null || j.jour.slice(0, 10) < m ? j.jour.slice(0, 10) : m), null);
 }
 
+/** v210 — Rôle Pilote (« Employee » : ancien nom du même rôle dans l'annuaire). */
+export function estPilote(role: string | null | undefined): boolean {
+  return ['pilote', 'employee'].includes((role ?? '').trim().toLowerCase());
+}
+
 export function typePaie(type: string): string {
   return type.toLowerCase().startsWith('sous') ? 'Sous-Traitant' : 'Salarié';
 }
@@ -446,19 +451,38 @@ export function lignePaie(
     productionReference[i] && codesReference[i] === code && !partiel(j) && (!jusquA || j < jusquA)).length;
 
   // v209 — Jours travaillés = ce qui est écrit dans les cases : P et CP (plus fériés et motifs « non déduits »).
-  // Une case vide n'est jamais comptée, samedi compris. Seule exception : sans pointeuse reliée, un jour passé vide du
-  // lundi au vendredi reste compté et la ligne est signalée (v200).
+  // Une case vide n'est pas comptée, sauf :
+  // - sans pointeuse reliée, un jour passé vide du lundi au vendredi reste compté et la ligne est signalée (v200) ;
+  // - v210 : un samedi passé vide, pour tous les rôles sauf Pilote. Jamais au milieu d'une absence : vendredi et lundi
+  //   non payés (fériés sautés), ou toute la semaine non payée.
   const joursReels = (): number => {
     const payes = new Set<string>(['P', ...CODES_NON_DEDUITS]);
     const actif = (i: number) => production[i] && !!codes[i] && codes[i] !== 'F';
     const premier = colonnes.findIndex((_, i) => actif(i));
     const dernier = colonnes.reduce((m, _, i) => (actif(i) ? i : m), -1);
+    /** Jour ouvré connu et passé, sans présence, congé payé ni motif non déduit. */
+    const nonPaye = (j: string): boolean => {
+      const code = lireJour(j)?.code ?? '';
+      return !!lireJour(j) && j < aujourdhui && code !== 'F' && !partiel(j) && !payes.has(code) && !(sansPointeuse && !code);
+    };
+    const voisin = (samedi: string, pas: 1 | -1): string => {
+      let j = addJour(samedi, pas === 1 ? 2 : -1);
+      for (let n = 0; n < 4 && lireJour(j)?.code === 'F'; n++) j = addJour(j, pas);
+      return j;
+    };
+    const samediCompte = (samedi: string): boolean => {
+      if (estPilote(agent.role) || samedi >= aujourdhui) return false;
+      if (nonPaye(voisin(samedi, -1)) && nonPaye(voisin(samedi, 1))) return false;
+      const semaine = [1, 2, 3, 4, 5].map((n) => addJour(samedi, -n)).filter((j) => !!lireJour(j) && lireJour(j)!.code !== 'F');
+      return semaine.some((j) => !nonPaye(j));
+    };
     return colonnes.filter((j, i) => {
       if (!production[i]) return false;
       if (partiel(j) || payes.has(codes[i])) return true;
       if (codes[i] === 'F') return sansPointeuse || (premier >= 0 && i > premier && (i < dernier || !bordNonPaye));
       const [y, m, d] = j.split('-').map(Number);
-      return !codes[i] && sansPointeuse && j < aujourdhui && new Date(y, m - 1, d).getDay() !== 6;
+      if (codes[i]) return false;
+      return new Date(y, m - 1, d).getDay() === 6 ? samediCompte(j) : sansPointeuse && j < aujourdhui;
     }).length;
   };
 
@@ -720,7 +744,7 @@ export function reglesExport(du: string, au: string, mois?: { du: string; au: st
     ...periode,
     mois
       ? `Jrs travaillés : mois complet = ${JOURS_PAIE} − absences déduites − jours vides. Mois incomplet = jours de production du lundi au samedi (${JOURS_PAIE} au plus) − les mêmes retraits.`
-      : `Jrs travaillés = nombre de cases P et CP de la période, plus les fériés et les motifs affichés sans être déduits (${CODES_NON_DEDUITS.filter((c) => c !== 'CP').join(', ')}). Une case vide n’est pas comptée, samedi compris.`,
+      : `Jrs travaillés = nombre de cases P et CP de la période, plus les fériés et les motifs affichés sans être déduits (${CODES_NON_DEDUITS.filter((c) => c !== 'CP').join(', ')}). Samedi vide sans motif : compté pour tous les rôles sauf Pilote, jamais au milieu d’une absence (vendredi et lundi non payés, ou toute la semaine). Toute autre case vide n’est pas comptée.`,
     'Jours vides (pour information) : jours passés sans pointage, sans motif et sans planning publié. Ils ne sont pas dans les jours travaillés. Agent sans pointeuse reliée : jours vides du lundi au vendredi comptés, ligne signalée.',
     'Jours de production : entre la date d’entrée et la date de sortie, hors jours de formation.',
     `Absences déduites : ${CODES_DEDUITS.join(', ')}. Affichées sans être déduites : ${CODES_NON_DEDUITS.join(', ')}. Comptées sur les jours de production seulement.`,

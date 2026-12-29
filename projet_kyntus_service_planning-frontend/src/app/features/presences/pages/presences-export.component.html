@@ -164,7 +164,7 @@
               @for (c of codesDeduits; track c) { <th class="pze-g-deduit">{{ c }}</th> }
               @for (c of codesNonDeduits; track c) { <th>{{ c }}</th> }
               <th class="pze-g-paie" title="Statut paie : production, prorata, en formation">Statut</th>
-              <th class="pze-g-paie" title="Nombre de cases P et CP de la période, plus les fériés et les motifs non déduits (DF, REC, AT, ENF, PAT)">Jrs trav.</th>
+              <th class="pze-g-paie" title="Nombre de cases P et CP de la période, plus les fériés et les motifs non déduits (DF, REC, AT, ENF, PAT). Samedi vide sans motif : compté, sauf pour un pilote et sauf au milieu d’une absence">Jrs trav.</th>
               <th class="pze-g-paie" title="Jours passés sans pointage, sans motif et sans planning : non payés">Vides</th>
               <th class="pze-g-paie">Total abs.</th>
               <th class="pze-g-paie" title="Retards non autorisés">Retards</th>
@@ -226,8 +226,8 @@
       </div>
       <p class="ku-card-sub pz-note">
         La paie va du 24 au 23 : jours travaillés, absences, EVP, retards et heures supplémentaires sont tous comptés sur cette période, sans jour
-        payé d’avance. Jours travaillés = nombre de cases P et CP, plus les fériés et les motifs non déduits (DF, REC, AT, ENF, PAT). Une case vide n’est
-        pas comptée, samedi compris.
+        payé d’avance. Jours travaillés = nombre de cases P et CP, plus les fériés et les motifs non déduits (DF, REC, AT, ENF, PAT). Un samedi vide
+        sans motif est compté pour tous les rôles sauf Pilote, jamais au milieu d’une absence. Toute autre case vide n’est pas comptée.
         Aperçu condensé : le fichier Excel contient les 3 colonnes d’identité, un jour par colonne (lundi → samedi) et les colonnes de paie,
         dans l’ordre du récapitulatif actuel, avec les commentaires, le détail des EVP et l’origine des pénalités (code, rang, montant) en texte,
         puis la colonne « Statut paie ». Survolez « Pénalité » ou « Détail » pour lire ces textes.
