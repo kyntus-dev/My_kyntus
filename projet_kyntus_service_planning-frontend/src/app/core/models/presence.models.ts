@@ -190,9 +190,12 @@ export interface EvpDto {
   commentaire: string;
   auteur: string | null;
   createdAt: string;
+  /** v214 : nombre d'heures saisi (heures supp., renforts, samedis) ; null : ancienne saisie. */
+  heures?: number | null;
 }
 
 export interface EvpRequest {
+  heures?: number | null;
   userId: number;
   date: string;
   type: string;

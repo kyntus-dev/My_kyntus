@@ -390,6 +390,15 @@ public sealed class PresenceService(
                 .ToListAsync(ct))
             .GroupBy(g => g.UserId)
             .ToDictionary(g => g.Key, g => g.First().GroupNumber);
+        // v214 : planning envoyé ou enregistré, semaines entières (le samedi se lit avec le reste de sa semaine).
+        var (plDu, plAu) = (du.AddDays(-6), au.AddDays(6));
+        var planningParAgent = (await db.ShiftAssignments.AsNoTracking()
+                .Where(a => ids.Contains(a.UserId) && a.AssignedDate >= plDu && a.AssignedDate <= plAu && !a.IsHoliday
+                            && (a.WeeklyPlanning.Status == PlanningStatus.Published
+                                || (a.WeeklyPlanning.EnregistreLe != null && a.WeeklyPlanning.Status != PlanningStatus.Archived)))
+                .Select(a => new { a.UserId, a.AssignedDate, Horaire = a.SubServiceShiftConfigId != null || a.ShiftId != null || a.HeureDebutManuelle != null })
+                .ToListAsync(ct))
+            .ToLookup(a => a.UserId, a => (a.AssignedDate, a.Horaire));
         var aujourdhui = DateOnly.FromDateTime(DateTime.UtcNow);
         var profils = await db.UserHrProfiles.AsNoTracking()
             .Where(p => ids.Contains(p.UserId))
@@ -505,10 +514,11 @@ public sealed class PresenceService(
             // v213 — Jours vides où la personne devait travailler : signalés, jamais remplis.
             if (org is not null && s.IdsPointeuse.Count > 0)
             {
-                var samedis = CalendrierSamediAgent.Calculer(org.Role, org.SubServiceId, org.SaturdayWorkMode, org.Level,
+                var samedisDuGroupe = CalendrierSamediAgent.Calculer(org.Role, org.SubServiceId, org.SaturdayWorkMode, org.Level,
                     groupesSamedi.TryGetValue(s.UserId, out var groupe) ? groupe : null, du, au).Samedis.Select(x => x.Samedi).ToHashSet();
+                var samedis = JoursSansMotif.SamedisATravailler(du, au, planningParAgent[s.UserId], samedisDuGroupe);
                 var sansMotif = JoursSansMotif.Trouver(
-                    jours.Select(j => new JoursSansMotif.Jour(j.Jour, j.Code, j.Pointages.Count > 0, j.Planning is not null,
+                    jours.Select(j => new JoursSansMotif.Jour(j.Jour, j.Code, j.Pointages.Count > 0,
                         !contrat.Couvre(j.Jour) || EnFormation(profil, j.Jour))),
                     KyntusRoleNames.IsPilote(org.Role), samedis, aujourdhui);
                 if (sansMotif.Count > 0)

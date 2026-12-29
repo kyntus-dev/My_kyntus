@@ -239,7 +239,10 @@ public sealed class PresenceSuiviService(
             throw new PresenceRefusException("Montant hors limites.");
         ligne.Date = request.Date;
         ligne.Type = Choix(request.Type, types, "Type d'élément");
+        if (request.Heures is < 0 or > 24)
+            throw new PresenceRefusException("Nombre d'heures : entre 0 et 24 pour une journée.");
         ligne.Montant = Math.Round(request.Montant, 2);
+        ligne.Heures = request.Heures is > 0 ? Math.Round(request.Heures.Value, 2) : null;
         ligne.Commentaire = Obligatoire(request.Commentaire, 1000, "Le commentaire");
         ligne.CreatedAt = DateTime.UtcNow;
         ligne.CreatedBy = auteur.UserId;
@@ -352,7 +355,7 @@ public sealed class PresenceSuiviService(
         new(a.Id, a.UserId, noms.GetValueOrDefault(a.UserId) ?? $"#{a.UserId}", a.Date, a.Type, a.Commentaire, a.CreatedByNom, a.CreatedAt, a.Code);
 
     private static EvpDto Map(ElementVariablePaie e, IReadOnlyDictionary<int, string> noms) =>
-        new(e.Id, e.UserId, noms.GetValueOrDefault(e.UserId) ?? $"#{e.UserId}", e.Date, e.Type, e.Montant, e.Commentaire, e.CreatedByNom, e.CreatedAt);
+        new(e.Id, e.UserId, noms.GetValueOrDefault(e.UserId) ?? $"#{e.UserId}", e.Date, e.Type, e.Montant, e.Commentaire, e.CreatedByNom, e.CreatedAt, e.Heures);
 
     private static string Choix(string? valeur, IReadOnlyList<string> liste, string libelle)
     {

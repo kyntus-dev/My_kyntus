@@ -32,11 +32,11 @@ describe('export paie', () => {
     const entetes = entetesPaie('2026-10-01', '2026-10-31');
     // v61 : + 3 colonnes de présence, + 6 catégories d'EVP, + 5 colonnes d'heures supplémentaires.
     // v195 : + AT, ENF, PAT (affichés, non déduits). v200 : + Jours vides (non payés).
-    expect(entetes).toHaveLength(54 + 3 + 6 + 5 + 3 + 2);
+    expect(entetes).toHaveLength(54 + 3 + 6 + 5 + 3 + 2 + 6); // v214 : + 6 colonnes de saisies
     expect(entetes.slice(0, 4)).toEqual(['Type', 'Affectation', 'Pilote', 'jeu\n01/10']);
     expect(entetes).not.toContain('dim\n04/10');
     expect(entetes.slice(-2)).toEqual(['Sortie (AR)', 'Statut paie']);
-    expect(entetes.slice(-43, -36)).toEqual(['Formation', 'Type de formation', 'Date entrée', 'Abs. partielle', 'ABS N (déduit)', 'AM (déduit)', 'AR (déduit)']);
+    expect(entetes.slice(-49, -42)).toEqual(['Formation', 'Type de formation', 'Date entrée', 'Abs. partielle', 'ABS N (déduit)', 'AM (déduit)', 'AR (déduit)']);
     // Les colonnes existantes gardent leur ordre relatif.
     const ordre = ['Jrs travaillés', 'Total des absences', 'Cumul retards', 'Manque de Pointage', 'Commentaire Présence', 'Éléments Variables de Paie', 'Total EVP', 'Montant pénalité', 'Origine pénalité', 'Sortie (AR)', 'Statut paie'];
     expect(ordre.map((c) => entetes.indexOf(c))).toEqual([...ordre.map((c) => entetes.indexOf(c))].sort((a, b) => a - b));
@@ -55,7 +55,7 @@ describe('export paie', () => {
     expect(joursPayes(0, 27, 0)).toBe(0);
   });
 
-  it('jours travaillés = 26 − absences déduites (ABS comprise, v201) ; CP, DF, REC non déduits', () => {
+  it('jours travaillés = 26 − absences déduites (ABS comprise, v201) ; CP payé ; REC déduit (v214)', () => {
     const du = '2026-10-01';
     const au = '2026-10-31';
     const codes: Record<string, string> = {
@@ -73,10 +73,11 @@ describe('export paie', () => {
     const l = lignePaie(a, evp, du, au);
 
     expect(joursOuvres(du, au)).toHaveLength(27);
-    expect(l.totalAbsences).toBe(4);
+    expect(l.totalAbsences).toBe(5);
     expect(l.deduits.ABS).toBe(1);
-    expect(l.nonDeduits).toEqual({ CP: 1, DF: 0, REC: 1, AT: 0, ENF: 0, PAT: 0 });
-    expect(l.jrsTravailles).toBe(22);
+    expect(l.nonDeduits).toEqual({ CP: 1 });
+    expect(l.deduits.REC).toBe(1);
+    expect(l.jrsTravailles).toBe(21);
     expect(l.statutPaie).toBe('Production');
     expect(l.type).toBe('Sous-Traitant');
     expect(l.affectation).toBe('SFR FTTH');
@@ -86,7 +87,7 @@ describe('export paie', () => {
     expect(l.absPartielle).toBe(1);
     expect(l.commentaires).toBe('08/10 : (sup) Justificatif reçu');
     // v61 : détail regroupé par type, sans les longs commentaires ; montants rangés par catégorie.
-    expect(l.evp).toBe('Heures Supp. (à valoriser) : à valoriser (05/10) | Prime : 300 (20/10)');
+    expect(l.evp).toBe('Heures Supp. (à valoriser) = 4 h : 4 h (05/10) | Prime : 300 (20/10)');
     expect(l.evpCategories).toEqual([0, 0, 300, 0, 0, 0]);
     expect(l.joursPresents).toBe(21);
     expect(l.presentsParDefaut).toBe(0);
@@ -361,18 +362,18 @@ describe('v195 — chaque motif pris en compte, absence partielle et retard just
   const du = '2026-10-01';
   const au = '2026-10-31';
 
-  it('AT, ENF et PAT : comptés et affichés, non déduits', () => {
+  it('AT, ENF et PAT : comptés, affichés et déduits (v214)', () => {
     const codes: Record<string, string> = { '2026-10-01': 'AT', '2026-10-02': 'ENF', '2026-10-03': 'PAT', '2026-10-05': 'AM' };
     const l = lignePaie(agent(joursDeLaPeriode(du, au).map((d) => jour(d, codes[d] ?? 'P'))), [], du, au);
-    expect(l.nonDeduits.AT).toBe(1);
-    expect(l.nonDeduits.ENF).toBe(1);
-    expect(l.nonDeduits.PAT).toBe(1);
-    expect(l.totalAbsences).toBe(1);
-    expect(l.jrsTravailles).toBe(25);
+    expect(l.deduits.AT).toBe(1);
+    expect(l.deduits.ENF).toBe(1);
+    expect(l.deduits.PAT).toBe(1);
+    expect(l.totalAbsences).toBe(4);
+    expect(l.jrsTravailles).toBe(22);
     const entetes = entetesPaie(du, au);
     const v = valeursPaie(l);
-    expect(v[entetes.indexOf('AT')]).toBe(1);
-    expect(v[entetes.indexOf('PAT')]).toBe(1);
+    expect(v[entetes.indexOf('AT (déduit)')]).toBe(1);
+    expect(v[entetes.indexOf('PAT (déduit)')]).toBe(1);
   });
 
   it('absence partielle pointée : ni comptée ni déduite, même avec un motif ; comptée présente', () => {
@@ -384,10 +385,10 @@ describe('v195 — chaque motif pris en compte, absence partielle et retard just
     expect(l.totalAbsences).toBe(0);
     expect(l.absPartielle).toBe(1);
     expect(l.joursPresents).toBe(27);
-    // Sans pointage, le motif saisi reste une absence entière.
+    // v214 : même sans pointage, une absence partielle compte comme travaillée.
     const sans = lignePaie(agent(joursDeLaPeriode(du, au).map((d) => d === '2026-10-06'
       ? jour(d, 'ABS N', { absencePartielle: true }) : jour(d, 'P'))), [], du, au);
-    expect(sans.deduits['ABS N']).toBe(1);
+    expect(sans.deduits['ABS N']).toBe(0);
   });
 
   it('retard autorisé (ou justifié par une absence partielle) : ni cumul, ni pénalité', () => {
@@ -636,5 +637,79 @@ describe('v213 — présence du 1er à la fin du mois, absences du 24 au 23', ()
     expect(ligne(ar).jrsTravailles).toBe(12);
     expect(ligne({ ...semaine(null, '2026-11-24', '2026-12-31'), '2026-12-25': 'F' }).jrsTravailles).toBe(0);
     expect(ligne({ ...semaine(null, '2026-11-24', '2026-12-31'), '2026-12-25': 'F' }, { dateEntree: '2024-01-01' }).jrsTravailles).toBe(0);
+  });
+});
+
+describe('v214 — heures supp. saisies', () => {
+  const du = '2026-11-24';
+  const au = '2026-12-23';
+  const mois = moisCivilDePeriode(au);
+  // Cas réel : 25 journées saisies, 46 h, dont 8 jours de congé payé et un samedi pointé (7h30).
+  const HEURES: Record<string, number> = {
+    '2026-11-24': 2, '2026-11-25': 2, '2026-11-26': 2, '2026-11-27': 2, '2026-11-28': 2, '2026-11-30': 3, '2026-12-01': 2, '2026-12-02': 2,
+    '2026-12-03': 2, '2026-12-04': 2, '2026-12-05': 2, '2026-12-07': 2, '2026-12-08': 2, '2026-12-09': 1, '2026-12-10': 1, '2026-12-11': 2,
+    '2026-12-12': 2, '2026-12-14': 2, '2026-12-15': 2, '2026-12-16': 2, '2026-12-17': 1, '2026-12-18': 1, '2026-12-19': 2, '2026-12-21': 1, '2026-12-22': 2,
+  };
+  const CP = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-14', '2026-12-15'];
+  const faire = (a: string, b: string) => agent(joursDeLaPeriode(a, b).map((d) => jour(d,
+    CP.includes(d) ? 'CP' : d === '2026-12-05' || new Date(`${d}T12:00:00`).getDay() === 0 ? null : 'P',
+    d === '2026-11-28' ? { hsDimancheFerieMinutes: 450 } : d === '2026-12-23' ? { hsAvant21Minutes: 60 } : {})), { role: 'Pilote' });
+  const ligne = (evp: EvpDto[]) => lignePaie(faire(du, au), evp, du, au, undefined, { mois, agentMois: faire(mois.du, mois.au), aujourdhui: '2026-12-29' });
+  const saisie = (date: string, id: number, extra: Partial<EvpDto>): EvpDto =>
+    ({ id, userId: 7, agent: '', date, type: 'Heures Supp. (à valoriser)', montant: 0, commentaire: 'validé', auteur: null, createdAt: '', ...extra });
+
+  it('46 h saisies (case ou justification) : toutes additionnées, la détection du même jour n’est pas ajoutée', () => {
+    for (const extra of [(h: number) => ({ heures: h }), (h: number) => ({ commentaire: `${h}h supp validées` })]) {
+      const l = ligne(Object.entries(HEURES).map(([d, h], i) => saisie(d, i, extra(h))));
+      expect([l.hsSaisies, l.hsDimancheFerie, l.hsAvant21, l.hsTotal]).toEqual([46, 0, 1, 47]); // + 1 h pointée le 23/12, jour sans saisie
+      expect(l.hsDetail).toContain('28/11 7h30 dim./férié au pointage, non ajouté | 28/11 2h saisies');
+      expect(l.evp.startsWith('Heures Supp. (à valoriser) = 46 h : 2 h (24/11), 2 h (25/11)')).toBe(true);
+      expect(l.alertes).toContain('Heures supp. saisies un jour de congé ou d’absence : 07/12, 08/12, 09/12, 10/12, 11/12, 12/12 (+2)');
+      const v = valeursPaie(l);
+      const e = entetesPaie(mois.du, mois.au, joursAvantMois(du, mois));
+      expect(v).toHaveLength(e.length);
+      expect([v[e.indexOf('HS saisies (h)')], v[e.indexOf('Total HS (h)')], v[e.indexOf('Renforts (nb)')], v[e.indexOf('Montant pénalité')]]).toEqual([46, 47, 0, 0]);
+    }
+  });
+
+  it('nombre d’heures illisible : signalé, jamais deviné ; le pointage du jour reste compté', () => {
+    const l = ligne([saisie('2026-11-28', 1, {}), saisie('2026-12-01', 2, { heures: 2 })]);
+    expect([l.hsSaisies, l.hsTotal]).toEqual([2, 10.5]);
+    expect(l.alertes).toContain('Heures supp. à préciser : 28/11');
+  });
+
+  it('renforts, samedis et challenges comptés à part', () => {
+    const l = ligne([saisie('2026-12-01', 1, { type: 'Renforts (à valoriser)', heures: 4 }), saisie('2026-12-02', 2, { type: 'Renforts (à valoriser)' }),
+      saisie('2026-12-05', 3, { type: 'Samedis (à valoriser)' }), saisie('2026-12-03', 4, { type: 'Challenges (à valoriser)' })]);
+    expect([l.renforts, l.renfortsHeures, l.samedisSaisis, l.samedisSaisisHeures, l.challenges, l.hsSaisies]).toEqual([2, 4, 1, 0, 1, 0]);
+  });
+});
+
+describe('v214 — motifs comptés comme travaillés', () => {
+  const du = '2026-11-24';
+  const au = '2026-12-23';
+  const mois = moisCivilDePeriode(au);
+  const sem = (d: string) => new Date(`${d}T12:00:00`).getDay();
+  const ligne = (codes: Record<string, string | null>, role = 'Pilote', jx: Record<string, Partial<PresenceJourDto>> = {}) => {
+    const c = (d: string) => (d in codes ? codes[d] : d === '2026-12-25' ? 'F' : [0, 6].includes(sem(d)) || d >= '2026-12-30' ? null : 'P');
+    const faire = (a: string, b: string) => agent(joursDeLaPeriode(a, b).map((d) => jour(d, c(d), jx[d] ?? {})), { role });
+    return lignePaie(faire(du, au), [], du, au, undefined, { mois, agentMois: faire(mois.du, mois.au), aujourdhui: '2026-12-29' });
+  };
+
+  it('P, CP, férié et absence partielle comptés ; tout autre motif retiré', () => {
+    expect(ligne({ '2026-12-09': 'CP' }).jrsTravailles).toBe(26);
+    expect(ligne({ '2026-12-09': 'F' }).jrsTravailles).toBe(26);
+    expect(ligne({ '2026-12-09': 'ABS' }, 'Pilote', { '2026-12-09': { absencePartielle: true } }).jrsTravailles).toBe(26);
+    for (const code of ['ABS N', 'AM', 'CSS', 'MAT', 'ABS', 'DF', 'REC', 'AT', 'ENF', 'PAT']) {
+      expect([code, ligne({ '2026-12-09': code }).jrsTravailles]).toEqual([code, 25]);
+    }
+  });
+
+  it('cas réel : AM tout le mois → 3, sans rien ajouter pour les P du 24 au 26/11 ; calcul écrit en clair', () => {
+    const am = Object.fromEntries(joursDeLaPeriode('2026-11-27', '2026-12-29')
+      .filter((d) => sem(d) !== 0 && !['2026-11-28', '2026-12-05', '2026-12-25'].includes(d)).map((d) => [d, 'AM']));
+    const l = ligne(am, 'Ingénieur');
+    expect([l.jrsTravailles, l.joursPresents, l.absencesAvantMois, l.totalAbsences, l.samedisOff]).toEqual([3, 0, 2, 21, 2]);
+    expect(l.calculJours).toContain('Du 01/12 au 31/12 : 26 jour(s) − 19 absence(s) du 01/12 au 23/12 − 2 absence(s) du 24/11 au 30/11 − 2 samedi(s) au milieu d’une absence = 3.');
   });
 });

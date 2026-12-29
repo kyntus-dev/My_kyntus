@@ -777,6 +777,7 @@ public class AppDbContext : DbContext
             e.HasKey(x => x.Id);
             e.Property(x => x.Type).HasMaxLength(60).IsRequired();
             e.Property(x => x.Montant).HasPrecision(12, 2);
+            e.Property(x => x.Heures).HasPrecision(6, 2);
             e.Property(x => x.Commentaire).HasMaxLength(1000).IsRequired();
             e.Property(x => x.CreatedByNom).HasMaxLength(120);
             e.HasIndex(x => new { x.UserId, x.Date });

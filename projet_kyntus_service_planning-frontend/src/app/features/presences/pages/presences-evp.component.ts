@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PresenceSuiviService } from '../../../core/services/presence-suivi.service';
+import { avecHeures, estHeuresSupp, heuresElement, totauxSaisis } from '../lib/evp-heures.util';
 import type { EvpDto, PresenceAgentRefDto, SuiviCatalogues, TypePersonnaliseDto } from '../../../core/models/presence.models';
 import { PlatformAccessService } from '../../../core/platform-access/platform-access.service';
 import { KyntusToastService } from '../../../shared/components/ui/kyntus-toast.service';
@@ -17,6 +18,8 @@ interface Formulaire {
   type: string;
   sens: 'gain' | 'retenue';
   montant: number | null;
+  /** v214 : nombre d'heures (heures supp., renforts, samedis). */
+  heures: number | null;
   commentaire: string;
   recherche: string;
 }
@@ -89,8 +92,14 @@ export class PresencesEvpComponent implements OnInit {
       retenues,
       net: gains + retenues,
       aValoriser: l.filter((e) => e.type.includes('à valoriser')).length,
+      heures: totauxSaisis(l).heuresSupp,
+      aPreciser: totauxSaisis(l).aPreciser.length,
     };
   });
+
+  readonly avecHeures = avecHeures;
+  readonly estHeuresSupp = estHeuresSupp;
+  readonly heuresElement = heuresElement;
 
   readonly groupes = computed(() => agentsParCellule(this.agents(), this.form().recherche));
 
@@ -134,7 +143,7 @@ export class PresencesEvpComponent implements OnInit {
     this.form.set(e
       ? {
           id: e.id, userId: e.userId, date: e.date.slice(0, 10), type: e.type, sens: e.montant < 0 ? 'retenue' : 'gain',
-          montant: Math.abs(e.montant), commentaire: e.commentaire, recherche: '',
+          montant: Math.abs(e.montant), heures: heuresElement(e), commentaire: e.commentaire, recherche: '',
         }
       : this.vide());
     this.modal?.nativeElement.showModal();
@@ -153,7 +162,12 @@ export class PresencesEvpComponent implements OnInit {
 
   valide(): boolean {
     const f = this.form();
-    return !!f.userId && !!f.type && !!f.date && f.montant !== null && f.montant >= 0 && !!f.commentaire.trim();
+    const heures = Number(f.heures ?? 0);
+    if (avecHeures(f.type) && (heures < 0 || heures > 24)) return false;
+    if (estHeuresSupp(f.type) && !(heures > 0)) return false;
+    // v214 : « à valoriser » : montant vide accepté (fixé par la paie), comme dans la fenêtre Journée.
+    const montantOk = f.montant === null ? f.type.includes('à valoriser') : f.montant >= 0;
+    return !!f.userId && !!f.type && !!f.date && montantOk && !!f.commentaire.trim();
   }
 
   enregistrer(): void {
@@ -165,6 +179,7 @@ export class PresencesEvpComponent implements OnInit {
       type: f.type,
       montant: (f.sens === 'retenue' ? -1 : 1) * Math.abs(f.montant ?? 0),
       commentaire: f.commentaire.trim(),
+      heures: avecHeures(f.type) && Number(f.heures) > 0 ? Number(f.heures) : null,
     };
     this.saving.set(true);
     const req = f.id ? this.svc.modifierEvp(f.id, body) : this.svc.ajouterEvp(body);
@@ -199,7 +214,7 @@ export class PresencesEvpComponent implements OnInit {
 
   private vide(): Formulaire {
     return {
-      id: null, userId: null, date: ymd(new Date()), type: this.types()[0] ?? '', sens: 'gain', montant: null, commentaire: '', recherche: '',
+      id: null, userId: null, date: ymd(new Date()), type: this.types()[0] ?? '', sens: 'gain', montant: null, heures: null, commentaire: '', recherche: '',
     };
   }
 }

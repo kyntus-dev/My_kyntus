@@ -299,7 +299,7 @@
                       <b>{{ el.titre }}</b>
                       @if (el.montant !== null) {
                         <span class="pz-evp-montant" [class.neg]="el.montant < 0" [class.pos]="el.montant > 0">
-                          {{ el.montant === 0 ? 'à valoriser' : (el.montant > 0 ? '+' : '') + el.montant + ' DH' }}
+                          {{ el.heures ? el.heures + ' h · ' : '' }}{{ el.montant === 0 ? 'à valoriser' : (el.montant > 0 ? '+' : '') + el.montant + ' DH' }}
                         </span>
                       }
                       @if (peutSupprimer(el)) {
@@ -337,6 +337,12 @@
               </label>
               @if (natureChoisie(e); as c) {
                 @if (c.genre === 'evp') {
+                  @if (avecHeures(c.valeur)) {
+                    <label class="ku-field"><span>Nombre d’heures{{ estHeuresSupp(c.valeur) ? '' : ' (facultatif)' }}</span>
+                      <input class="ku-input" type="number" min="0" max="24" step="0.25" placeholder="Ex. 2 ou 1,5"
+                             [ngModel]="e.evpHeures" (ngModelChange)="patch({ evpHeures: $event })" />
+                    </label>
+                  }
                   <div class="ku-field"><span>Montant</span>
                     <div class="pz-evp-montant-saisie">
                       <div class="ku-seg">

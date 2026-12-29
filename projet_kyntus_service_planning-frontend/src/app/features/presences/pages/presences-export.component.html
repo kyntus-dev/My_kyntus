@@ -30,7 +30,7 @@
     <div class="ku-kpi" [class.ku-kpi--danger]="synthese().penalites < 0"><span class="ku-kpi-label">Pénalités (référentiel)</span>
       <span class="ku-kpi-value">{{ montantFr(synthese().penalites) }}</span><span class="ku-kpi-sub">{{ synthese().agentsPenalises }} agent(s) · retards et manquements saisis</span></div>
     <div class="ku-kpi"><span class="ku-kpi-label">Total EVP</span><span class="ku-kpi-value">{{ montantFr(synthese().evp) }}</span>
-      <span class="ku-kpi-sub">éléments variables de la période · {{ synthese().hs }} h supp. détectées au pointage</span></div>
+      <span class="ku-kpi-sub">éléments variables de la période · {{ synthese().hs }} h supp. (saisies + pointage)</span></div>
   </div>
 
   <!-- v58 : validation du tableau de paie — réservée au RH, visible de tous. -->
@@ -158,7 +158,7 @@
               @if (voirJours()) { <th [attr.colspan]="jours().length">Jours (lundi → samedi)</th> }
               <th colspan="3">Entrées</th>
               <th [attr.colspan]="codesDeduits.length" class="pze-g-deduit">Absences déduites</th>
-              <th [attr.colspan]="codesNonDeduits.length">Non déduites</th>
+              <th [attr.colspan]="codesNonDeduits.length">Payé</th>
               <th colspan="7" class="pze-g-paie">Paie</th>
               <th colspan="4">EVP, heures supp. et commentaires</th>
               <th rowspan="2">À vérifier</th>
@@ -186,7 +186,7 @@
               <th class="pze-g-paie">Pénalité</th>
               <th>Manq.</th>
               <th>Total EVP</th>
-              <th title="Heures supplémentaires détectées au pointage (après la fin prévue, tranches de 30 min ; dimanche / férié)">HS (h)</th>
+              <th title="Heures supplémentaires saisies par les responsables, plus celles détectées au pointage les jours sans saisie">HS (h)</th>
               <th>Détail</th>
             </tr>
           </thead>
@@ -221,7 +221,7 @@
                     <span class="ku-chip" [class.ku-chip--info]="l.joursProduction === 0" [class.ku-chip--warn]="l.joursProduction > 0">{{ l.statutPaie }}</span>
                   }
                 </td>
-                <td class="pze-n pze-g-paie"><b>{{ l.jrsTravailles }}</b></td>
+                <td class="pze-n pze-g-paie" [title]="l.calculJours"><b>{{ l.jrsTravailles }}</b></td>
                 <td class="pze-n pze-g-paie" [class.ku-neg]="l.joursVides > 0">{{ l.joursVides || '' }}</td>
                 <td class="pze-n pze-g-paie" [class.ku-neg]="l.samedisOff > 0">{{ l.samedisOff || '' }}</td>
                 <td class="pze-n pze-g-paie" [class.ku-neg]="l.totalAbsences > 0">{{ l.totalAbsences || '' }}</td>
@@ -229,7 +229,7 @@
                 <td class="pze-n pze-g-paie" [class.ku-neg]="l.penalite < 0" [title]="l.originePenalite">{{ l.penalite || '' }}</td>
                 <td class="pze-n">{{ l.manques || '' }}</td>
                 <td class="pze-n" [class.ku-neg]="l.totalEvp < 0" [class.ku-pos]="l.totalEvp > 0">{{ l.totalEvp ? montantFr(l.totalEvp) : '' }}</td>
-                <td class="pze-n" [title]="l.hsDetail ? 'Avant 21h : ' + l.hsAvant21 + ' h · après 21h : ' + l.hsApres21 + ' h · dim./férié : ' + l.hsDimancheFerie + ' h\n' + l.hsDetail : ''">{{ l.hsTotal || '' }}</td>
+                <td class="pze-n" [title]="l.hsDetail ? 'Saisies : ' + l.hsSaisies + ' h · avant 21h : ' + l.hsAvant21 + ' h · après 21h : ' + l.hsApres21 + ' h · dim./férié : ' + l.hsDimancheFerie + ' h\n' + l.hsDetail : ''">{{ l.hsTotal || '' }}</td>
                 <td class="pze-detail" [title]="(l.originePenalite ? 'Pénalités : ' + l.originePenalite + '\n\n' : '') + (l.evp ? 'EVP : ' + l.evp : '') + (l.absencesAvantMois ? '\n\nAbsences déduites avant le 1er : ' + l.absencesAvantMois : '') + (l.commentaires ? '\n\nCommentaires : ' + l.commentaires : '') + (l.sortie ? '\n\n' + l.sortie : '')">
                   @if (l.originePenalite) { <span class="pze-tag pze-tag--ko">Pén.</span> }
                   @if (l.evp) { <span class="pze-tag">EVP</span> }
@@ -246,6 +246,7 @@
       </div>
       <p class="ku-card-sub pz-note">
         <b>Présences</b> : du 1er à la fin du mois, à partir de la date d’entrée. Du 24 à la fin du mois, tout le monde est présent automatiquement.
+        Comptent comme travaillés : P, CP, férié et absence partielle ; tout autre motif est retiré. Survolez « Jrs trav. » pour voir le calcul.
         <b>Absences</b> : du 24 du mois précédent au 23. Celles du 24 à la fin de ce mois seront déduites le mois prochain. Les colonnes grisées
         « Absences du 24 au … » servent seulement à vérifier ces absences. Samedi off : payé. Jour vide où la personne devait travailler :
         « Motif à saisir », les responsables sont prévenus.

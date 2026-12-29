@@ -37,6 +37,7 @@ import { ActiviteStructure, encadrementDans, optionsPerimetre } from '../lib/pre
 import { PresencesHistoriqueHtelComponent } from '../components/presences-historique-htel.component';
 import { PresencesNavComponent } from '../components/presences-nav.component';
 import { KyntusToastService } from '../../../shared/components/ui/kyntus-toast.service';
+import { avecHeures, estHeuresSupp } from '../lib/evp-heures.util';
 import {
   FILTRES_VIDES,
   ROLES_PRESENCE,
@@ -83,6 +84,8 @@ interface Edition {
   nature: ChoixNature;
   evpSens: 'gain' | 'retenue';
   evpMontant: number | null;
+  /** v214 : nombre d'heures (heures supp., renforts, samedis). */
+  evpHeures: number | null;
   /** Suite donnée d'un manquement (« Pénalité seule » par défaut). */
   suiteDonnee: string;
   justification: string;
@@ -177,6 +180,8 @@ export class PresencesTableauComponent implements OnInit {
   /** v46 : superviseurs et référents techniques n'autorisent pas les retards (le serveur le refuse aussi). */
   readonly peutAutoriserRetard = computed(() => this.data()?.peutAutoriserRetard !== false);
 
+  readonly avecHeures = avecHeures;
+  readonly estHeuresSupp = estHeuresSupp;
   readonly enteteJour = enteteJour;
   readonly familleCode = familleCode;
   readonly formatMinutes = formatMinutes;
@@ -501,6 +506,7 @@ export class PresencesTableauComponent implements OnInit {
       nature: '',
       evpSens: 'gain',
       evpMontant: null,
+      evpHeures: null,
       suiteDonnee: this.suitesDonnees()[0] ?? 'Pénalité seule',
       justification: '',
     });
@@ -582,6 +588,8 @@ export class PresencesTableauComponent implements OnInit {
     const c = decoderChoix(e.nature);
     if (!c) return null;
     if (!e.justification.trim()) return 'Ajoutez une justification pour l’élément de paie.';
+    if (c.genre === 'evp' && estHeuresSupp(c.valeur) && !(Number(e.evpHeures) > 0)) return 'Indiquez le nombre d’heures supplémentaires.';
+    if (c.genre === 'evp' && avecHeures(c.valeur) && (Number(e.evpHeures ?? 0) < 0 || Number(e.evpHeures ?? 0) > 24)) return 'Nombre d’heures : entre 0 et 24.';
     if (c.genre === 'evp' && !aValoriser(c.valeur) && (e.evpMontant === null || e.evpMontant === undefined || Number(e.evpMontant) <= 0)) {
       return 'Indiquez un montant supérieur à 0.';
     }
@@ -600,6 +608,7 @@ export class PresencesTableauComponent implements OnInit {
       return this.suivi.ajouterEvp({
         userId: e.agent.userId, date: jour, type: c.valeur,
         montant: (e.evpSens === 'retenue' ? -1 : 1) * montantSaisi, commentaire: justification,
+        heures: avecHeures(c.valeur) && Number(e.evpHeures) > 0 ? Number(e.evpHeures) : null,
       });
     }
     return this.suivi.ajouterAvertissement({

@@ -1,4 +1,5 @@
 import type { EvpDto, PresenceAgentDto } from '../../../core/models/presence.models';
+import { heuresElement, totauxSaisis } from './evp-heures.util';
 import { dateIntegration, estJourFormation, estJourProduction, plageFormation } from './formation.util';
 import { LIBELLES_RANG, REFERENTIEL, manquement, type OccurrencePenalite, type PenaliteAgent } from './manquements.util';
 import { joursDeLaPeriode } from './presence.util';
@@ -25,10 +26,12 @@ import { libelleTypeFormation } from '../../../core/hr/type-formation.util';
  *   l'ancienne règle « −50 par heure de retard cumulé » ; « Cumul retards » reste affiché.
  */
 export const JOURS_PAIE = 26;
-export const CODES_DEDUITS = ['ABS N', 'AM', 'AR', 'CSS', 'MAT', 'ABS'] as const; // v201 : absence autorisée non payée
-// v195 : AT (accident de travail), ENF (enfant malade) et PAT (paternité) n'apparaissaient nulle part : affichés,
-// non déduits (même règle que le serveur, liste des motifs du tableau de présence).
-export const CODES_NON_DEDUITS = ['CP', 'DF', 'REC', 'AT', 'ENF', 'PAT'] as const;
+/**
+ * v214 — Seuls P, CP, férié et absence partielle comptent comme travaillés : tout autre motif est déduit, y compris DF, REC,
+ * AT, ENF et PAT (avant : affichés sans être déduits).
+ */
+export const CODES_DEDUITS = ['ABS N', 'AM', 'AR', 'CSS', 'MAT', 'ABS', 'DF', 'REC', 'AT', 'ENF', 'PAT'] as const;
+export const CODES_NON_DEDUITS = ['CP'] as const;
 
 /**
  * v61 : éléments variables de paie rangés par catégorie (une colonne de montant chacune).
@@ -54,7 +57,12 @@ export function categorieEvp(type: string): number {
  * v61 : heures supplémentaires détectées au pointage (calcul serveur, PresenceRegles) : sortie après
  * la fin prévue, par tranches de 30 min, avant 21h / après 21h ; dimanche et férié : tout le temps travaillé.
  */
-export const COLONNES_HS = ['HS avant 21h (h)', 'HS après 21h (h)', 'HS dim./férié (h)', 'Total HS (h)', 'Détail HS'] as const;
+// v214 : « HS saisies » = heures saisies par les responsables. Total = saisies + pointage des autres jours : un jour saisi,
+// c'est la saisie qui compte (jamais les deux).
+export const COLONNES_HS = ['HS avant 21h (h)', 'HS après 21h (h)', 'HS dim./férié (h)', 'HS saisies (h)', 'Total HS (h)', 'Détail HS'] as const;
+
+/** v214 : autres éléments saisis, comptés un à un. */
+export const COLONNES_SAISIES = ['Renforts (nb)', 'Renforts (h)', 'Samedis saisis (nb)', 'Samedis saisis (h)', 'Challenges (nb)'] as const;
 
 /** v61 : présences de la ligne (mois civil + décalage). */
 export const COLONNES_PRESENCE = ['Jrs présents (pointage/saisie)', 'Présents par défaut (24→fin)', 'Abs. déduites avant le 1er',
@@ -80,6 +88,7 @@ export const COLONNES_FIN = [
   'Éléments Variables de Paie',
   ...CATEGORIES_EVP.map((c) => c.colonne),
   'Total EVP',
+  ...COLONNES_SAISIES,
   ...COLONNES_HS,
   'Montant pénalité',
   'Origine pénalité',
@@ -99,6 +108,8 @@ export interface LignePaie {
   cellule: string;
   /** Codes des jours lundi-samedi, dans l'ordre des colonnes. */
   jours: string[];
+  /** v214 : calcul des jours travaillés, écrit en clair. */
+  calculJours: string;
   /** v213 : même ordre — true : P automatique (24 → fin du mois), jour pas encore arrivé. */
   joursAuto: boolean[];
   /**
@@ -136,7 +147,15 @@ export interface LignePaie {
   hsAvant21: number;
   hsApres21: number;
   hsDimancheFerie: number;
+  /** v214 : heures supp. saisies par les responsables sur la période. */
+  hsSaisies: number;
+  /** Saisies + pointage des jours sans saisie. */
   hsTotal: number;
+  renforts: number;
+  renfortsHeures: number;
+  samedisSaisis: number;
+  samedisSaisisHeures: number;
+  challenges: number;
   hsDetail: string;
   penalite: number;
   originePenalite: string;
@@ -288,8 +307,14 @@ export function detailEvp(elements: readonly EvpDto[]): string {
   const parType = new Map<string, EvpDto[]>();
   for (const e of elements) parType.set(e.type, [...(parType.get(e.type) ?? []), e]);
   return [...parType.entries()].map(([type, liste]) => {
-    const montants = liste.map((e) => `${e.montant ? montantTexte(e.montant) : 'à valoriser'} (${ddmm(e.date)})`);
-    return `${type} : ${montants.join(', ')}`;
+    // v214 : les heures sont écrites, avec leur total.
+    const total = liste.reduce((s, e) => s + (heuresElement(e) ?? 0), 0);
+    const montants = liste.map((e) => {
+      const h = heuresElement(e);
+      const valeur = [h ? `${montantTexte(h)} h` : '', e.montant ? montantTexte(e.montant) : ''].filter(Boolean).join(' · ');
+      return `${valeur || 'à valoriser'} (${ddmm(e.date)})`;
+    });
+    return `${type}${total ? ` = ${montantTexte(total)} h` : ''} : ${montants.join(', ')}`;
   }).join(' | ');
 }
 
@@ -392,7 +417,7 @@ export function samedisEnAbsence(aujourdhui: string, ...agents: (PresenceAgentDt
   const jours = new Map(agents.flatMap((a) => a?.jours ?? []).map((j) => [j.jour.slice(0, 10), j]));
   const motif = (j: string): string | null => {
     const d = jours.get(j);
-    if (!d?.code || (d.absencePartielle && d.pointages?.length)) return null;
+    if (!d?.code || d.absencePartielle) return null;
     return (CODES_DEDUITS as readonly string[]).includes(d.code) ? d.code : null;
   };
   /** Premier jour ouvré non férié, en avançant ou en reculant (une semaine au plus). */
@@ -517,7 +542,8 @@ export function lignePaie(
   // journée : jamais comptée ni déduite, quel que soit le motif saisi ; elle compte comme présence.
   const partiel = (j: string) => {
     const d = parJour.get(j) ?? parJourMois.get(j);
-    return !!d?.absencePartielle && (d.pointages?.length ?? 0) > 0;
+    // v214 : une absence partielle compte comme travaillée, pointée ou non.
+    return !!d?.absencePartielle;
   };
   const compte = (code: string, jusquA?: string) => reference.filter((j, i) =>
     productionReference[i] && codesReference[i] === code && !partiel(j) && (!jusquA || j < jusquA)).length;
@@ -543,11 +569,13 @@ export function lignePaie(
     CSS: compte('CSS'),
     MAT: compte('MAT'),
     ABS: compte('ABS'),
+    DF: compte('DF'),
+    REC: compte('REC'),
+    AT: compte('AT'),
+    ENF: compte('ENF'),
+    PAT: compte('PAT'),
   };
-  const nonDeduits = {
-    CP: compte('CP'), DF: compte('DF'), REC: compte('REC'),
-    AT: compte('AT'), ENF: compte('ENF'), PAT: compte('PAT'),
-  };
+  const nonDeduits = { CP: compte('CP') };
   const totalAbsences = Object.values(deduits).reduce((s, v) => s + v, 0);
   // v213 — 26 jours (ou jours du 1er à la fin du mois depuis l'entrée / jusqu'à la sortie) − absences, jours vides et
   // samedis en absence du 24 au 23 : chaque jour est payé une fois et déduit une fois.
@@ -561,12 +589,30 @@ export function lignePaie(
     && (codes[i] === 'P' || (partiel(j) && codes[i] !== 'FOR' && codes[i] !== 'F'))).length;
   const presentsParDefaut = colonnes.filter((j, i) => production[i] && parDefaut(j) && reelDe(j) !== 'F').length;
 
+  const elements = evp
+    .filter((e) => e.userId === agent.userId)
+    .slice()
+    .sort((a, b) => (a.date === b.date ? a.id - b.id : a.date < b.date ? -1 : 1));
+  // v214 : toutes les saisies de la période sont additionnées, quel que soit le motif du jour (P, CP, vide…).
+  const saisis = totauxSaisis(elements);
+
+  // v214 : le calcul en clair (survol de « Jrs trav. »). Les jours du 24 à la fin du mois précédent ne sont jamais ajoutés.
+  const base = joursProduction >= colonnes.length ? JOURS_PAIE : Math.min(JOURS_PAIE, joursProduction);
+  const moins = (n: number, texte: string) => (n > 0 ? ` − ${n} ${texte}` : '');
+  const calculJours = !civil ? '' : `Du ${ddmm(civil.mois.du)} au ${ddmm(civil.mois.au)} : ${base} jour(s)`
+    + moins(totalAbsences - absencesAvantMois, `absence(s) du ${ddmm(civil.mois.du)} au ${ddmm(au)}`)
+    + moins(absencesAvantMois, `absence(s) du ${ddmm(du)} au ${ddmm(addJour(civil.mois.du, -1))}`)
+    + moins(joursVides, 'jour(s) vide(s)') + moins(samedisOff.size, 'samedi(s) au milieu d’une absence') + ` = ${jrsPayes}.`
+    + ` Du ${ddmm(du)} au ${ddmm(addJour(civil.mois.du, -1))}, seules les absences sont retirées : les jours présents ne sont pas ajoutés.`
+    + (presentsParDefaut > 0 ? ` Du ${ddmm(addJour(au, 1))} au ${ddmm(civil.mois.au)} : présence automatique, absences retirées le mois suivant.` : '');
+
   // v61 : heures supplémentaires de la période de référence, jours de production seulement.
+  // v214 : un jour où des heures ont été saisies, la saisie remplace la détection du pointage.
   const joursHs = agent.jours.filter((j) => {
     const d = j.jour.slice(0, 10);
     return d >= du && d <= au && enProduction(d);
   });
-  const hs = joursHs.reduce((t, j) => ({
+  const hs = joursHs.filter((j) => !saisis.parJour.has(j.jour.slice(0, 10))).reduce((t, j) => ({
     avant: t.avant + (j.hsAvant21Minutes ?? 0),
     apres: t.apres + (j.hsApres21Minutes ?? 0),
     dimFerie: t.dimFerie + (j.hsDimancheFerieMinutes ?? 0),
@@ -578,9 +624,13 @@ export function lignePaie(
         j.hsApres21Minutes ? `${hhmm(j.hsApres21Minutes)} après 21h` : '',
         j.hsDimancheFerieMinutes ? `${hhmm(j.hsDimancheFerieMinutes)} dim./férié` : '',
       ].filter(Boolean);
-      return parts.length ? `${ddmm(j.jour)} ${parts.join(' + ')}${j.finPrevue ? ` (fin prévue ${j.finPrevue})` : ''}` : '';
+      return parts.length ? { jour: j.jour.slice(0, 10), texte: `${ddmm(j.jour)} ${parts.join(' + ')}${j.finPrevue ? ` (fin prévue ${j.finPrevue})` : ''}` } : null;
     })
-    .filter(Boolean)
+    .filter((x) => x !== null)
+    .map((x) => (saisis.parJour.has(x.jour) ? { ...x, texte: `${x.texte} au pointage, non ajouté` } : x))
+    .concat([...saisis.parJour].map(([jour, h]) => ({ jour, texte: `${ddmm(jour)} ${montantTexte(h)}h saisies` })))
+    .sort((a, b) => (a.jour < b.jour ? -1 : a.jour > b.jour ? 1 : 0))
+    .map((x) => x.texte)
     .join(' | ');
 
   const commentaires = agent.jours
@@ -588,10 +638,6 @@ export function lignePaie(
     .map((j) => `${ddmm(j.jour)} : ${j.modifiePar ? `(${j.modifiePar}) ` : ''}${j.commentaire}`)
     .join(' | ');
 
-  const elements = evp
-    .filter((e) => e.userId === agent.userId)
-    .slice()
-    .sort((a, b) => (a.date === b.date ? a.id - b.id : a.date < b.date ? -1 : 1));
   const totalEvp = Math.round(elements.reduce((s, e) => s + e.montant, 0) * 100) / 100;
   const evpCategories = CATEGORIES_EVP.map((_, i) => Math.round(elements
     .filter((e) => categorieEvp(e.type) === i)
@@ -605,6 +651,14 @@ export function lignePaie(
   if (departSansSortie) alertes.push(`Ne travaille plus depuis le ${ddmm(depart!)} : date de sortie à vérifier sur la fiche`);
   else if (sortieDansPeriode) alertes.push('Sortie pendant la période');
   if (elements.some((e) => e.type.includes('à valoriser'))) alertes.push('EVP à valoriser');
+  const jours6 = (l: readonly string[]) => `${l.slice(0, 6).map(ddmm).join(', ')}${l.length > 6 ? ` (+${l.length - 6})` : ''}`;
+  if (saisis.aPreciser.length > 0) alertes.push(`Heures supp. à préciser : ${jours6(saisis.aPreciser)}`);
+  // v214 : à vérifier par la paie, rien n'est retiré.
+  const enAbsence = [...saisis.parJour.keys()].filter((j) => {
+    const c = lireJour(j)?.code;
+    return !!c && !['P', 'F', 'FOR'].includes(c) && !partiel(j);
+  }).sort();
+  if (enAbsence.length > 0) alertes.push(`Heures supp. saisies un jour de congé ou d’absence : ${jours6(enAbsence)}`);
 
   if (nbVides > 0) alertes.push(sansPointeuse
     ? `${nbVides} jour(s) vide(s) payé(s) : pointeuse non reliée, à vérifier`
@@ -638,6 +692,7 @@ export function lignePaie(
     cellule: agent.cellule ?? '',
     jours: codes,
     joursAuto,
+    calculJours,
     joursAvant,
     formation,
     dateEntree: afficherEntree ? ddmmyyyy(entree!) : '',
@@ -664,7 +719,13 @@ export function lignePaie(
     hsAvant21: heures(hs.avant),
     hsApres21: heures(hs.apres),
     hsDimancheFerie: heures(hs.dimFerie),
-    hsTotal: heures(hs.avant + hs.apres + hs.dimFerie),
+    hsSaisies: saisis.heuresSupp,
+    hsTotal: Math.round((heures(hs.avant + hs.apres + hs.dimFerie) + saisis.heuresSupp) * 100) / 100,
+    renforts: saisis.renforts,
+    renfortsHeures: saisis.renfortsHeures,
+    samedisSaisis: saisis.samedis,
+    samedisSaisisHeures: saisis.samedisHeures,
+    challenges: saisis.challenges,
     hsDetail,
     penalite: penalites?.montant ? -penalites.montant : 0,
     originePenalite: penalites?.origine ?? '',
@@ -714,9 +775,15 @@ export function valeursPaie(l: LignePaie): (string | number)[] {
     l.evp,
     ...l.evpCategories,
     l.totalEvp,
+    l.renforts,
+    l.renfortsHeures,
+    l.samedisSaisis,
+    l.samedisSaisisHeures,
+    l.challenges,
     l.hsAvant21,
     l.hsApres21,
     l.hsDimancheFerie,
+    l.hsSaisies,
     l.hsTotal,
     l.hsDetail,
     l.penalite,
@@ -774,7 +841,13 @@ export function totauxControle(lignes: readonly LignePaie[]): [string, number][]
     ['Heures supplémentaires avant 21h (h)', somme((l) => l.hsAvant21)],
     ['Heures supplémentaires après 21h (h)', somme((l) => l.hsApres21)],
     ['Heures supplémentaires dimanche / férié (h)', somme((l) => l.hsDimancheFerie)],
+    ['Heures supplémentaires saisies (h)', somme((l) => l.hsSaisies)],
     ['Total heures supplémentaires (h)', somme((l) => l.hsTotal)],
+    ['Renforts saisis (nb)', somme((l) => l.renforts)],
+    ['Renforts saisis (h)', somme((l) => l.renfortsHeures)],
+    ['Samedis saisis (nb)', somme((l) => l.samedisSaisis)],
+    ['Samedis saisis (h)', somme((l) => l.samedisSaisisHeures)],
+    ['Challenges saisis (nb)', somme((l) => l.challenges)],
   ];
 }
 
@@ -797,7 +870,7 @@ export function reglesExport(du: string, au: string, mois?: { du: string; au: st
     'Jours vides (non payés) : jours passés de la période du 24 au 23, sans pointage, sans motif et sans planning publié, du lundi au vendredi (le samedi si toute sa semaine est vide). Un samedi ou dimanche travaillé rend un jour de repos. Sans date d’entrée, une personne arrivée pendant la période compte à partir de son premier jour. Agent sans pointeuse reliée : jours vides payés, ligne signalée.',
     'Motif à saisir : jour où la personne devait travailler, resté vide (dont le samedi d’un pilote). Signalé aux responsables ; rien n’est rempli à leur place.',
     'Jours de production : entre la date d’entrée et la date de sortie, hors jours de formation.',
-    `Absences déduites : ${CODES_DEDUITS.join(', ')}. Affichées sans être déduites : ${CODES_NON_DEDUITS.join(', ')}. Comptées sur les jours de production seulement.`,
+    `Absences déduites : ${CODES_DEDUITS.join(', ')}. Seuls P, CP, les fériés et les absences partielles comptent comme travaillés. Comptées sur les jours de production seulement.`,
     'Samedi off : payé. Pilote : payé même au milieu d’une absence, sauf s’il porte un motif déduit ou s’il devait travailler ce samedi. Autres rôles : non payé quand la personne est absente le vendredi et le lundi, ou toute la semaine (colonne « Samedis off en absence »).',
     'Départ (AR, « Ne travaille plus ») : aucun jour payé à partir du premier jour AR, jusqu’à la fin du mois, même sans date de sortie. Ces jours sont hors production : ils ne sont pas comptés en plus dans les absences.',
     'Agent en formation : présent dans le fichier, 0 jour payé tant qu’il n’a pas intégré la production. Intégré pendant la période : payé au prorata de ses jours de production.',
@@ -806,9 +879,10 @@ export function reglesExport(du: string, au: string, mois?: { du: string; au: st
     'Autres codes : saisis par les responsables dans Présences › Manquements.',
     'Rang : 1er mois ; 2e mois consécutif si le même code existe la période précédente ; 3e mois consécutif et + s’il existe aussi la période d’avant.',
     'G02 et G03 : disciplinaires, signalés sans montant. Retards autorisés et jours de formation : jamais pénalisés.',
-    'Retard autorisé ou absence partielle (arrivée tardive ou départ anticipé justifié) : ni dans « Cumul retards », ni pénalisé. Une absence partielle pointée n’est jamais comptée comme absence d’une journée (colonne « Abs. partielle ») : elle compte comme présence.',
+    'Retard autorisé ou absence partielle (arrivée tardive ou départ anticipé justifié) : ni dans « Cumul retards », ni pénalisé. Une absence partielle n’est jamais comptée comme absence d’une journée (colonne « Abs. partielle ») : elle compte comme présence.',
     'Jrs présents (pointage/saisie) : jours de production codés « P », d’après le pointage ou la saisie validée des responsables (RP, superviseur, référent, RH).',
     `Éléments variables de paie : montants rangés par catégorie (${CATEGORIES_EVP.map((c) => c.colonne.replace('EVP ', '')).join(', ')}) ; « Éléments Variables de Paie » donne le détail par type et par date.`,
+    'Heures supplémentaires saisies : toutes les saisies des responsables sur la période sont additionnées, quel que soit le motif du jour. Un jour saisi, la saisie remplace la détection du pointage (jamais les deux). Total HS = saisies + pointage des autres jours. Anciennes saisies sans case « Nombre d’heures » : nombre lu dans la justification ; illisible, la ligne est signalée « Heures supp. à préciser ».',
     'Heures supplémentaires (automatiques) : sortie pointée après la fin prévue (début du planning + production prévue + pause autorisée), par tranches complètes de 30 minutes, séparées avant 21h et après 21h ; dimanche et jour férié : tout le temps travaillé. Journées complètes seulement (pointages pairs), jamais un jour d’absence.',
   ];
 }
@@ -868,7 +942,7 @@ export async function classeurExportPaie(
   const colonneFin = (nom: string) => premiereFin + COLONNES_FIN.indexOf(nom as (typeof COLONNES_FIN)[number]);
   const colonnesMontant = new Set([colonneFin('Total EVP'), colonneFin('Montant pénalité'), ...CATEGORIES_EVP.map((c) => colonneFin(c.colonne))]);
   const colonnesTexte = new Set(['Type de formation', 'Date entrée', 'Cumul retards', 'Commentaire Présence', 'Éléments Variables de Paie', 'Détail HS', 'Origine pénalité', 'Sortie (AR)', 'Statut paie'].map(colonneFin));
-  const colonnesHeures = new Set(COLONNES_HS.filter((c) => c !== 'Détail HS').map(colonneFin));
+  const colonnesHeures = new Set([...COLONNES_HS.filter((c) => c !== 'Détail HS'), 'Renforts (h)', 'Samedis saisis (h)'].map(colonneFin));
   const colonnesDeduites = new Set([...CODES_DEDUITS.map((c) => colonneFin(`${c} (déduit)`)), colonneFin('Total des absences')]);
   const colJrs = colonneFin('Jrs travaillés');
   const codesDeduits = new Set<string>(CODES_DEDUITS);

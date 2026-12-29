@@ -1251,6 +1251,16 @@ public static class PlanningSchemaPatches
             ct);
     }
 
+    /// <summary>v214 — Nombre d'heures d'un élément variable de paie. Colonne ajoutée vide : aucune saisie n'est modifiée.</summary>
+    public static async Task EnsureEvpHeuresAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE "ElementsVariablesPaie" ADD COLUMN IF NOT EXISTS "Heures" numeric(6,2) NULL;
+            """,
+            ct);
+    }
+
     public static async Task EnsurePlanningManagerialV116Async(AppDbContext db, CancellationToken ct = default)
     {
         await db.Database.ExecuteSqlRawAsync(
