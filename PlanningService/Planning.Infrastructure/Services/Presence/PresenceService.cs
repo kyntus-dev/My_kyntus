@@ -378,8 +378,19 @@ public sealed class PresenceService(
                 Role = u.Role != null ? u.Role.Name : null,
                 u.Guid,
                 u.HireDate,
+                u.SubServiceId,
+                u.SaturdayWorkMode,
+                u.Level,
             })
             .ToDictionaryAsync(u => u.Id, ct);
+        // v213 : groupe du samedi (G1 / G2), pour signaler un samedi à travailler resté vide.
+        var groupesSamedi = (await db.SaturdayGroups.AsNoTracking()
+                .Where(g => ids.Contains(g.UserId))
+                .Select(g => new { g.UserId, g.GroupNumber })
+                .ToListAsync(ct))
+            .GroupBy(g => g.UserId)
+            .ToDictionary(g => g.Key, g => g.First().GroupNumber);
+        var aujourdhui = DateOnly.FromDateTime(DateTime.UtcNow);
         var profils = await db.UserHrProfiles.AsNoTracking()
             .Where(p => ids.Contains(p.UserId))
             .ToDictionaryAsync(p => p.UserId, ct);
@@ -490,6 +501,19 @@ public sealed class PresenceService(
                     hs.Apres21Minutes,
                     hs.DimancheFerieMinutes);
             }).ToList();
+
+            // v213 — Jours vides où la personne devait travailler : signalés, jamais remplis.
+            if (org is not null && s.IdsPointeuse.Count > 0)
+            {
+                var samedis = CalendrierSamediAgent.Calculer(org.Role, org.SubServiceId, org.SaturdayWorkMode, org.Level,
+                    groupesSamedi.TryGetValue(s.UserId, out var groupe) ? groupe : null, du, au).Samedis.Select(x => x.Samedi).ToHashSet();
+                var sansMotif = JoursSansMotif.Trouver(
+                    jours.Select(j => new JoursSansMotif.Jour(j.Jour, j.Code, j.Pointages.Count > 0, j.Planning is not null,
+                        !contrat.Couvre(j.Jour) || EnFormation(profil, j.Jour))),
+                    KyntusRoleNames.IsPilote(org.Role), samedis, aujourdhui);
+                if (sansMotif.Count > 0)
+                    jours = jours.Select(j => sansMotif.Contains(j.Jour) ? j with { MotifManquant = true } : j).ToList();
+            }
 
             result.Add(new PresenceAgentDto(
                 s.UserId,

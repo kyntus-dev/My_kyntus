@@ -270,7 +270,9 @@ public sealed record PresenceJourDto(
     string? FinPrevue = null,
     int HsAvant21Minutes = 0,
     int HsApres21Minutes = 0,
-    int HsDimancheFerieMinutes = 0);
+    int HsDimancheFerieMinutes = 0,
+    // v213 : jour passé où la personne devait travailler, resté vide (voir JoursSansMotif) : motif à saisir.
+    bool MotifManquant = false);
 
 /// <summary>v61 : heures supplémentaires d'une journée, en minutes (multiples de 30).</summary>
 public sealed record HeuresSupJour(string? FinPrevue, int Avant21Minutes, int Apres21Minutes, int DimancheFerieMinutes)

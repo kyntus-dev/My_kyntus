@@ -36,6 +36,8 @@ export interface PresenceJourDto {
   hsAvant21Minutes?: number;
   hsApres21Minutes?: number;
   hsDimancheFerieMinutes?: number;
+  /** v213 : jour passé où la personne devait travailler, resté vide : motif à saisir (calcul serveur). */
+  motifManquant?: boolean;
 }
 
 export interface PresenceTotauxDto {

@@ -58,6 +58,7 @@ import {
   joursDeLaPeriode,
   periodePaie,
   raisonCaseVide,
+  joursSansMotif,
   estHorsContrat,
   mentionSortie,
   ymd,
@@ -366,6 +367,27 @@ export class PresencesTableauComponent implements OnInit {
       manques: l.reduce((n, a) => n + a.totaux.manquesPointage, 0),
     };
   });
+
+  /**
+   * v213 — Personnes de votre périmètre dont un jour est resté vide alors qu'elles devaient travailler : le motif est à
+   * saisir par un responsable. Indépendant des filtres affichés.
+   */
+  readonly aRenseigner = computed(() => (this.data()?.agents ?? [])
+    .filter((a) => a.modifiable !== false && !this.verrouillee(a))
+    .map((a) => ({ agent: a, jours: joursSansMotif(a) }))
+    .filter((x) => x.jours.length > 0)
+    .sort((x, y) => y.jours.length - x.jours.length || x.agent.nom.localeCompare(y.agent.nom, 'fr')));
+  readonly nbJoursARenseigner = computed(() => this.aRenseigner().reduce((n, x) => n + x.jours.length, 0));
+  readonly toutVoirARenseigner = signal(false);
+  readonly aRenseignerAffiches = computed(() => (this.toutVoirARenseigner() ? this.aRenseigner() : this.aRenseigner().slice(0, 8)));
+
+  jourCourt(jour: string): string { return `${jour.slice(8, 10)}/${jour.slice(5, 7)}`; }
+
+  /** Ouvre la fenêtre « Journée » de la personne, sur ce jour. */
+  ouvrirJourVide(a: PresenceAgentDto, jour: string): void {
+    const j = a.jours.find((x) => x.jour.slice(0, 10) === jour);
+    if (j) this.ouvrir(a, j);
+  }
 
   ngOnInit(): void {
     void this.access.ensureLoaded();

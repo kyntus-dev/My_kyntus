@@ -16,6 +16,7 @@ import {
   CODES_NON_DEDUITS,
   COULEURS_FORMATION,
   type LignePaie,
+  joursAvantMois,
   joursOuvres,
   lignePaie,
   moisCivilDePeriode,
@@ -84,10 +85,10 @@ export class PresencesExportComponent implements OnInit {
   readonly periode = computed(() => this.periodeDe(this.decalage()));
   readonly grille = signal<PresenceGrilleDto | null>(null);
   /**
-   * v207 — La paie va du 24 au 23 : colonnes et jours payés de cette période. La grille du mois civil ne sert plus
-   * qu'à connaître les jours autour (le lundi qui suit un samedi d'absence), jamais à payer des jours d'avance.
+   * v61 — Mois civil + décalage (mode paie) : colonnes du 1er à la fin du mois ; absences, EVP,
+   * retards et heures supplémentaires sur la période 24 → 23 (grille ci-dessus, inchangée).
    */
-  private readonly moisAutour = computed(() => (this.mode() === 'paie' ? moisCivilDePeriode(this.periode().au) : null));
+  readonly mois = computed(() => (this.mode() === 'paie' ? moisCivilDePeriode(this.periode().au) : null));
   readonly grilleMois = signal<PresenceGrilleDto | null>(null);
   /** v30 : manquements saisis (période et deux précédentes) ; null si illisibles. */
   readonly saisies = signal<AvertissementDto[] | null>(null);
@@ -136,8 +137,19 @@ export class PresencesExportComponent implements OnInit {
 
   readonly jours = computed(() => {
     const g = this.grille();
+    const m = this.mois();
     if (!g) return [];
-    return joursOuvres(g.du.slice(0, 10), g.au.slice(0, 10));
+    return m ? joursOuvres(m.du, m.au) : joursOuvres(g.du.slice(0, 10), g.au.slice(0, 10));
+  });
+
+  /**
+   * v69 — Mode paie : jours du 24 à la fin du mois précédent, affichés avant les jours du mois pour
+   * vérifier les absences déduites de la période 24 → 23 (aucun autre calcul).
+   */
+  readonly joursAvant = computed(() => {
+    const g = this.grille();
+    const m = this.mois();
+    return g && m ? joursAvantMois(g.du.slice(0, 10), m) : [];
   });
 
   private readonly activiteParPole = computed(() => {
@@ -163,12 +175,16 @@ export class PresencesExportComponent implements OnInit {
     const du = g.du.slice(0, 10);
     const au = g.au.slice(0, 10);
     const ctx: ContextePenalites = { du, au, saisies: this.saisies(), precedents: this.precedents() };
+    const mois = this.mois();
     // v158 : RP, superviseurs et référents sans cellule sont gardés : le filtre « Rôle » décide seul (pilotes
     // par défaut), comme dans le tableau des présences (v148). Avant, ils étaient retirés de l'export (v62).
     const agentsPaie = g.agents;
-    // v207 : un agent entré après le 23 relève de la paie suivante : il n'est plus ajouté.
+    if (!mois) return agentsPaie.map((a) => lignePaie(a, this.evp(), du, au, penalitesAgent(a, ctx)));
+    // v61 : un agent entré après le 23 n'apparaît que sur la grille du mois : il est ajouté (sans doublon).
     const parMois = new Map<number, PresenceAgentDto>((this.grilleMois()?.agents ?? []).map((a) => [a.userId, a]));
-    return agentsPaie.map((a) => lignePaie(a, this.evp(), du, au, penalitesAgent(a, ctx), undefined, { agentMois: parMois.get(a.userId) ?? null }));
+    const agents = [...agentsPaie, ...[...parMois.values()]
+      .filter((a) => !g.agents.some((x) => x.userId === a.userId))];
+    return agents.map((a) => lignePaie(a, this.evp(), du, au, penalitesAgent(a, ctx), { mois, agentMois: parMois.get(a.userId) ?? null }));
   });
 
   readonly options = computed(() => {
@@ -302,6 +318,7 @@ export class PresencesExportComponent implements OnInit {
     const compte = (f: (x: LignePaie) => boolean) => l.filter(f).length;
     return [
       { libelle: 'ABS N à confirmer (jour planifié sans pointage)', n: compte((x) => x.deduits['ABS N'] > 0), lien: '/presences' },
+      { libelle: 'Jours vides : motif à saisir', n: compte((x) => x.alertes.some((a) => a.startsWith('Motif à saisir'))), lien: '/presences' },
       { libelle: 'Pointages manquants', n: compte((x) => x.manques > 0), lien: '/presences' },
       { libelle: 'EVP « à valoriser » (montant fixé par la paie)', n: compte((x) => x.alertes.includes('EVP à valoriser')), lien: '/presences/evp' },
       { libelle: 'Sorties pendant la période', n: compte((x) => !!x.sortie), lien: null },
@@ -313,7 +330,7 @@ export class PresencesExportComponent implements OnInit {
 
   readonly nomFichier = computed(() => {
     const g = this.grille();
-    return g ? nomsExport(g.du.slice(0, 10), g.au.slice(0, 10)).fichier : '';
+    return g ? nomsExport(g.du.slice(0, 10), g.au.slice(0, 10), this.mois() ?? undefined).fichier : '';
   });
 
   ngOnInit(): void {
@@ -350,7 +367,7 @@ export class PresencesExportComponent implements OnInit {
 
   load(): void {
     const { du, au } = this.periode();
-    const mois = this.moisAutour();
+    const mois = this.mois();
     const p1 = this.periodeDe(this.decalage() - 1);
     const p2 = this.periodeDe(this.decalage() - 2);
     const versPeriode = (g: PresenceGrilleDto | null, p: { du: string; au: string }): PeriodeAgents | null =>
@@ -485,7 +502,7 @@ export class PresencesExportComponent implements OnInit {
     if (!g || !lignes.length || this.exportEnCours()) return;
     this.exportEnCours.set(true);
     try {
-      await telechargerExportPaie(lignes, g.du.slice(0, 10), g.au.slice(0, 10));
+      await telechargerExportPaie(lignes, g.du.slice(0, 10), g.au.slice(0, 10), this.mois() ?? undefined);
       this.toast.success(`Export paie : ${lignes.length} ligne(s).`);
       // v64 : journal d'actions.
       this.journalActions.declarerExport(

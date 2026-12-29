@@ -182,6 +182,7 @@ public static class DependencyInjection
         // v193 — Plannings déjà générés : 1er janvier d'une semaine commencée en décembre → Férié.
         services.AddHostedService<CorrectionFerieNouvelAnHostedService>();
         services.AddHostedService<PendingRequestsReminderHostedService>();
+        services.AddHostedService<Planning.Infrastructure.Services.Presence.AlerteJoursSansMotifHostedService>(); // v213
         services.AddScoped<IPlanningOrgMirrorService, PlanningOrgMirrorService>();
         services.AddScoped<IDirectoryOrgWriteClient, DirectoryOrgWriteClient>();
 
