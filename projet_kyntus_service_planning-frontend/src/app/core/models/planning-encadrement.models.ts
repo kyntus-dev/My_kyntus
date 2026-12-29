@@ -44,6 +44,8 @@ export interface HoraireEncadrementDto {
   ordre: number;
   /** v147 — Début de la pause (« HH:mm »), affiché sous l'arrivée ; facultatif. */
   pause?: string | null;
+  /** v204 — Activité de l'horaire (« Support technicien »…) ; vide : commun à l'équipe. */
+  activite?: string | null;
 }
 
 /** v147 — Samedi d'un membre : groupe G1 / G2, tous, à tour de rôle (un par samedi), jamais. */
@@ -63,6 +65,8 @@ export interface MembreEncadrementDto {
   modeSamedi?: ModeSamedi | null;
   /** v147 — Alterne son horaire fixe avec cette personne, une semaine sur deux. */
   alterneAvecUserId?: number | null;
+  /** v204 — Activité tenue dans ce planning : la personne tourne sur les horaires de cette activité. */
+  activitePlanning?: string | null;
 }
 
 export interface CandidatEncadrementDto {
@@ -130,6 +134,9 @@ export interface SemaineEncadrementDto {
   feries: { jour: string; nom: string }[];
   ouvertureId: number | null;
   finDeServiceId: number | null;
+  /** v204 — Ouvertures et fins de service, une par activité. */
+  ouvertureIds?: number[] | null;
+  finDeServiceIds?: number[] | null;
   /** Faux : un brouillon existe mais n'est pas encore publié pour ce lecteur. */
   visible: boolean;
   /** v116 — Générer / publier et configurer ce planning. */

@@ -55,4 +55,50 @@ describe('Planning managérial — rendu', () => {
     expect(Array.from(el.querySelectorAll('thead th')).some((th) => th.textContent?.includes('Rotation'))).toBe(false);
     expect(el.textContent).toContain('Activités');
   });
+
+  it('v204 : modèle, activité des membres et choix d’une case par activité', async () => {
+    const base = { minSemaine: 1, minSamedi: 0 };
+    const horaires = [
+      { id: 1, activite: 'Malfaçons', libelle: '8h', debut: '08:00', fin: '17:00', ordre: 0, ...base },
+      { id: 2, activite: 'Superviseurs', libelle: 'Fixe', debut: '09:00', fin: '18:00', ordre: 1, ...base },
+    ];
+    const membres = [{ userId: 1, nom: 'A', role: 'Superviseur', groupeSamedi: 1, horaireFixeId: 1 }, { userId: 2, nom: 'B', role: 'Superviseur', groupeSamedi: 2 }];
+    let config: unknown = { poleId: -10, horaires: [], membres };
+    const envoyes: unknown[] = [];
+    TestBed.configureTestingModule({
+      imports: [PlanningEncadrementComponent],
+      providers: [{ provide: PlanningEncadrementService, useValue: {
+        poles: () => of({ poles: [{ id: -10, nom: 'KYNTUS BYTEL' }], peutModifier: true, peutConfigurer: true }),
+        semaine: () => of({ ...semaine, poleId: -10, horaires, peutConfigurer: true, lignes: semaine.lignes.map((l) => ({ ...l, modifiable: true })) }),
+        config: () => of(config), candidats: () => of([]), responsables: () => of({ responsables: [], candidats: [] }),
+        enregistrerHoraires: (_: number, h: unknown) => { envoyes.push(h); config = { poleId: -10, horaires, membres }; return of(config); },
+      } }],
+    });
+    const f = TestBed.createComponent(PlanningEncadrementComponent);
+    const c = f.componentInstance;
+    const stable = async () => { for (let i = 0; i < 3; i++) { f.detectChanges(); await f.whenStable(); } };
+    const el = f.nativeElement as HTMLElement;
+    await stable();
+    expect(Array.from(el.querySelectorAll('td.pen-cell optgroup')).slice(0, 2).map((o) => (o as HTMLOptGroupElement).label)).toEqual(['Malfaçons', 'Superviseurs']);
+
+    await c.changerOnglet('horaires');
+    await stable();
+    expect(el.textContent).toContain('Remplir avec le modèle Kyntus Bytel');
+    c.remplirModele();
+    await stable();
+    expect(el.querySelectorAll('.pen-conf tbody tr').length).toBe(9);
+    expect(envoyes.length).toBe(0);
+    await c.enregistrerHoraires();
+    expect((envoyes[0] as unknown[]).length).toBe(9);
+
+    await c.changerOnglet('membres');
+    await stable();
+    expect(el.querySelector('select[aria-label="Activité de B"]')).not.toBeNull();
+    expect(c.nomsSansActivite()).toBe('B');
+    c.proposerActivites();
+    expect(c.membres()[1].activitePlanning).toBe('Superviseurs');
+    // Changer d'activité retire l'horaire fixe d'une autre activité.
+    c.changerActivite(1, 'Superviseurs');
+    expect(c.membres()[0]).toMatchObject({ activitePlanning: 'Superviseurs', horaireFixeId: null });
+  });
 });

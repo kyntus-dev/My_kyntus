@@ -13,9 +13,91 @@ export type ValeurCase = string;
 
 export const AUTO = 'Auto';
 
-/** Libellé court d'un horaire : « Ouverture 07:00–15:00 ». */
-export function libelleHoraire(h: Pick<HoraireEncadrementDto, 'libelle' | 'debut' | 'fin'>): string {
-  return `${h.libelle} ${h.debut}–${h.fin}`.trim();
+/** v204 — Horaires par équipe (12 avant les activités). */
+export const MAX_HORAIRES = 40;
+
+/** Libellé court d'un horaire : « Ouverture 07:00–15:00 » ; v204 : précédé de son activité s'il en a une. */
+export function libelleHoraire(h: Pick<HoraireEncadrementDto, 'libelle' | 'debut' | 'fin' | 'activite'>): string {
+  const activite = (h.activite ?? '').trim();
+  return `${activite ? `${activite} · ` : ''}${h.libelle} ${h.debut}–${h.fin}`.trim();
+}
+
+// ───────────── v204 : activités du planning ─────────────
+
+/** Clé d'une activité (comme le serveur : sans majuscules ni espaces autour). */
+export const cleActivite = (a: string | null | undefined): string => (a ?? '').trim().toLowerCase();
+
+export interface GroupeHoraires {
+  activite: string;
+  horaires: HoraireEncadrementDto[];
+}
+
+/** Horaires rangés par activité, dans leur ordre ; ceux sans activité d'abord (activite = ''). */
+export function horairesParActivite(horaires: readonly HoraireEncadrementDto[]): GroupeHoraires[] {
+  const groupes = new Map<string, GroupeHoraires>();
+  for (const h of horaires) {
+    const cle = cleActivite(h.activite);
+    if (!groupes.has(cle)) groupes.set(cle, { activite: (h.activite ?? '').trim(), horaires: [] });
+    groupes.get(cle)!.horaires.push(h);
+  }
+  return [...groupes.values()].sort((a, b) => Number(!!a.activite) - Number(!!b.activite));
+}
+
+/** Activités proposées aux membres : celles des horaires. */
+export function activitesDesHoraires(horaires: readonly HoraireEncadrementDto[]): string[] {
+  return horairesParActivite(horaires).map((g) => g.activite).filter((a) => a.length > 0);
+}
+
+/** L'horaire est l'ouverture (ou la fin de service) de son activité. */
+export function estOuverture(s: SemaineEncadrementDto, horaireId: number | null): boolean {
+  return horaireId != null && (s.ouvertureIds ?? (s.ouvertureId != null ? [s.ouvertureId] : [])).includes(horaireId);
+}
+export function estFinDeService(s: SemaineEncadrementDto, horaireId: number | null): boolean {
+  return horaireId != null && (s.finDeServiceIds ?? (s.finDeServiceId != null ? [s.finDeServiceId] : [])).includes(horaireId);
+}
+
+const mots = (t: string | null | undefined): string =>
+  (t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * Activité à proposer à un membre : « Superviseurs » pour un superviseur, sinon celle dont le nom (ou une partie :
+ * « Tickets qualité ») se retrouve dans sa cellule. Null si rien ne correspond clairement ; rien n'est enregistré.
+ */
+export function activiteProposee(m: Pick<MembreEncadrementDto, 'role' | 'activite'>, activites: readonly string[]): string | null {
+  const role = mots(m.role);
+  if (role === 'superviseur' || role === 'manager') return activites.find((a) => mots(a).startsWith('superviseur')) ?? null;
+  if (role !== 'referent technique' && role !== 'coach') return null;
+  const cellule = mots(m.activite);
+  if (!cellule) return null;
+  const trouvees = activites.filter((a) =>
+    a.split(/[()&+/]/).map(mots).some((p) => p.length >= 5 && (cellule.includes(p) || p.includes(cellule))));
+  return trouvees.length === 1 ? trouvees[0] : null;
+}
+
+/** Membres sans activité ni horaire fixe alors que les horaires en ont une : ils seraient posés sans horaire. */
+export function membresSansActivite(membres: readonly MembreEncadrementDto[], horaires: readonly HoraireEncadrementDto[]): MembreEncadrementDto[] {
+  const cles = new Set(horaires.map((h) => cleActivite(h.activite)));
+  if (!activitesDesHoraires(horaires).length || cles.has('')) return [];
+  const ids = new Set(horaires.map((h) => h.id));
+  return membres.filter((m) => !cles.has(cleActivite(m.activitePlanning)) && !(m.horaireFixeId != null && ids.has(m.horaireFixeId)));
+}
+
+/**
+ * Modèle « Kyntus Bytel » : activités, arrivées et nombre de personnes du tableau de l'équipe. Fin = arrivée + 9 h
+ * (pause comprise), samedi sans minimum. Tout se modifie ensuite ; rien n'est enregistré avant « Enregistrer ».
+ */
+export function modeleBytel(): HoraireEncadrementDto[] {
+  const lignes: [activite: string, heure: number, nombre: number, libelle?: string, pause?: string][] = [
+    ['Support technicien', 8, 2], ['Support technicien', 9, 1], ['Support technicien', 10, 1], ['Support technicien', 11, 1],
+    ['Malfaçons', 8, 1], ['Malfaçons', 11, 1],
+    ['Gestion des RDV & Réclamations (Tickets qualité)', 8, 1], ['Gestion des RDV & Réclamations (Tickets qualité)', 11, 1],
+    ['Superviseurs', 9, 1, 'Fixe', '13:00'],
+  ];
+  const hh = (n: number) => `${String(n).padStart(2, '0')}:00`;
+  return lignes.map(([activite, heure, nombre, libelle, pause], ordre) => ({
+    id: null, activite, libelle: libelle ?? `${heure}h`, debut: hh(heure), fin: hh(heure + 9), pause: pause ?? null,
+    minSemaine: nombre, minSamedi: 0, ordre,
+  }));
 }
 
 /** Texte d'une case du tableau. v101 : les heures saisies à la main passent avant celles de l'horaire. */
@@ -97,10 +179,11 @@ const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Contrôle des horaires avant envoi (le serveur refait les mêmes contrôles). Null si tout va bien. */
 export function erreurHoraires(horaires: readonly HoraireEncadrementDto[]): string | null {
-  if (horaires.length > 12) return '12 horaires au plus par pôle.';
+  if (horaires.length > MAX_HORAIRES) return `${MAX_HORAIRES} horaires au plus par équipe.`;
   for (const h of horaires) {
     const nom = (h.libelle ?? '').trim();
     if (!nom || nom.length > 60) return 'Chaque horaire a un libellé (60 caractères au plus).';
+    if ((h.activite ?? '').trim().length > 80) return `« ${nom} » : activité de 80 caractères au plus.`;
     if (!HEURE.test(h.debut) || !HEURE.test(h.fin)) return `« ${nom} » : heures au format HH:mm.`;
     if (h.fin <= h.debut) return `« ${nom} » : la fin doit suivre le début.`;
     // v147 : début de pause facultatif, entre l'arrivée et la fin.
@@ -204,8 +287,8 @@ export function tableauManagerial(s: SemaineEncadrementDto, poleLibelle: string,
       { texte: libelleSamedi(l.modeSamedi, l.groupeSamedi), fond: null },
       // v102 : case travaillée à la couleur de l'activité ; (O) ouverture, (F) fin de service.
       ...l.cases.map((c): CelluleExport => {
-        const ouv = c.statut === 'Travail' && c.horaireId != null && c.horaireId === s.ouvertureId;
-        const fin = c.statut === 'Travail' && c.horaireId != null && c.horaireId === s.finDeServiceId;
+        const ouv = c.statut === 'Travail' && estOuverture(s, c.horaireId);
+        const fin = c.statut === 'Travail' && estFinDeService(s, c.horaireId);
         return {
           texte: `${texteCase(c, horaires)}${ouv ? ' (O)' : fin ? ' (F)' : ''}${c.manuel ? ' *' : ''}`,
           fond: c.statut === 'Travail'
@@ -235,8 +318,8 @@ export function tableauManagerial(s: SemaineEncadrementDto, poleLibelle: string,
     pied,
     legende: [
       ...[...couleurs].map(([nom, fond]) => ({ texte: nom, fond })),
-      ...(s.ouvertureId != null ? [{ texte: '(O) ouverture', fond: null }] : []),
-      ...(s.finDeServiceId != null ? [{ texte: '(F) fin de service', fond: null }] : []),
+      ...(s.ouvertureId != null || s.ouvertureIds?.length ? [{ texte: '(O) ouverture', fond: null }] : []),
+      ...(s.finDeServiceId != null || s.finDeServiceIds?.length ? [{ texte: '(F) fin de service', fond: null }] : []),
       { texte: 'Repos', fond: FONDS_STATUT['Repos'] },
       { texte: 'Congé validé', fond: FONDS_STATUT['Conge'] },
       { texte: 'Férié', fond: FONDS_STATUT['Ferie'] },

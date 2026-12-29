@@ -78,7 +78,8 @@ public static class EncadrementRegles
     /// </summary>
     public static Bilan Controler(DateOnly lundi, IReadOnlyList<G.Horaire> horaires, IReadOnlyList<G.Case> cases)
     {
-        var (ouverture, fin) = G.Extremes(horaires);
+        // v204 : une ouverture et une fin de service par activité.
+        var (ouvertures, fins) = G.ExtremesParActivite(horaires);
         var alertes = new List<G.Alerte>();
         foreach (var jour in G.Jours(lundi))
         {
@@ -91,11 +92,10 @@ public static class EncadrementRegles
                 if (effectif < min) alertes.Add(new G.Alerte(jour, h.Id, min, effectif));
             }
         }
-        Dictionary<int, int> Compte(int? id) => id is null
-            ? new Dictionary<int, int>()
-            : cases.Where(c => c.HoraireId == id && c.Statut == EncadrementStatuts.Travail)
+        Dictionary<int, int> Compte(HashSet<int> ids) =>
+            cases.Where(c => c.HoraireId is int h && ids.Contains(h) && c.Statut == EncadrementStatuts.Travail)
                 .GroupBy(c => c.UserId).ToDictionary(g => g.Key, g => g.Count());
-        return new Bilan(alertes, Compte(ouverture), Compte(fin));
+        return new Bilan(alertes, Compte(ouvertures), Compte(fins));
     }
 
     /// <summary>Lundi de la semaine d'un jour.</summary>

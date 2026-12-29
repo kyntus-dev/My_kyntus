@@ -18,15 +18,24 @@ import { libelleSemaine, semaineIso } from '../../shared/utils/semaine-iso';
 import { enteteJour, lundiDe } from '../planning-it/planning-it.util';
 import {
   AUTO,
+  MAX_HORAIRES,
+  activiteProposee,
+  activitesDesHoraires,
   alerteDe,
+  cleActivite,
   couleursActivites,
   effectifs,
   erreurHeures,
   erreurHoraires,
+  estFinDeService,
+  estOuverture,
   groupePourNouveau,
+  horairesParActivite,
   libelleHoraire,
   libelleRole,
   libelleSamedi,
+  membresSansActivite,
+  modeleBytel,
   MODES_SAMEDI,
   repartitionGroupes,
   nomFichierManagerial,
@@ -90,6 +99,9 @@ export class PlanningEncadrementComponent implements OnInit {
   readonly MODES_SAMEDI = MODES_SAMEDI;
   readonly AUTO = AUTO;
   readonly SAISIR_HEURES = SAISIR_HEURES;
+  readonly MAX_HORAIRES = MAX_HORAIRES;
+  readonly estOuverture = estOuverture;
+  readonly estFinDeService = estFinDeService;
 
   readonly poles = signal<PoleEncadrementDto[]>([]);
   readonly poleId = signal<number | null>(PLANNING_COMMUN);
@@ -149,7 +161,7 @@ export class PlanningEncadrementComponent implements OnInit {
   /** v101 — Une couleur par activité (cellule) : celles de la semaine et des membres. */
   readonly couleurs = computed(() => couleursActivites([
     ...(this.semaine()?.lignes ?? []).map((l) => l.activite),
-    ...this.membres().map((m) => m.activite),
+    ...this.membres().map((m) => m.activitePlanning || m.activite),
   ]));
   /** v102 — Fond d'une case travaillée : la couleur de l'activité de la personne. */
   fondCase(l: SemaineEncadrementDto['lignes'][number], c: SemaineEncadrementDto['lignes'][number]['cases'][number]): string | null {
@@ -160,6 +172,20 @@ export class PlanningEncadrementComponent implements OnInit {
     const presentes = new Set((this.semaine()?.lignes ?? []).map((l) => (l.activite ?? '').trim()));
     return [...this.couleurs()].filter(([nom]) => presentes.has(nom));
   });
+  /** v204 — Horaires rangés par activité : semaine affichée (choix d'une case) et configuration (membres). */
+  readonly groupesSemaine = computed(() => horairesParActivite(this.semaine()?.horaires ?? []));
+  readonly groupesConfig = computed(() => horairesParActivite(this.horaires().filter((h) => h.id != null)));
+  /** Activités des horaires (saisie en cours comprise : suggestions de la colonne Activité). */
+  readonly activitesPlanning = computed(() => activitesDesHoraires(this.horaires()));
+  /** Activités enregistrées, proposées aux membres. */
+  readonly activitesMembres = computed(() => activitesDesHoraires(this.horaires().filter((h) => h.id != null)));
+  readonly sansActivite = computed(() => membresSansActivite(this.membres(), this.horaires().filter((h) => h.id != null)));
+  readonly nomsSansActivite = computed(() => this.sansActivite().map((m) => m.nom).join(', '));
+  /** Activité d'un membre, écrite comme dans les horaires (liste de choix) ; null si elle n'existe plus. */
+  activiteDe(m: MembreEncadrementDto): string | null {
+    return this.activitesMembres().find((a) => cleActivite(a) === cleActivite(m.activitePlanning)) ?? null;
+  }
+
   readonly candidatsFiltres = computed(() => {
     const f = this.filtreCandidats().trim().toLocaleLowerCase('fr');
     const deja = new Set(this.membres().map((m) => m.userId));
@@ -505,9 +531,21 @@ export class PlanningEncadrementComponent implements OnInit {
     const liste = this.horaires();
     const dernier = liste[liste.length - 1];
     this.horaires.set([...liste, {
-      id: null, libelle: '', debut: dernier?.fin ?? '08:00', fin: '17:00', minSemaine: 1, minSamedi: 1, ordre: liste.length, pause: null,
+      id: null, libelle: '', minSemaine: 1, minSamedi: dernier?.activite ? dernier.minSamedi : 1, ordre: liste.length, pause: null,
+      // v204 : dans une activité, l'horaire suivant reprend l'activité et les heures du précédent.
+      ...(dernier?.activite
+        ? { activite: dernier.activite, debut: dernier.debut, fin: dernier.fin }
+        : { activite: null, debut: dernier?.fin ?? '08:00', fin: '17:00' }),
     }]);
     this.configModifiee.set(true);
+  }
+
+  /** v204 — Remplit le tableau avec le modèle Kyntus Bytel (rien n'est enregistré avant « Enregistrer les horaires »). */
+  remplirModele(): void {
+    if (this.horaires().length) return;
+    this.horaires.set(modeleBytel());
+    this.configModifiee.set(true);
+    this.toast.success('Modèle chargé : vérifiez les heures de fin et les pauses, puis enregistrez.');
   }
 
   modifierHoraire(i: number, champ: keyof HoraireEncadrementDto, valeur: string | number): void {
@@ -539,7 +577,7 @@ export class PlanningEncadrementComponent implements OnInit {
     if (probleme) { this.toast.error(probleme); return; }
     this.occupe.set(true);
     try {
-      const c = await firstValueFrom(this.svc.enregistrerHoraires(pole, this.horaires().map((h, k) => ({ ...h, libelle: h.libelle.trim(), ordre: k }))));
+      const c = await firstValueFrom(this.svc.enregistrerHoraires(pole, this.horaires().map((h, k) => ({ ...h, libelle: h.libelle.trim(), activite: h.activite?.trim() || null, ordre: k }))));
       this.horaires.set(c.horaires.map((h) => ({ ...h })));
       this.configModifiee.set(false);
       this.toast.success('Horaires enregistrés. Régénérez les semaines en brouillon pour les appliquer.');
@@ -563,6 +601,33 @@ export class PlanningEncadrementComponent implements OnInit {
     const v = horaireId == null || (horaireId as unknown) === '' ? null : Number(horaireId);
     this.membres.set(this.membres().map((m) => (m.userId === userId ? { ...m, horaireFixeId: v } : m)));
     this.configModifiee.set(true);
+  }
+
+  /** v204 — Activité du membre ; un horaire fixe d'une autre activité est retiré (il primerait), avec son alternance. */
+  changerActivite(userId: number, activite: string | null): void {
+    const fixe = this.membres().find((m) => m.userId === userId)?.horaireFixeId;
+    const horaire = this.horaires().find((h) => h.id === fixe);
+    const retire = fixe != null && cleActivite(horaire?.activite) !== cleActivite(activite);
+    this.membres.set(this.membres().map((m) => {
+      if (m.userId === userId) return { ...m, activitePlanning: activite || null, ...(retire ? { horaireFixeId: null, alterneAvecUserId: null } : {}) };
+      return retire && m.alterneAvecUserId === userId ? { ...m, alterneAvecUserId: null } : m;
+    }));
+    this.configModifiee.set(true);
+  }
+
+  /** v204 — Propose une activité aux membres qui n'en ont pas (rôle, cellule) ; à vérifier puis enregistrer. */
+  proposerActivites(): void {
+    const activites = this.activitesMembres();
+    const sans = new Set(this.sansActivite().map((m) => m.userId));
+    let n = 0;
+    this.membres.set(this.membres().map((m) => {
+      const a = sans.has(m.userId) ? activiteProposee(m, activites) : null;
+      if (!a) return m;
+      n++;
+      return { ...m, activitePlanning: a };
+    }));
+    if (n) this.configModifiee.set(true);
+    this.toast.success(n ? `${n} activité(s) proposée(s) : vérifiez, puis enregistrez les membres.` : 'Aucune activité reconnue : choisissez-les dans la liste.');
   }
 
   /** v147 — Samedi : groupe G1 / G2, tous, à tour de rôle, jamais. */

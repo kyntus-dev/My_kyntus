@@ -870,6 +870,7 @@ public class AppDbContext : DbContext
             e.ToTable("EncadrementHoraires");
             e.HasKey(x => x.Id);
             e.Property(x => x.Libelle).HasMaxLength(60).IsRequired();
+            e.Property(x => x.Activite).HasMaxLength(80);
             e.HasIndex(x => x.FloorId);
         });
 
@@ -878,6 +879,7 @@ public class AppDbContext : DbContext
             e.ToTable("EncadrementMembres");
             e.HasKey(x => new { x.FloorId, x.UserId });
             e.Property(x => x.ModeSamedi).HasMaxLength(20).IsRequired();
+            e.Property(x => x.ActivitePlanning).HasMaxLength(80);
         });
 
         // v116 — Responsables des plannings Formation / Qualité (PlanningSchemaPatches.EnsurePlanningManagerialV116Async).

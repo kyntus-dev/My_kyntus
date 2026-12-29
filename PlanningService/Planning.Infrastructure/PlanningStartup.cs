@@ -82,6 +82,7 @@ public static class PlanningStartup
                 await TryPatch("planning-managerial-commun", () => PlanningSchemaPatches.EnsurePlanningManagerialCommunAsync(db));
                 await TryPatch("planning-managerial-v116", () => PlanningSchemaPatches.EnsurePlanningManagerialV116Async(db));
                 await TryPatch("planning-managerial-v147", () => PlanningSchemaPatches.EnsurePlanningManagerialV147Async(db));
+                await TryPatch("planning-managerial-v204", () => PlanningSchemaPatches.EnsurePlanningManagerialV204Async(db));
                 await TryPatch("samedi-horaires-manuels", () => PlanningSchemaPatches.EnsureHorairesManuelsAsync(db));
                 await TryPatch("planning-importe-v167", () => PlanningSchemaPatches.EnsurePlanningImporteAsync(db));
                 await TryPatch("presence-vue-personnelle-v197", () => Planning.Infrastructure.Services.Presence.PresenceVuePersonnelle.EnsureTableAsync(db));

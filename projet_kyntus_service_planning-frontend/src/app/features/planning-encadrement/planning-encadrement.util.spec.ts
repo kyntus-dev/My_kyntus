@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { HoraireEncadrementDto, SemaineEncadrementDto } from '../../core/models/planning-encadrement.models';
 import {
+  activiteProposee,
+  activitesDesHoraires,
+  estFinDeService,
+  estOuverture,
+  horairesParActivite,
+  membresSansActivite,
+  modeleBytel,
   messagePublication,
   PALETTE_ACTIVITES,
   alerteDe,
@@ -88,7 +95,7 @@ describe('planning de l’encadrement (v100)', () => {
     expect(erreurHoraires([h(1, '7h', '15:00', 'X')])).toContain('HH:mm');
     expect(erreurHoraires([h(1, '07:00', '15:00', ' ')])).toContain('libellé');
     expect(erreurHoraires([{ ...h(1, '07:00', '15:00', 'X'), minSemaine: -1 }])).toContain('minimum');
-    expect(erreurHoraires(Array.from({ length: 13 }, (_, i) => h(i, '07:00', '15:00', 'X')))).toContain('12 horaires');
+    expect(erreurHoraires(Array.from({ length: 41 }, (_, i) => h(i, '07:00', '15:00', 'X')))).toContain('40 horaires');
   });
 
   it('nomme les rôles', () => {
@@ -173,5 +180,52 @@ describe('v151 — message après publication (e-mails)', () => {
   it('aucun e-mail : la raison est dite', () => {
     expect(messagePublication(0, 4)).toContain('Aucun e-mail envoyé');
     expect(messagePublication(null, 4)).toBe('Semaine publiée.');
+  });
+});
+
+describe('v204 — planning managérial par activité', () => {
+  const modele = () => modeleBytel().map((x, i) => ({ ...x, id: i + 1 }));
+  const RDV = 'Gestion des RDV & Réclamations (Tickets qualité)';
+
+  it('modèle Kyntus Bytel : activités, arrivées et nombres du tableau, valide tel quel', () => {
+    const m = modeleBytel();
+    expect(erreurHoraires(m)).toBeNull();
+    expect(horairesParActivite(m).map((g) => [g.activite, g.horaires.map((x) => `${x.debut}×${x.minSemaine}`).join(' ')])).toEqual([
+      ['Support technicien', '08:00×2 09:00×1 10:00×1 11:00×1'],
+      ['Malfaçons', '08:00×1 11:00×1'],
+      [RDV, '08:00×1 11:00×1'],
+      ['Superviseurs', '09:00×1'],
+    ]);
+    expect(m.at(-1)).toMatchObject({ debut: '09:00', pause: '13:00', fin: '18:00' });
+  });
+
+  it('activités regroupées sans tenir compte des majuscules ; libellé avec l’activité', () => {
+    const l = [h(1, '08:00', '17:00'), { ...h(2, '08:00', '17:00'), activite: 'Malfaçons' }, { ...h(3, '11:00', '20:00'), activite: 'malfaçons ' }];
+    expect(activitesDesHoraires(l)).toEqual(['Malfaçons']);
+    expect(horairesParActivite(l).map((g) => g.horaires.length)).toEqual([1, 2]);
+    expect(libelleHoraire(l[1])).toBe('Malfaçons · H 08:00–17:00');
+  });
+
+  it('propose une activité par rôle et par cellule, sinon rien', () => {
+    const a = activitesDesHoraires(modele());
+    expect(activiteProposee({ role: 'Superviseur', activite: 'Support technicien' }, a)).toBe('Superviseurs');
+    expect(activiteProposee({ role: 'Référent technique', activite: 'SUPPORT TECHNICIEN' }, a)).toBe('Support technicien');
+    expect(activiteProposee({ role: 'Référent technique', activite: 'Tickets qualité' }, a)).toBe(RDV);
+    expect(activiteProposee({ role: 'Référent technique', activite: 'ATLAS' }, a)).toBeNull();
+    expect(activiteProposee({ role: 'RP', activite: 'Malfaçons' }, a)).toBeNull();
+  });
+
+  it('signale les membres sans activité, sauf horaire fixe ; rien sans activités', () => {
+    const m = (userId: number, x = {}) => ({ userId, nom: `P${userId}`, role: null, groupeSamedi: 1, ...x });
+    const gens = [m(1), m(2, { activitePlanning: 'malfaçons' }), m(3, { horaireFixeId: 9 }), m(4, { activitePlanning: 'Supprimée' })];
+    expect(membresSansActivite(gens, modele()).map((x) => x.userId)).toEqual([1, 4]);
+    expect(membresSansActivite(gens, [h(1, '08:00', '17:00')])).toEqual([]);
+  });
+
+  it('une ouverture et une fin par activité ; ancien format toujours lu', () => {
+    const s = { ...semaine(), ouvertureId: 1, finDeServiceId: 2 };
+    expect([estOuverture(s, 1), estOuverture(s, 5), estFinDeService(s, 2)]).toEqual([true, false, true]);
+    const t = { ...s, ouvertureId: null, ouvertureIds: [1, 5], finDeServiceIds: [4, 6] };
+    expect([estOuverture(t, 5), estFinDeService(t, 6), estFinDeService(t, 2), estOuverture(t, null)]).toEqual([true, true, false, false]);
   });
 });

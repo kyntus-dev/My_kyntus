@@ -1237,6 +1237,20 @@ public static class PlanningSchemaPatches
             ct);
     }
 
+    /// <summary>
+    /// v204 — Planning managérial par activité : activité d'un horaire et d'un membre. Colonnes ajoutées vides :
+    /// une équipe sans activité garde la rotation d'avant.
+    /// </summary>
+    public static async Task EnsurePlanningManagerialV204Async(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE "EncadrementHoraires" ADD COLUMN IF NOT EXISTS "Activite" character varying(80) NULL;
+            ALTER TABLE "EncadrementMembres" ADD COLUMN IF NOT EXISTS "ActivitePlanning" character varying(80) NULL;
+            """,
+            ct);
+    }
+
     public static async Task EnsurePlanningManagerialV116Async(AppDbContext db, CancellationToken ct = default)
     {
         await db.Database.ExecuteSqlRawAsync(

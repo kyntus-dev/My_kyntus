@@ -18,13 +18,17 @@ namespace Planning.Infrastructure.Services.Encadrement;
 public sealed record PoleEncadrementDto(int Id, string Nom, string? Contrat, string Libelle);
 
 /// <summary>v147 — <see cref="Pause"/> : début de la pause (« HH:mm »), facultatif ; affiché sous l'arrivée.</summary>
-public sealed record HoraireEncadrementDto(int? Id, string Libelle, string Debut, string Fin, int MinSemaine, int MinSamedi, int Ordre, string? Pause = null);
+public sealed record HoraireEncadrementDto(int? Id, string Libelle, string Debut, string Fin, int MinSemaine, int MinSamedi, int Ordre, string? Pause = null,
+    // v204 : activité de l'horaire (vide : commun à l'équipe).
+    string? Activite = null);
 
 /// <summary>v101 — <see cref="Activite"/> : cellule(s) de la personne dans le pôle (sa couleur dans le tableau).</summary>
 /// <summary>v116 — <see cref="HoraireFixeId"/> : horaire fixe (superviseurs), sans rotation.</summary>
 /// <summary>v147 — <see cref="ModeSamedi"/> (Groupe, Tous, TourDeRole, Jamais) ; <see cref="AlterneAvecUserId"/> : alterne son horaire fixe.</summary>
 public sealed record MembreEncadrementDto(int UserId, string Nom, string? Role, int GroupeSamedi, string? Activite = null, int? HoraireFixeId = null,
-    string? ModeSamedi = null, int? AlterneAvecUserId = null);
+    string? ModeSamedi = null, int? AlterneAvecUserId = null,
+    // v204 : activité tenue dans ce planning (horaires sur lesquels la personne tourne).
+    string? ActivitePlanning = null);
 
 /// <summary>v147 — Équipe managériale (planning d'un RP et de son superviseur).</summary>
 public sealed record EquipeEncadrementRequest(string Nom);
@@ -83,7 +87,10 @@ public sealed record SemaineEncadrementDto(
     bool PeutGererEquipe = false,
     bool Complet = true,
     // v151 : e-mails mis en file à la publication (null : aucune publication dans cette réponse).
-    int? EmailsEnvoyes = null);
+    int? EmailsEnvoyes = null,
+    // v204 : ouvertures et fins de service, une par activité.
+    IReadOnlyList<int>? OuvertureIds = null,
+    IReadOnlyList<int>? FinDeServiceIds = null);
 
 /// <summary>v116 — Action refusée au lecteur (403).</summary>
 public sealed class EncadrementInterditException(string message) : Exception(message);
@@ -400,9 +407,10 @@ public sealed class PlanningEncadrementService(
     {
         await PoleExisteAsync(pole, ct);
         Exiger(await PiloteAsync(l, pole, ct), PiloteRefuse);
-        if (horaires.Count > 12) throw new EncadrementException("12 horaires au plus par pôle.");
+        if (horaires.Count > 40) throw new EncadrementException("40 horaires au plus par équipe.");
         var existants = await db.EncadrementHoraires.Where(h => h.FloorId == pole).ToListAsync(ct);
         var gardes = new HashSet<int>();
+        var renommages = new List<(string Avant, string? Apres)>();
         var ordre = 0;
         foreach (var dto in horaires)
         {
@@ -412,6 +420,8 @@ public sealed class PlanningEncadrementService(
                 || !TimeOnly.TryParseExact(dto.Fin, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fin))
                 throw new EncadrementException($"« {libelle} » : heures au format HH:mm.");
             if (fin <= debut) throw new EncadrementException($"« {libelle} » : la fin doit suivre le début.");
+            var activite = string.IsNullOrWhiteSpace(dto.Activite) ? null : dto.Activite.Trim();
+            if (activite is { Length: > 80 }) throw new EncadrementException($"« {libelle} » : activité de 80 caractères au plus.");
             // v147 : début de pause facultatif, entre l'arrivée et la fin.
             TimeOnly? pause = null;
             if (!string.IsNullOrWhiteSpace(dto.Pause))
@@ -432,6 +442,8 @@ public sealed class PlanningEncadrementService(
                 db.EncadrementHoraires.Add(h);
             }
             else gardes.Add(h.Id);
+            if (h.Activite is { Length: > 0 } avant) renommages.Add((avant, activite));
+            h.Activite = activite;
             h.Libelle = libelle;
             h.Debut = debut;
             h.Fin = fin;
@@ -442,6 +454,16 @@ public sealed class PlanningEncadrementService(
             h.Actif = true;
         }
         foreach (var h in existants.Where(x => !gardes.Contains(x.Id))) h.Actif = false;
+        // v204 : activité renommée sur tous ses horaires : ses membres suivent.
+        var actuelles = horaires.Select(x => G.CleActivite(x.Activite)).ToHashSet();
+        foreach (var g in renommages.GroupBy(r => G.CleActivite(r.Avant)).Where(g => !actuelles.Contains(g.Key)))
+        {
+            var nouveaux = g.Where(r => r.Apres is not null).Select(r => r.Apres!).DistinctBy(G.CleActivite).ToList();
+            if (nouveaux.Count != 1) continue;
+            foreach (var m in (await db.EncadrementMembres.Where(m => m.FloorId == pole && m.ActivitePlanning != null).ToListAsync(ct))
+                         .Where(m => G.CleActivite(m.ActivitePlanning) == g.Key))
+                m.ActivitePlanning = nouveaux[0];
+        }
         await db.SaveChangesAsync(ct);
     }
 
@@ -593,8 +615,13 @@ public sealed class PlanningEncadrementService(
         var existants = await db.EncadrementMembres.Where(m => m.FloorId == pole).ToListAsync(ct);
         db.EncadrementMembres.RemoveRange(existants.Where(e => !ids.Contains(e.UserId)));
         var groupes = new List<int>();
+        // v204 : activités des horaires de ce planning ; une activité qui n'existe plus est retirée du membre.
+        var activites = (await db.EncadrementHoraires.AsNoTracking().Where(h => h.FloorId == pole && h.Actif && h.Activite != null)
+                .Select(h => h.Activite!).ToListAsync(ct))
+            .DistinctBy(G.CleActivite).ToDictionary(a => G.CleActivite(a));
         foreach (var dto in membres.DistinctBy(m => m.UserId))
         {
+            var activitePlanning = activites.GetValueOrDefault(G.CleActivite(dto.ActivitePlanning));
             var e = existants.FirstOrDefault(x => x.UserId == dto.UserId);
             var groupe = dto.GroupeSamedi is 1 or 2 ? dto.GroupeSamedi : G.GroupePourNouveau(groupes);
             var mode = EncadrementSamedi.Normaliser(dto.ModeSamedi);
@@ -602,7 +629,7 @@ public sealed class PlanningEncadrementService(
                 db.EncadrementMembres.Add(new EncadrementMembre
                 {
                     FloorId = pole, UserId = dto.UserId, GroupeSamedi = groupe, AjoutePar = acteurId, HoraireFixeId = dto.HoraireFixeId,
-                    ModeSamedi = mode, AlterneAvecUserId = dto.AlterneAvecUserId,
+                    ModeSamedi = mode, AlterneAvecUserId = dto.AlterneAvecUserId, ActivitePlanning = activitePlanning,
                 });
             else
             {
@@ -610,6 +637,7 @@ public sealed class PlanningEncadrementService(
                 e.HoraireFixeId = dto.HoraireFixeId;
                 e.ModeSamedi = mode;
                 e.AlterneAvecUserId = dto.AlterneAvecUserId;
+                e.ActivitePlanning = activitePlanning;
             }
             groupes.Add(groupe);
         }
@@ -704,9 +732,10 @@ public sealed class PlanningEncadrementService(
         // v147 : alternance des horaires fixes (une semaine sur deux) et personne de garde du samedi à tour de rôle.
         var fixes = G.HorairesFixesDeLaSemaine(membres.Select(m => (m.UserId, m.HoraireFixeId, m.AlterneAvecUserId)).ToList(), lundi);
         var tour = await TourDuSamediAsync(lundi, ct);
-        var resultat = G.Generer(
+        // v204 : rotation dans l'activité de chacun (sans activité : rotation commune, comme avant).
+        var resultat = G.GenererParActivite(
             lundi,
-            membres.Select(m => new G.Membre(m.UserId, m.GroupeSamedi, fixes.GetValueOrDefault(m.UserId), m.ModeSamedi ?? EncadrementSamedi.Groupe)).ToList(),
+            membres.Select(m => new G.Membre(m.UserId, m.GroupeSamedi, fixes.GetValueOrDefault(m.UserId), m.ModeSamedi ?? EncadrementSamedi.Groupe, m.ActivitePlanning)).ToList(),
             horaires,
             conges,
             figees,
@@ -1089,7 +1118,7 @@ public sealed class PlanningEncadrementService(
             .Where(h => h.FloorId == pole && h.Actif)
             .OrderBy(h => h.Ordre).ThenBy(h => h.Id)
             .ToListAsync(ct))
-        .Select(h => new G.Horaire(h.Id, h.Debut, h.Fin, h.MinSemaine, h.MinSamedi, h.Ordre))
+        .Select(h => new G.Horaire(h.Id, h.Debut, h.Fin, h.MinSemaine, h.MinSamedi, h.Ordre, h.Activite))
         .ToList();
 
     private async Task<IReadOnlyList<HoraireEncadrementDto>> HorairesDtoAsync(int pole, CancellationToken ct) =>
@@ -1102,13 +1131,13 @@ public sealed class PlanningEncadrementService(
 
     private static HoraireEncadrementDto VersDto(EncadrementHoraire h) => new(
         h.Id, h.Libelle, h.Debut.ToString("HH:mm", CultureInfo.InvariantCulture), h.Fin.ToString("HH:mm", CultureInfo.InvariantCulture),
-        h.MinSemaine, h.MinSamedi, h.Ordre, h.DebutPause?.ToString("HH:mm", CultureInfo.InvariantCulture));
+        h.MinSemaine, h.MinSamedi, h.Ordre, h.DebutPause?.ToString("HH:mm", CultureInfo.InvariantCulture), h.Activite);
 
     private async Task<List<MembreEncadrementDto>> MembresDtoAsync(int pole, CancellationToken ct)
     {
         var membres = await db.EncadrementMembres.AsNoTracking()
             .Where(m => m.FloorId == pole)
-            .Select(m => new { m.UserId, m.GroupeSamedi, m.HoraireFixeId, m.ModeSamedi, m.AlterneAvecUserId })
+            .Select(m => new { m.UserId, m.GroupeSamedi, m.HoraireFixeId, m.ModeSamedi, m.AlterneAvecUserId, m.ActivitePlanning })
             .ToListAsync(ct);
         var ids = membres.Select(m => m.UserId).ToList();
         var gens = (await db.Users.AsNoTracking()
@@ -1123,7 +1152,7 @@ public sealed class PlanningEncadrementService(
             {
                 var u = gens[m.UserId];
                 return new MembreEncadrementDto(m.UserId, UserDisplayName.Format(u.FirstName, u.LastName), u.Role, m.GroupeSamedi,
-                    activites.GetValueOrDefault(m.UserId), m.HoraireFixeId, EncadrementSamedi.Normaliser(m.ModeSamedi), m.AlterneAvecUserId);
+                    activites.GetValueOrDefault(m.UserId), m.HoraireFixeId, EncadrementSamedi.Normaliser(m.ModeSamedi), m.AlterneAvecUserId, m.ActivitePlanning);
             })
             .OrderBy(m => m.Nom, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -1230,7 +1259,7 @@ public sealed class PlanningEncadrementService(
         int pole, DateOnly lundi, IReadOnlyList<G.Horaire> horaires, IReadOnlyList<int> ids, CancellationToken ct)
     {
         if (horaires.Count == 0 || ids.Count == 0) return [];
-        var (ouverture, fin) = G.Extremes(horaires);
+        var (ouvertures, finsDeService) = G.ExtremesParActivite(horaires);
         var debut = lundi.AddDays(-56);
         var passees = await db.EncadrementAffectations.AsNoTracking()
             .Where(a => ids.Contains(a.UserId)
@@ -1251,8 +1280,8 @@ public sealed class PlanningEncadrementService(
                     .FirstOrDefault(h => h is not null);
                 return new G.Historique(
                     g.Key,
-                    ouverture is null ? 0 : g.Count(a => a.HoraireId == ouverture),
-                    fin is null ? 0 : g.Count(a => a.HoraireId == fin),
+                    g.Count(a => ouvertures.Contains(a.HoraireId!.Value)),
+                    g.Count(a => finsDeService.Contains(a.HoraireId!.Value)),
                     precedent);
             })
             .ToList();
@@ -1266,7 +1295,18 @@ public sealed class PlanningEncadrementService(
     {
         var jours = G.Jours(lundi);
         var bilan = EncadrementRegles.Controler(lundi, horaires, cases);
-        var (ouverture, fin) = G.Extremes(horaires);
+        var (ouvertures, finsDeService) = G.ExtremesParActivite(horaires);
+        // v204 : planning par activité : lignes rangées et colorées par activité du planning.
+        var activites = horaires.Select(h => G.CleActivite(h.Activite)).Where(a => a.Length > 0).Distinct().ToList();
+        string? ActivitePlanning(MembreEncadrementDto m) => activites.Count == 0 ? null
+            : horaires.FirstOrDefault(h => h.Id == m.HoraireFixeId)?.Activite ?? m.ActivitePlanning;
+        int Rang(MembreEncadrementDto m)
+        {
+            var i = activites.IndexOf(G.CleActivite(ActivitePlanning(m)));
+            return i < 0 ? int.MaxValue : i;
+        }
+        if (activites.Count > 0)
+            membres = membres.OrderBy(m => Rang(m)).ToList();
         var parCle = cases.GroupBy(c => (c.UserId, c.Jour)).ToDictionary(g => g.Key, g => g.Last());
         string F(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         static string? H(TimeOnly? t) => t?.ToString("HH:mm", CultureInfo.InvariantCulture);
@@ -1282,7 +1322,7 @@ public sealed class PlanningEncadrementService(
                     .ToList(),
                 bilan.Ouvertures.GetValueOrDefault(m.UserId),
                 bilan.FinsDeService.GetValueOrDefault(m.UserId),
-                m.Activite,
+                ActivitePlanning(m) ?? m.Activite,
                 EncadrementRegles.HoraireDeLaSemaine(cases.Where(c => c.UserId == m.UserId).Select(c => (c.Jour, c.HoraireId, c.Statut))),
                 precedents.GetValueOrDefault(m.UserId),
                 ModeSamedi: m.ModeSamedi))
@@ -1297,8 +1337,10 @@ public sealed class PlanningEncadrementService(
             lignes,
             cases.Count == 0 ? [] : bilan.Alertes.Select(a => new AlerteEncadrementDto(F(a.Jour), a.HoraireId, a.Minimum, a.Effectif)).ToList(),
             jours.Where(j => JoursFeries.Nom(j) is not null).Select(j => new FerieEncadrementDto(F(j), JoursFeries.Nom(j)!)).ToList(),
-            ouverture,
-            fin,
-            visible);
+            ouvertures.Count == 1 ? ouvertures.First() : null,
+            finsDeService.Count == 1 ? finsDeService.First() : null,
+            visible,
+            OuvertureIds: ouvertures.ToList(),
+            FinDeServiceIds: finsDeService.ToList());
     }
 }
