@@ -87,7 +87,8 @@ public static class GenerateurEncadrement
     /// v204 — Génération par activité : chaque personne tourne sur les horaires de son activité, avec les minimums
     /// de cette activité. Un horaire fixe place la personne dans l'activité de cet horaire. Une case corrigée à la
     /// main sur l'horaire d'une autre activité y est comptée. Aucune activité : <see cref="Generer"/>, inchangé.
-    /// Une personne sans activité, quand tous les horaires en ont une, est posée présente sans horaire.
+    /// v211 : une personne sans activité reconnue, quand tous les horaires en ont une, tourne sur toutes les heures du
+    /// planning, en renfort (elle ne sert pas à tenir un minimum) : jamais « présent » sans horaire.
     /// </summary>
     public static Resultat GenererParActivite(
         DateOnly lundi,
@@ -121,6 +122,14 @@ public static class GenerateurEncadrement
             cases.AddRange(r.Cases);
             alertes.AddRange(r.Alertes);
         }
+
+        // v211 — Personnes dont l'activité n'est pas reconnue : une heure différente chaque jour, décalée d'une personne et
+        // d'une semaine à l'autre.
+        var heures = horaires.OrderBy(h => h.Debut).ThenBy(h => h.Fin).ThenBy(h => h.Ordre).ThenBy(h => h.Id).DistinctBy(h => (h.Debut, h.Fin)).ToList();
+        var renfort = membres.Where(m => !activiteDe.ContainsValue(Groupe(m))).Select(m => m.UserId).OrderBy(u => u).ToList();
+        cases = cases.Select(c => c is { Manuel: false, HoraireId: null, Statut: EncadrementStatuts.Travail } && renfort.IndexOf(c.UserId) is >= 0 and var rang
+            ? c with { HoraireId = heures[(rang + NumeroSemaine(lundi) + c.Jour.DayNumber - lundi.DayNumber) % heures.Count].Id }
+            : c).ToList();
 
         // Une case manuelle garde son horaire, même s'il est d'une autre activité.
         var aLaMain = figees.Where(f => f.Statut == EncadrementStatuts.Travail && f.HoraireId is int h && activiteDe.ContainsKey(h))

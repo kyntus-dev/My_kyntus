@@ -42,6 +42,40 @@ public static class EncadrementRegles
     };
 
     /// <summary>
+    /// v211 — Activité d'une personne quand aucune n'est choisie dans « Membres » : « Superviseurs » pour un superviseur
+    /// si cette activité existe, sinon celle dont le nom, ou une partie (« Tickets qualité »), se retrouve dans sa
+    /// cellule ; la correspondance la plus précise d'abord. Null si rien ne correspond. Rien n'est enregistré.
+    /// </summary>
+    public static string? ActiviteDeduite(string? role, string? cellule, IEnumerable<string> activites)
+    {
+        var liste = activites.ToList();
+        if (Cle(role) is "superviseur" or "manager" && liste.FirstOrDefault(a => Mots(a).StartsWith("superviseur", StringComparison.Ordinal)) is { } sup)
+            return sup;
+        var c = Mots(cellule);
+        if (c.Length < 5) return null;
+        return liste
+            .Select(a => (Activite: a, Score: Mots(a) == c ? int.MaxValue : a.Split('(', ')', '&', '+', '/').Select(Mots)
+                .Where(p => p.Length >= 5 && (c.Contains(p, StringComparison.Ordinal) || p.Contains(c, StringComparison.Ordinal)))
+                .Select(p => Math.Min(p.Length, c.Length)).DefaultIfEmpty(0).Max()))
+            .Where(x => x.Score > 0)
+            .OrderByDescending(x => x.Score)
+            .Select(x => x.Activite)
+            .FirstOrDefault();
+    }
+
+    /// <summary>Texte sans accents ni ponctuation, en minuscules, mots séparés par une espace.</summary>
+    private static string Mots(string? texte)
+    {
+        var sb = new StringBuilder();
+        foreach (var c in (texte ?? string.Empty).Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
+            sb.Append(char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ');
+        }
+        return string.Join(' ', sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>
     /// v101 — Horaire principal d'une personne dans la semaine : celui qu'elle tient le plus souvent du
     /// lundi au vendredi (à égalité, le premier dans la semaine). Null si elle n'a travaillé sur aucun horaire.
     /// </summary>

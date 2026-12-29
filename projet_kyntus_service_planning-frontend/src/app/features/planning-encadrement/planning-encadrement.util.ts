@@ -74,7 +74,7 @@ export function activiteProposee(m: Pick<MembreEncadrementDto, 'role' | 'activit
   return trouvees.length === 1 ? trouvees[0] : null;
 }
 
-/** Membres sans activité ni horaire fixe alors que les horaires en ont une : ils seraient posés sans horaire. */
+/** Membres sans activité ni horaire fixe alors que les horaires en ont une : la génération choisit pour eux (v211). */
 export function membresSansActivite(membres: readonly MembreEncadrementDto[], horaires: readonly HoraireEncadrementDto[]): MembreEncadrementDto[] {
   const cles = new Set(horaires.map((h) => cleActivite(h.activite)));
   if (!activitesDesHoraires(horaires).length || cles.has('')) return [];

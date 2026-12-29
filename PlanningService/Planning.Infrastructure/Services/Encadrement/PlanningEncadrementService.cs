@@ -708,6 +708,7 @@ public sealed class PlanningEncadrementService(
         var horaires = await HorairesAsync(pole, ct);
         var membres = await MembresDtoAsync(pole, ct);
         if (membres.Count == 0) throw new EncadrementException("Ajoutez d'abord les membres du planning (onglet Membres).");
+        membres = AvecActivites(membres, horaires);
 
         var planning = await db.EncadrementPlannings.FirstOrDefaultAsync(p => p.FloorId == pole && p.Lundi == lundi, ct);
         if (planning?.Statut == EncadrementPlanningStatuts.Publie)
@@ -1287,6 +1288,20 @@ public sealed class PlanningEncadrementService(
             .ToList();
     }
 
+    /// <summary>
+    /// v211 — Horaires tous rangés par activité : un membre sans activité choisie (ni horaire fixe) prend celle de sa
+    /// cellule, pour la génération et l'affichage seulement (le choix fait dans « Membres » passe toujours avant).
+    /// </summary>
+    private static List<MembreEncadrementDto> AvecActivites(IReadOnlyList<MembreEncadrementDto> membres, IReadOnlyList<G.Horaire> horaires)
+    {
+        var noms = horaires.Select(h => h.Activite?.Trim() ?? string.Empty).DistinctBy(G.CleActivite).ToList();
+        if (noms.Count == 0 || noms.Any(n => n.Length == 0)) return membres.ToList();
+        var cles = noms.Select(G.CleActivite).ToHashSet();
+        return membres.Select(m => cles.Contains(G.CleActivite(m.ActivitePlanning)) || horaires.Any(h => h.Id == m.HoraireFixeId)
+            ? m
+            : m with { ActivitePlanning = EncadrementRegles.ActiviteDeduite(m.Role, m.Activite, noms) }).ToList();
+    }
+
     private static SemaineEncadrementDto Composer(
         int pole, DateOnly lundi, string? statut, IReadOnlyList<G.Horaire> horaires, IReadOnlyList<HoraireEncadrementDto> horairesDto,
         IReadOnlyList<MembreEncadrementDto> membres, IReadOnlyList<G.Case> cases,
@@ -1306,7 +1321,7 @@ public sealed class PlanningEncadrementService(
             return i < 0 ? int.MaxValue : i;
         }
         if (activites.Count > 0)
-            membres = membres.OrderBy(m => Rang(m)).ToList();
+            membres = AvecActivites(membres, horaires).OrderBy(m => Rang(m)).ToList();
         var parCle = cases.GroupBy(c => (c.UserId, c.Jour)).ToDictionary(g => g.Key, g => g.Last());
         string F(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         static string? H(TimeOnly? t) => t?.ToString("HH:mm", CultureInfo.InvariantCulture);

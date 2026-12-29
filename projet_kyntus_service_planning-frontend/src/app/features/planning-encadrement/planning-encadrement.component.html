@@ -261,7 +261,7 @@
             « Alterne avec » : deux personnes à horaire fixe échangent leurs horaires une semaine sur deux.</p>
           @if (sansActivite().length) {
             <div class="ku-alert"><div><strong>{{ sansActivite().length }} personne(s) sans activité</strong>
-              <p>Elles seront marquées présentes, sans horaire : {{ nomsSansActivite() }}.
+              <p>La génération leur donne les horaires de leur cellule si elle est reconnue, sinon une rotation sur toutes les heures : {{ nomsSansActivite() }}.
                 <button type="button" class="ku-btn" (click)="proposerActivites()">Proposer les activités</button></p></div></div>
           }
           <table class="pen-conf">

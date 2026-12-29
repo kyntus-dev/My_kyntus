@@ -68,7 +68,7 @@ public class PlanningManagerialActivitesV204Tests
     }
 
     [Fact]
-    public void Horaire_fixe_prime_et_sans_activite_present_sans_horaire()
+    public void Horaire_fixe_prime_et_sans_activite_un_horaire_quand_meme()
     {
         var gens = Equipe();
         gens.Add(new G.Membre(12, 1, 9, EncadrementSamedi.Jamais, "Malfaçons"));
@@ -76,7 +76,7 @@ public class PlanningManagerialActivitesV204Tests
         var r = Generer(gens, Bytel);
         Assert.Equal(9, r.Cases.Single(c => c.UserId == 12 && c.Jour == Lundi).HoraireId);
         var sans = r.Cases.Single(c => c.UserId == 13 && c.Jour == Lundi);
-        Assert.Null(sans.HoraireId);
+        Assert.NotNull(sans.HoraireId); // v211 : jamais « présent » sans horaire.
         Assert.Equal(EncadrementStatuts.Travail, sans.Statut);
     }
 
