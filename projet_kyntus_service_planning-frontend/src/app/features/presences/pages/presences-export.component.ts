@@ -302,7 +302,6 @@ export class PresencesExportComponent implements OnInit {
     const compte = (f: (x: LignePaie) => boolean) => l.filter(f).length;
     return [
       { libelle: 'ABS N à confirmer (jour planifié sans pointage)', n: compte((x) => x.deduits['ABS N'] > 0), lien: '/presences' },
-      { libelle: 'Samedis à renseigner (pilote, un samedi sur deux)', n: compte((x) => x.alertes.some((a) => a.startsWith('Samedi '))), lien: '/presences' },
       { libelle: 'Pointages manquants', n: compte((x) => x.manques > 0), lien: '/presences' },
       { libelle: 'EVP « à valoriser » (montant fixé par la paie)', n: compte((x) => x.alertes.includes('EVP à valoriser')), lien: '/presences/evp' },
       { libelle: 'Sorties pendant la période', n: compte((x) => !!x.sortie), lien: null },
