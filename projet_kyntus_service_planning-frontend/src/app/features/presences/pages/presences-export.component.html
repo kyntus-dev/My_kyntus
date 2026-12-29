@@ -164,9 +164,9 @@
               @for (c of codesDeduits; track c) { <th class="pze-g-deduit">{{ c }}</th> }
               @for (c of codesNonDeduits; track c) { <th>{{ c }}</th> }
               <th class="pze-g-paie" title="Statut paie : production, prorata, en formation">Statut</th>
-              <th class="pze-g-paie" title="Période complète : 26 − absences déduites − jours vides − samedis off en absence. Entrée, sortie ou formation : jours P, CP et fériés réellement comptés">Jrs trav.</th>
+              <th class="pze-g-paie" title="Période complète : 26 − absences déduites − jours vides − samedis off en absence. Entrée, sortie ou formation : jours P, CP, fériés et samedis de repos réellement comptés">Jrs trav.</th>
               <th class="pze-g-paie" title="Jours passés sans pointage, sans motif et sans planning : non payés">Vides</th>
-              <th class="pze-g-paie" title="Samedis non travaillés (planning) au milieu d’une absence : non payés">Sam. off</th>
+              <th class="pze-g-paie" title="Samedis vides au milieu d’une absence, non payés (le samedi off d’un pilote reste payé)">Sam. off</th>
               <th class="pze-g-paie">Total abs.</th>
               <th class="pze-g-paie" title="Retards non autorisés">Retards</th>
               <th class="pze-g-paie">Pénalité</th>
@@ -229,7 +229,8 @@
       <p class="ku-card-sub pz-note">
         La paie va du 24 au 23 : jours travaillés, absences, EVP, retards et heures supplémentaires sont tous comptés sur cette période, sans jour
         payé d’avance. Période complète : 26 jours moins les absences. Entrée, sortie ou formation pendant la période : on compte les jours
-        présents (P), les congés payés et les fériés.
+        présents (P), les congés payés, les fériés et les samedis de repos. Samedi vide : pour un pilote, un samedi sur deux est off et compté, l’autre
+        doit avoir un motif (signalé) ; pour les autres rôles, il est compté, sauf au milieu d’une absence.
         Aperçu condensé : le fichier Excel contient les 3 colonnes d’identité, un jour par colonne (lundi → samedi) et les colonnes de paie,
         dans l’ordre du récapitulatif actuel, avec les commentaires, le détail des EVP et l’origine des pénalités (code, rang, montant) en texte,
         puis la colonne « Statut paie ». Survolez « Pénalité » ou « Détail » pour lire ces textes.

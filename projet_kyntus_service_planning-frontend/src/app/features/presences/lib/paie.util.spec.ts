@@ -592,7 +592,8 @@ describe('v207 — paie du 24 au 23', () => {
   it('sortie pendant la période : jours présents réellement comptés', () => {
     // Présent les 24 et 30/11, 01, 02 et 03/12 ; AM du 25 au 27/11 ; ABS N du 04 au 11/12.
     const agentB = ligne({ ...Object.fromEntries(['2026-11-25', '2026-11-26', '2026-11-27'].map((d) => [d, 'AM'])), ...plage('ABS N', '2026-12-04', '2026-12-11'), ...plage(null, '2026-12-12', '2026-12-31') }, { dateSortie: '2026-12-11' });
-    expect([agentB.jrsTravailles, agentB.totalAbsences]).toEqual([5, 10]);
+    // v208 : + le samedi 28/11, vide entre deux jours payés.
+    expect([agentB.jrsTravailles, agentB.totalAbsences]).toEqual([6, 10]);
     // Départ (AR) le 15/12, absence partielle pointée le 04/12.
     const agentD = ligne({ ...plage('P', '2026-11-28'), '2026-12-04': 'ABS', '2026-12-05': 'P', ...plage('ABS', '2026-12-08', '2026-12-11'), '2026-12-14': 'ABS', ...plage('AR', '2026-12-15', '2026-12-23') },
       {}, { '2026-12-04': { absencePartielle: true, pointages: ['08:00', '10:00'] } });
@@ -600,17 +601,67 @@ describe('v207 — paie du 24 au 23', () => {
   });
 
   it('entrée pendant la période, ou venu plus tard sans date d’entrée', () => {
-    expect(ligne({}, { dateEntree: '2026-12-17' }).jrsTravailles).toBe(5);
-    expect(ligne({ ...plage(null, '2026-11-24', '2026-12-16'), '2026-12-18': 'CP' }).jrsTravailles).toBe(5);
+    expect(ligne({}, { dateEntree: '2026-12-17' }).jrsTravailles).toBe(6);
+    expect(ligne({ ...plage(null, '2026-11-24', '2026-12-16'), '2026-12-18': 'CP' }).jrsTravailles).toBe(6);
     expect(ligne(plage(null, '2026-11-24', '2026-12-31')).jrsTravailles).toBe(0);
   });
 
-  it('période en cours : jours à venir comptés d’avance, du lundi au vendredi', () => {
+  it('période en cours : jours à venir comptés d’avance, samedis compris', () => {
     expect(ligne({}, {}, {}, '2026-12-10').jrsTravailles).toBe(26);
-    expect(ligne({}, { dateEntree: '2026-12-09' }, {}, '2026-12-10').jrsTravailles).toBe(11);
+    expect(ligne({}, { dateEntree: '2026-12-09' }, {}, '2026-12-10').jrsTravailles).toBe(13);
   });
 
   it('pointeuse non reliée : jours vides toujours payés', () => {
     expect(ligne(plage(null, '2026-11-24', '2026-12-31'), { pointeuseReliee: false }).jrsTravailles).toBe(26);
+  });
+});
+
+describe('v208 — samedis selon le rôle', () => {
+  const du = '2026-11-24';
+  const au = '2026-12-23';
+  const sem = (d: string) => new Date(`${d}T12:00:00`).getDay();
+  const ligne = (role: string, codes: Record<string, string | null>, extra: Partial<PresenceAgentDto> = {}, jx: Record<string, Partial<PresenceJourDto>> = {}) => {
+    const c = (d: string) => (d in codes ? codes[d] : d === '2026-12-25' ? 'F' : [0, 6].includes(sem(d)) || d > '2026-12-29' ? null : 'P');
+    const faire = (a: string, b: string) => agent(joursDeLaPeriode(a, b).map((d) => jour(d, c(d), jx[d] ?? {})), { role, ...extra });
+    return lignePaie(faire(du, au), [], du, au, undefined, undefined, { agentMois: faire('2026-12-01', '2026-12-31'), aujourdhui: '2026-12-29' });
+  };
+  const semaine = (code: string, a: string, b: string) => Object.fromEntries(joursDeLaPeriode(a, b)
+    .filter((d) => ![0, 6].includes(sem(d)) && d !== '2026-12-25').map((d) => [d, code]));
+  const alerteSamedi = (l: { alertes: string[] }) => l.alertes.filter((a) => a.startsWith('Samedi'));
+  const agentA = { '2026-11-30': 'ABS N', '2026-12-05': 'P', ...semaine('AM', '2026-12-10', '2026-12-16'), '2026-12-19': 'P' };
+
+  it('pilote, cas réel : samedi off au milieu d’un AM payé → 20 ; rempli par ABS → 19 ; autre rôle → 19', () => {
+    const l = ligne('Pilote', agentA);
+    expect([l.jrsTravailles, l.samedisOff, l.totalAbsences, alerteSamedi(l)]).toEqual([20, 0, 6, []]);
+    expect(ligne('Pilote', { ...agentA, '2026-12-12': 'ABS' }).jrsTravailles).toBe(19);
+    expect(ligne('Superviseur', agentA).jrsTravailles).toBe(19);
+  });
+
+  it('pilote : samedi à travailler resté vide → motif demandé, rien n’est rempli', () => {
+    const l = ligne('Pilote', { '2026-11-28': 'P', '2026-12-19': 'P' });
+    // 28/11 travaillé, 05/12 off, 12/12 à travailler.
+    expect(alerteSamedi(l)).toEqual(['Samedi 12/12 : motif à saisir (pilote, un samedi sur deux)']);
+    expect([l.jrsTravailles, l.jours[l.jours.length - 10]]).toEqual([26, '']);
+    expect(ligne('Pilote', { '2026-11-28': 'P', '2026-12-12': 'ABS', '2026-12-19': 'P' }).jrsTravailles).toBe(25);
+    // Samedi planifié mais vide : à renseigner aussi.
+    expect(alerteSamedi(ligne('Pilote', { '2026-11-28': 'P', '2026-12-12': 'P' }, {}, { '2026-12-05': { planning: '09:00' } }))[0]).toContain('05/12');
+  });
+
+  it('autres rôles : samedis vides comptés, sans alerte ; jamais au milieu d’un arrêt', () => {
+    const l = ligne('Superviseur', {});
+    expect([l.jrsTravailles, alerteSamedi(l)]).toEqual([26, []]);
+    const arret = semaine('AM', '2026-11-27', '2026-12-29');
+    expect(ligne('Superviseur', arret).jrsTravailles).toBe(3);
+    // Même arrêt pour un pilote : ses deux samedis off restent payés.
+    expect(ligne('Pilote', arret).jrsTravailles).toBe(5);
+  });
+
+  it('départ définitif (AR) : plus rien n’est payé, samedi off compris ; entrée le 17/12 → 6', () => {
+    const ar = { ...semaine('ABS', '2026-12-10', '2026-12-14'), ...Object.fromEntries(joursDeLaPeriode('2026-12-15', '2026-12-31').map((d) => [d, 'AR'])), '2026-12-05': 'P' };
+    // P du 24/11 au 09/12 (12) + 05/12 + samedi off 28/11.
+    expect(ligne('Pilote', ar).jrsTravailles).toBe(14);
+    const entrant = ligne('Pilote', {}, { dateEntree: '2026-12-17' });
+    expect([entrant.jrsTravailles, alerteSamedi(entrant)]).toEqual([6, []]);
+    expect(ligne('Pilote', { '2026-12-19': 'P' }, { dateEntree: '2026-12-17' }).jrsTravailles).toBe(6);
   });
 });
