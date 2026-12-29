@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Planning.Application.DTOs.Planning;
 using Planning.Domain.Entities;
+using Planning.Domain.Enums;
 using Planning.Infrastructure.Hubs;
 using Planning.Infrastructure.Persistence;
 using Planning.Infrastructure.Services;
@@ -118,6 +119,38 @@ public class PlanningGenerationErreurTests
         var apres = await db.WeeklyPlannings.AsNoTracking().SingleAsync(p => p.Id == planningId);
         Assert.Null(apres.GenerationErreur);
         Assert.Null(apres.GenerationErreurLe);
+    }
+
+    [Fact]
+    public async Task Demande_approuvee_dont_l_horaire_a_ete_retire_ne_bloque_plus_la_generation_v212()
+    {
+        var (db, svc, planningId) = await PreparerAsync();
+        await using var _ = db;
+        var agent = await db.Users.OrderBy(u => u.Id).FirstAsync();
+        var mardi = new DateOnly(2026, 7, 21);
+        db.PlanningExceptionalRequests.Add(new PlanningExceptionalRequest
+        {
+            WeekCode = "2026-W30",
+            RequestedDate = mardi,
+            RequesterUserId = agent.Id,
+            SubServiceId = 1,
+            RequestedShiftTemplateId = null,
+            Reason = "Rendez-vous",
+            Status = PlanningExceptionalRequestStatus.Approved,
+        });
+        await db.SaveChangesAsync();
+
+        var resultat = await svc.GeneratePlanningFromConfigAsync(new GeneratePlanningFromConfigDto
+        {
+            SubServiceId = 1,
+            WeekCode = "2026-W30",
+            WeeklyPlanningId = planningId,
+        });
+
+        Assert.Null(resultat.GenerationErreur);
+        var jour = await db.ShiftAssignments.AsNoTracking().SingleAsync(a => a.UserId == agent.Id && a.AssignedDate == mardi);
+        Assert.NotNull(jour.SubServiceShiftConfigId);
+        Assert.False(jour.IsExceptionalRequest);
     }
 
     private sealed class FakePlanningHubContext : IHubContext<PlanningHub>

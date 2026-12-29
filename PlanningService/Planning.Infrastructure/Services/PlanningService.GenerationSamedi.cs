@@ -158,6 +158,7 @@ public partial class PlanningService
             .Where(r =>
                 r.WeekCode == weekCode
                 && r.SubServiceId == subServiceId
+                && r.RequestedShiftTemplateId != null // v212 : sans horaire, la demande n'est pas appliquée.
                 && r.Status == PlanningExceptionalRequestStatus.Approved)
             .Select(r => new { r.RequesterUserId, r.RequestedDate })
             .ToListAsync();
@@ -189,7 +190,9 @@ public partial class PlanningService
 
         foreach (var req in approved)
         {
-            var template = req.RequestedShiftTemplate;
+            // v212 — L'horaire demandé a été retiré de la cellule après l'approbation : la demande n'a plus d'horaire à
+            // poser. L'agent suit la rotation normale (avant : toute la génération de la cellule échouait).
+            if (req.RequestedShiftTemplate is not { } template) continue;
             var snapshot = weekSnapshots.FirstOrDefault(s =>
                                 s.StartTime == template.StartTime
                                 && string.Equals(s.Label, template.Label, StringComparison.OrdinalIgnoreCase))

@@ -773,7 +773,13 @@ public partial class PlanningService
                 tx = null;
             }
             // v51 : la raison reste attachée au planning (liste et vue l'affichent).
-            await EnregistrerErreurGenerationAsync(planning.Id, ex.Message);
+            // v212 : erreur technique → message lisible à l'écran, détail complet dans le journal du serveur.
+            var technique = ex is NullReferenceException or KeyNotFoundException or ArgumentException;
+            if (technique)
+                Console.Error.WriteLine($"[planning] génération échouée (planning {planning.Id}, {weekCode}, cellule {subServiceId}) : {ex}");
+            await EnregistrerErreurGenerationAsync(planning.Id, technique
+                ? "Erreur technique pendant la génération : transmettez cette semaine et cette cellule à l'équipe technique."
+                : ex.Message);
             throw;
         }
         finally
