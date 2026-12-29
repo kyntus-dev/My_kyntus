@@ -57,7 +57,7 @@ export function categorieEvp(type: string): number {
 export const COLONNES_HS = ['HS avant 21h (h)', 'HS après 21h (h)', 'HS dim./férié (h)', 'Total HS (h)', 'Détail HS'] as const;
 
 /** v61 : présences de la ligne (mois civil + décalage). */
-export const COLONNES_PRESENCE = ['Jrs présents (pointage/saisie)', 'Présents par défaut (24→fin)', 'Abs. déduites avant le 1er',
+export const COLONNES_PRESENCE = ['Jrs présents (pointage/saisie)',
   // v200 : jours passés sans pointage, sans motif et sans planning.
   'Jours vides (non payés)',
   // v206 : samedis non travaillés (planning) au milieu d'une absence.
@@ -259,6 +259,12 @@ export interface OptionsMoisCivil {
   aujourdhui?: string;
 }
 
+/** v207 — Jours autour de la période (samedi du 23 suivi d'un lundi…) et date du jour, sans changer les jours comptés. */
+export interface ContexteJours {
+  agentMois?: PresenceAgentDto | null;
+  aujourdhui?: string;
+}
+
 /** v184 — Date locale du jour au format AAAA-MM-JJ. */
 export function aujourdhuiIso(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -417,10 +423,12 @@ export function typePaie(type: string): string {
  */
 export function lignePaie(
   agentLu: PresenceAgentDto, evp: readonly EvpDto[], du: string, au: string, penalites?: PenaliteAgent,
-  civil?: OptionsMoisCivil,
+  civil?: OptionsMoisCivil, contexte?: ContexteJours,
 ): LignePaie {
+  // v207 — La paie va du 24 au 23 : sans `civil`, seuls les jours de du → au sont affichés et comptés.
+  const autour = civil ?? contexte;
   // v201 — Après un départ (AR), plus aucun jour n'est payé, même sans date de sortie sur la fiche.
-  const depart = premierJourAr(civil?.aujourdhui ?? aujourdhuiIso(), agentLu, civil?.agentMois);
+  const depart = premierJourAr(autour?.aujourdhui ?? aujourdhuiIso(), agentLu, autour?.agentMois);
   const veille = depart ? addJour(depart, -1) : null;
   const sortieFiche = agentLu.dateSortie?.slice(0, 10) ?? null;
   const departSansSortie = !!veille && (!sortieFiche || sortieFiche > veille);
@@ -428,13 +436,13 @@ export function lignePaie(
   const reference = joursOuvres(du, au);
   const colonnes = civil ? joursOuvres(civil.mois.du, civil.mois.au) : reference;
   const parJour = new Map(agent.jours.map((j) => [j.jour.slice(0, 10), j]));
-  const parJourMois = civil?.agentMois ? new Map(civil.agentMois.jours.map((j) => [j.jour.slice(0, 10), j])) : parJour;
+  const parJourMois = autour?.agentMois ? new Map(autour.agentMois.jours.map((j) => [j.jour.slice(0, 10), j])) : parJour;
   const plage = plageFormation(agent);
   /** Mois civil : jours après la période de référence (24 → fin du mois), présents par défaut. */
   const parDefaut = (j: string) => !!civil && j > au;
   // v184 : ces jours restent COMPTÉS présents par défaut, mais la case montre la réalité — le code réel une fois
   // le jour passé (P seulement s'il était présent), rien tant que le jour n'est pas arrivé.
-  const aujourdhui = civil?.aujourdhui ?? aujourdhuiIso();
+  const aujourdhui = autour?.aujourdhui ?? aujourdhuiIso();
   const reelDe = (j: string) => parJourMois.get(j)?.code ?? parJour.get(j)?.code ?? '';
   const codes = colonnes.map((j) => {
     const reel = reelDe(j);
@@ -448,7 +456,7 @@ export function lignePaie(
   // un jour vide ne prouve rien : il reste payé et la ligne est signalée.
   const lireJour = (j: string) => parJourMois.get(j) ?? parJour.get(j);
   // v206 : samedis off (planning) au milieu d'une absence, sur la période de référence ; jamais comptés deux fois.
-  const samedisOff = new Set(samedisEnAbsence(aujourdhui, agent, civil?.agentMois)
+  const samedisOff = new Set(samedisEnAbsence(aujourdhui, agent, autour?.agentMois)
     .filter((j) => j >= du && j <= au && estJourProduction(agent, j, plage)));
   const lireVide = (j: string) => (samedisOff.has(j) ? { code: 'SAMEDI OFF' } : lireJour(j));
   const vides = joursVidesNonPayes(colonnes, lireVide, (j) => estJourProduction(agent, j, plage), aujourdhui);
@@ -476,6 +484,24 @@ export function lignePaie(
   };
   const compte = (code: string, jusquA?: string) => reference.filter((j, i) =>
     productionReference[i] && codesReference[i] === code && !partiel(j) && (!jusquA || j < jusquA)).length;
+
+  // v207 — Période incomplète (entrée, sortie, formation, pas encore venu ou plus revenu) : pas de forfait, on compte
+  // les jours réellement payés : présent, congé payé, férié et motifs non déduits. Jours à venir (lundi → vendredi) :
+  // comptés d'avance. Sans pointeuse reliée, un jour vide du lundi au vendredi reste payé.
+  const incomplet = !civil && (joursProduction < colonnes.length || bordNonPaye > 0);
+  const joursReels = (): number => {
+    const payes = new Set<string>(['P', ...CODES_NON_DEDUITS]);
+    const actif = (i: number) => production[i] && !!codes[i] && codes[i] !== 'F';
+    const premier = colonnes.findIndex((_, i) => actif(i));
+    const dernier = colonnes.reduce((m, _, i) => (actif(i) ? i : m), -1);
+    return Math.min(JOURS_PAIE, colonnes.filter((j, i) => {
+      if (!production[i]) return false;
+      if (partiel(j) || payes.has(codes[i])) return true;
+      if (codes[i] === 'F') return sansPointeuse || (premier >= 0 && i > premier && (i < dernier || !bordNonPaye));
+      const [y, m, d] = j.split('-').map(Number);
+      return !codes[i] && (sansPointeuse || j >= aujourdhui) && new Date(y, m - 1, d).getDay() !== 6;
+    }).length);
+  };
 
   // Bornes d'affichage (entrée, sortie) : de la période de référence à la fin du mois civil.
   const debut = du;
@@ -592,7 +618,7 @@ export function lignePaie(
     }).length,
     deduits,
     nonDeduits,
-    jrsTravailles: joursPayes(joursProduction - bordNonPaye, colonnes.length, totalAbsences + interieursNonPayes + samedisOff.size),
+    jrsTravailles: incomplet ? joursReels() : joursPayes(joursProduction - bordNonPaye, colonnes.length, totalAbsences + interieursNonPayes + samedisOff.size),
     totalAbsences,
     retardMinutes: retard,
     cumulRetards: hhmmss(retard),
@@ -605,7 +631,7 @@ export function lignePaie(
     presentsParDefaut,
     absencesAvantMois,
     joursVides,
-    samedisOff: samedisOff.size,
+    samedisOff: incomplet ? 0 : samedisOff.size,
     hsAvant21: heures(hs.avant),
     hsApres21: heures(hs.apres),
     hsDimancheFerie: heures(hs.dimFerie),
@@ -647,8 +673,6 @@ export function valeursPaie(l: LignePaie): (string | number)[] {
     ...CODES_DEDUITS.map((c) => l.deduits[c]),
     ...CODES_NON_DEDUITS.map((c) => l.nonDeduits[c]),
     l.joursPresents,
-    l.presentsParDefaut,
-    l.absencesAvantMois,
     l.joursVides,
     l.samedisOff,
     l.jrsTravailles,
@@ -735,16 +759,18 @@ export function reglesExport(du: string, au: string, mois?: { du: string; au: st
         : []),
       'Jours de production : du 1er à la fin du mois, à partir de la date d’entrée réelle et jusqu’à la date de sortie, hors formation.',
     ]
-    : [`Période : du ${ddmmyyyy(du)} au ${ddmmyyyy(au)}. Colonnes de jours : du lundi au samedi.`];
+    : [`Période : du ${ddmmyyyy(du)} au ${ddmmyyyy(au)}. Colonnes de jours : du lundi au samedi. Tout est compté sur cette période : jours travaillés, absences, EVP, retards et heures supplémentaires. Aucun jour après le ${ddmmyyyy(au)} n’est payé d’avance.`];
   return [
     ...periode,
-    `Jrs travaillés : mois complet = ${JOURS_PAIE} − absences déduites − jours vides − samedis off en absence ; mois incomplet = jours de production du lundi au samedi (${JOURS_PAIE} au plus) − les mêmes retraits. Nombre entier, jamais négatif.`,
-    'Jours vides (non payés) : jours passés sans pointage, sans motif et sans planning publié. Un samedi n’est retiré que si toute sa semaine est vide. Au moins 6 jours vides de suite en début ou fin de mois : comptés comme avant l’entrée ou après la sortie. Un samedi ou dimanche travaillé rend un jour de repos. Agent sans pointeuse reliée : jours vides payés, ligne signalée.',
+    `Jrs travaillés : période complète = ${JOURS_PAIE} − absences déduites − jours vides − samedis off en absence. ${mois
+      ? `Mois incomplet = jours de production du lundi au samedi (${JOURS_PAIE} au plus) − les mêmes retraits.`
+      : `Période incomplète (entrée, sortie, formation) = nombre exact de jours présents (P), de congés payés, de fériés et de motifs non déduits (${JOURS_PAIE} au plus).`} Nombre entier, jamais négatif.`,
+    'Jours vides (non payés) : jours passés sans pointage, sans motif et sans planning publié. Un samedi n’est retiré que si toute sa semaine est vide. Au moins 6 jours vides de suite en début ou fin de période : comptés comme avant l’entrée ou après la sortie. Un samedi ou dimanche travaillé rend un jour de repos. Agent sans pointeuse reliée : jours vides payés, ligne signalée.',
     'Jours de production : entre la date d’entrée et la date de sortie, hors jours de formation.',
     `Absences déduites : ${CODES_DEDUITS.join(', ')}. Affichées sans être déduites : ${CODES_NON_DEDUITS.join(', ')}. Comptées sur les jours de production seulement.`,
     'Samedi pendant une absence : si le planning ne fait pas travailler la personne ce samedi, il n’est pas payé quand elle est absente le vendredi et le lundi, ou toute la semaine (colonne « Samedis off en absence »), sans motif à saisir. Un samedi planifié suit son motif. Sans absence, le samedi off reste payé.',
-    'Départ (AR, « Ne travaille plus ») : aucun jour payé à partir du premier jour AR, jusqu’à la fin du mois, même sans date de sortie. Ces jours sont hors production : ils ne sont pas comptés en plus dans les absences.',
-    'Agent en formation : présent dans le fichier, 0 jour payé tant qu’il n’a pas intégré la production. Intégré pendant la période : payé au prorata de ses jours de production.',
+    'Départ (AR, « Ne travaille plus ») : aucun jour payé à partir du premier jour AR, même sans date de sortie. Ces jours sont hors production : ils ne sont pas comptés en plus dans les absences.',
+    'Agent en formation : présent dans le fichier, 0 jour payé tant qu’il n’a pas intégré la production. Intégré pendant la période : payé pour ses jours de production.',
     'Montant pénalité : référentiel unifié (feuille « Référentiel »), détail ligne par ligne dans « Détail pénalités ».',
     'Retards R01 à R03 : calculés depuis le pointage, chaque jour de production en retard d’arrivée non autorisé (31 à 60 min : R01 ; plus de 1 h à 2 h : R02 ; plus de 2 h : R03).',
     'Autres codes : saisis par les responsables dans Présences › Manquements.',

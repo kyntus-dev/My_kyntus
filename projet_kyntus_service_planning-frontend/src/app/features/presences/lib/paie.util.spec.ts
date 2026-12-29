@@ -32,11 +32,11 @@ describe('export paie', () => {
     const entetes = entetesPaie('2026-10-01', '2026-10-31');
     // v61 : + 3 colonnes de présence, + 6 catégories d'EVP, + 5 colonnes d'heures supplémentaires.
     // v195 : + AT, ENF, PAT (affichés, non déduits). v200 : + Jours vides (non payés).
-    expect(entetes).toHaveLength(54 + 3 + 6 + 5 + 3 + 2);
+    expect(entetes).toHaveLength(54 + 3 + 6 + 5 + 3);
     expect(entetes.slice(0, 4)).toEqual(['Type', 'Affectation', 'Pilote', 'jeu\n01/10']);
     expect(entetes).not.toContain('dim\n04/10');
     expect(entetes.slice(-2)).toEqual(['Sortie (AR)', 'Statut paie']);
-    expect(entetes.slice(-43, -36)).toEqual(['Formation', 'Type de formation', 'Date entrée', 'Abs. partielle', 'ABS N (déduit)', 'AM (déduit)', 'AR (déduit)']);
+    expect(entetes.slice(-41, -34)).toEqual(['Formation', 'Type de formation', 'Date entrée', 'Abs. partielle', 'ABS N (déduit)', 'AM (déduit)', 'AR (déduit)']);
     // Les colonnes existantes gardent leur ordre relatif.
     const ordre = ['Jrs travaillés', 'Total des absences', 'Cumul retards', 'Manque de Pointage', 'Commentaire Présence', 'Éléments Variables de Paie', 'Total EVP', 'Montant pénalité', 'Origine pénalité', 'Sortie (AR)', 'Statut paie'];
     expect(ordre.map((c) => entetes.indexOf(c))).toEqual([...ordre.map((c) => entetes.indexOf(c))].sort((a, b) => a - b));
@@ -275,7 +275,6 @@ describe('export paie v61 : mois civil + décalage (absences du 24 au 23)', () =
     const e = entetesPaie(mois.du, mois.au, joursAvantMois(du, mois));
     expect(v).toHaveLength(e.length);
     expect(v[e.indexOf('Total HS (h)')]).toBe(10.5);
-    expect(v[e.indexOf('Abs. déduites avant le 1er')]).toBe(0);
   });
 
   it('catégories d’EVP et noms du fichier', () => {
@@ -328,7 +327,7 @@ describe('export paie v69 : jours du 24 à la fin du mois précédent (absences 
     expect(e.slice(3, 10).every((h) => h.endsWith('abs.'))).toBe(true);
     expect(e[10]).toContain('02/11'); // 01/11/2026 est un dimanche
     expect(e.slice(-COLONNES_FIN.length)).toEqual([...COLONNES_FIN]);
-    expect(v[e.indexOf(COLONNES_PRESENCE[2])]).toBe(1);
+    expect(v[e.indexOf(COLONNES_PRESENCE[0])]).toBe(l.joursPresents);
     expect(v[5]).toBe('ABS N');
   });
 
@@ -559,5 +558,59 @@ describe('v206 — samedis off (planning) pendant une absence', () => {
     const l = ligne({ ...absent('AM', ['2026-12-07', '2026-12-11']), ...vides }, '2027-01-05');
     // Du 01 au 05/12 : 5 jours ; semaine d'arrêt (6) retirée ; plus rien ensuite.
     expect([l.samedisOff, l.jrsTravailles]).toEqual([1, 5]);
+  });
+});
+
+describe('v207 — paie du 24 au 23', () => {
+  const du = '2026-11-24';
+  const au = '2026-12-23';
+  const we = (d: string) => [0, 6].includes(new Date(`${d}T12:00:00`).getDay());
+  const plage = (code: string | null, a: string, b = a) => Object.fromEntries(joursDeLaPeriode(a, b)
+    .filter((d) => new Date(`${d}T12:00:00`).getDay() !== 0).map((d) => [d, code]));
+  const ligne = (codes: Record<string, string | null>, extra: Partial<PresenceAgentDto> = {}, jx: Record<string, Partial<PresenceJourDto>> = {}, aujourdhui = '2026-12-29') => {
+    const c = (d: string) => (d in codes ? codes[d] : d === '2026-12-25' ? 'F' : we(d) || d > aujourdhui ? null : 'P');
+    const faire = (a: string, b: string) => agent(joursDeLaPeriode(a, b).map((d) => jour(d, c(d), jx[d] ?? {})), extra);
+    return lignePaie(faire(du, au), [], du, au, undefined, undefined, { agentMois: faire('2026-12-01', '2026-12-31'), aujourdhui });
+  };
+
+  it('colonnes et calcul du 24/11 au 23/12 seulement', () => {
+    const l = ligne({});
+    expect(l.jours).toHaveLength(26);
+    expect([l.jrsTravailles, l.joursAvant, l.presentsParDefaut]).toEqual([26, [], 0]);
+    // Une absence après le 23 relève de la paie suivante.
+    expect(ligne(plage('ABS N', '2026-12-24')).jrsTravailles).toBe(26);
+    expect(ligne(plage('ABS N', '2026-12-09')).jrsTravailles).toBe(25);
+  });
+
+  it('cas réels complets : arrêt depuis le 27/11 → 3 ; arrêt du 30/11 au 18/12 → 8', () => {
+    const agentC = Object.fromEntries(Object.entries(plage('AM', '2026-11-27', '2026-12-29')).filter(([d]) => !we(d) && d !== '2026-12-25'));
+    expect(ligne(agentC).jrsTravailles).toBe(3);
+    const hanfouri = { ...plage('P', '2026-11-28'), ...plage('AM', '2026-11-30', '2026-12-18'), '2026-12-03': 'P', '2026-12-23': 'ABS N' };
+    expect(ligne(hanfouri).jrsTravailles).toBe(8);
+  });
+
+  it('sortie pendant la période : jours présents réellement comptés', () => {
+    // Présent les 24 et 30/11, 01, 02 et 03/12 ; AM du 25 au 27/11 ; ABS N du 04 au 11/12.
+    const agentB = ligne({ ...Object.fromEntries(['2026-11-25', '2026-11-26', '2026-11-27'].map((d) => [d, 'AM'])), ...plage('ABS N', '2026-12-04', '2026-12-11'), ...plage(null, '2026-12-12', '2026-12-31') }, { dateSortie: '2026-12-11' });
+    expect([agentB.jrsTravailles, agentB.totalAbsences]).toEqual([5, 10]);
+    // Départ (AR) le 15/12, absence partielle pointée le 04/12.
+    const agentD = ligne({ ...plage('P', '2026-11-28'), '2026-12-04': 'ABS', '2026-12-05': 'P', ...plage('ABS', '2026-12-08', '2026-12-11'), '2026-12-14': 'ABS', ...plage('AR', '2026-12-15', '2026-12-23') },
+      {}, { '2026-12-04': { absencePartielle: true, pointages: ['08:00', '10:00'] } });
+    expect(agentD.jrsTravailles).toBe(12);
+  });
+
+  it('entrée pendant la période, ou venu plus tard sans date d’entrée', () => {
+    expect(ligne({}, { dateEntree: '2026-12-17' }).jrsTravailles).toBe(5);
+    expect(ligne({ ...plage(null, '2026-11-24', '2026-12-16'), '2026-12-18': 'CP' }).jrsTravailles).toBe(5);
+    expect(ligne(plage(null, '2026-11-24', '2026-12-31')).jrsTravailles).toBe(0);
+  });
+
+  it('période en cours : jours à venir comptés d’avance, du lundi au vendredi', () => {
+    expect(ligne({}, {}, {}, '2026-12-10').jrsTravailles).toBe(26);
+    expect(ligne({}, { dateEntree: '2026-12-09' }, {}, '2026-12-10').jrsTravailles).toBe(11);
+  });
+
+  it('pointeuse non reliée : jours vides toujours payés', () => {
+    expect(ligne(plage(null, '2026-11-24', '2026-12-31'), { pointeuseReliee: false }).jrsTravailles).toBe(26);
   });
 });
