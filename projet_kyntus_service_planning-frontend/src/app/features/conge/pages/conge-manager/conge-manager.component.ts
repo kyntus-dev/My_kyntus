@@ -210,7 +210,7 @@ export class CongeManagerComponent implements OnInit {
 
   /** Rattachement (cellule) des collaborateurs du périmètre, pour le filtre par cellule. */
   private loadMembres(): void {
-    this.svc.getCongesEquipe(new Date().getFullYear()).subscribe({
+    this.svc.getCongesEquipe(new Date().getFullYear(), true).subscribe({
       next: (eq) => {
         this.membreParId = new Map(eq.membres.map((m) => [m.employeId.toLowerCase(), m]));
         this.celluleOptions = buildCelluleOptions(eq.membres);

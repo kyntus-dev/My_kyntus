@@ -36,6 +36,9 @@ public interface IOrgResponsibilityResolver
     Task<IReadOnlyList<ResponsibleEmployeeDto>> GetResponsiblesAsync(string kind, string nodeId, CancellationToken ct = default);
     Task<IReadOnlyList<ManagedNodeDto>> GetManagedNodesDetailedAsync(Guid employeeId, string? kind = null, CancellationToken ct = default);
     Task<IReadOnlyList<Guid>> GetManagedEmployeeIdsAsync(Guid actorId, CancellationToken ct = default);
+    /// <summary>v215 — Validation des congés : seulement son contrat (chef de projet) ou ses pôles et cellules.</summary>
+    Task<IReadOnlyList<Guid>> GetManagedEmployeeIdsCongesAsync(Guid actorId, CancellationToken ct = default) =>
+        GetManagedEmployeeIdsAsync(actorId, ct);
     Task<bool> CanActOnAsync(Guid actorId, Guid targetEmployeeId, CancellationToken ct = default);
     Task<bool> CanActOnNodeAsync(Guid actorId, string kind, string nodeId, CancellationToken ct = default);
 }

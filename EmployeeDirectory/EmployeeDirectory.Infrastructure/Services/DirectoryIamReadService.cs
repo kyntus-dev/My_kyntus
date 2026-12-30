@@ -160,6 +160,9 @@ public sealed class DirectoryIamReadService(
     public Task<IReadOnlyList<Guid>> GetManagedEmployeeIdsAsync(Guid actorId, CancellationToken ct = default) =>
         responsibility.GetManagedEmployeeIdsAsync(actorId, ct);
 
+    public Task<IReadOnlyList<Guid>> GetManagedEmployeeIdsCongesAsync(Guid actorId, CancellationToken ct = default) =>
+        responsibility.GetManagedEmployeeIdsCongesAsync(actorId, ct);
+
     public Task<bool> CanActOnAsync(Guid actorId, Guid targetEmployeeId, CancellationToken ct = default) =>
         responsibility.CanActOnAsync(actorId, targetEmployeeId, ct);
 

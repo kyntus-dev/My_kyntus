@@ -192,6 +192,56 @@ public sealed class OrgResponsibilityResolver(DirectoryDbContext db) : IOrgRespo
         return fiches.ToList();
     }
 
+    /// <summary>v215 — Voir <see cref="PerimetreValidationConges"/>.</summary>
+    public async Task<IReadOnlyList<Guid>> GetManagedEmployeeIdsCongesAsync(Guid actorId, CancellationToken ct = default)
+    {
+        var geres = (await GetManagedEmployeeIdsAsync(actorId, ct)).ToList();
+        if (geres.Count == 0) return geres;
+
+        var role = await db.Employees.AsNoTracking().Where(e => e.Id == actorId).Select(e => e.Role).FirstOrDefaultAsync(ct);
+        var inscriptions = await db.OrgAssignments.AsNoTracking()
+            .Where(a => a.EmployeeId == actorId && a.EffectiveTo == null && a.Kind != OrgAssignmentKind.Pilote)
+            .Select(a => new { a.Kind, a.NodeId })
+            .ToListAsync(ct);
+
+        var directs = await db.OrgPoles.AsNoTracking()
+            .Where(p => p.BusinessDepartmentId != null)
+            .Select(p => new { PoleId = p.Id, ContratId = p.BusinessDepartmentId!.Value })
+            .ToListAsync(ct);
+        var jonctions = await db.DepartmentPoleAssignments.AsNoTracking()
+            .Select(x => new { x.PoleId, ContratId = x.BusinessDepartmentId })
+            .ToListAsync(ct);
+        var contratsParPole = directs.Concat(jonctions)
+            .GroupBy(x => x.PoleId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.ContratId).ToHashSet(), StringComparer.Ordinal);
+
+        HashSet<Guid>? contrats = null;
+        if (global::Kyntus.Messaging.Contracts.KyntusRoleNames.IsChefDeProjet(role)
+            || inscriptions.Any(i => i.Kind == OrgAssignmentKind.ChefDeProjet))
+        {
+            contrats = (await db.BusinessDepartments.AsNoTracking()
+                    .Where(d => d.ManagerEmployeeId == actorId && d.IsActive)
+                    .Select(d => d.Id)
+                    .ToListAsync(ct))
+                .ToHashSet();
+            foreach (var i in inscriptions.Where(i => i.Kind == OrgAssignmentKind.ChefDeProjet))
+                if (contratsParPole.TryGetValue(i.NodeId.Trim(), out var duPole))
+                    contrats.UnionWith(duPole);
+        }
+
+        var organisation = new PerimetreValidationConges.Organisation(
+            await db.OrgServices.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.CelluleId, StringComparer.Ordinal, ct),
+            await db.OrgCellules.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.PoleId, StringComparer.Ordinal, ct),
+            contratsParPole);
+        var agents = await db.Employees.AsNoTracking()
+            .Where(e => geres.Contains(e.Id))
+            .Select(e => new PerimetreValidationConges.Agent(
+                e.Id, e.Role, e.PoleId, e.CelluleId, e.ServiceId, e.BusinessDepartmentId, e.SuperviseurId))
+            .ToListAsync(ct);
+        return PerimetreValidationConges.Restreindre(
+            agents, actorId, contrats, inscriptions.Select(i => i.NodeId.Trim()).ToHashSet(StringComparer.Ordinal), organisation);
+    }
+
     public async Task<bool> CanActOnAsync(
         Guid actorId,
         Guid targetEmployeeId,

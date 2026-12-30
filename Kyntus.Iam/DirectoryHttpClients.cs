@@ -43,6 +43,13 @@ public sealed class DirectoryHttpRebacClient(HttpClient http) : IRebacClient
         return resp?.EmployeeIds?.Select(ParseGuid).Where(g => g != Guid.Empty).ToList() ?? [];
     }
 
+    public async Task<IReadOnlyList<Guid>> GetManagedEmployeeIdsCongesAsync(Guid actorId, CancellationToken ct = default)
+    {
+        var url = $"/api/directory/rebac/managed-employees?employeeId={actorId}&conges=true";
+        var resp = await http.GetFromJsonAsync<ManagedEmployeesResponse>(url, ct);
+        return resp?.EmployeeIds?.Select(ParseGuid).Where(g => g != Guid.Empty).ToList() ?? [];
+    }
+
     public async Task<bool> CanActOnAsync(Guid actorId, Guid targetEmployeeId, CancellationToken ct = default)
     {
         var resp = await http.PostAsJsonAsync("/api/directory/rebac/can-act", new

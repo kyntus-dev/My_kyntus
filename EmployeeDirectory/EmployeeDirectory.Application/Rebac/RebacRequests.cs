@@ -40,14 +40,17 @@ public sealed class GetResponsiblesQueryHandler(IOrgResponsibilityResolver resol
         resolver.GetResponsiblesAsync(request.Kind, request.NodeId, ct);
 }
 
-public record GetManagedEmployeesQuery(Guid EmployeeId) : IRequest<IReadOnlyList<string>>;
+/// <param name="Conges">v215 : périmètre de la validation des congés (contrat, ou pôles et cellules inscrits).</param>
+public record GetManagedEmployeesQuery(Guid EmployeeId, bool Conges = false) : IRequest<IReadOnlyList<string>>;
 
 public sealed class GetManagedEmployeesQueryHandler(IOrgResponsibilityResolver resolver)
     : IRequestHandler<GetManagedEmployeesQuery, IReadOnlyList<string>>
 {
     public async Task<IReadOnlyList<string>> Handle(GetManagedEmployeesQuery request, CancellationToken ct)
     {
-        var ids = await resolver.GetManagedEmployeeIdsAsync(request.EmployeeId, ct);
+        var ids = request.Conges
+            ? await resolver.GetManagedEmployeeIdsCongesAsync(request.EmployeeId, ct)
+            : await resolver.GetManagedEmployeeIdsAsync(request.EmployeeId, ct);
         return ids.Select(id => id.ToString()).ToList();
     }
 }

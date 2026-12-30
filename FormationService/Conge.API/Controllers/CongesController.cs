@@ -121,7 +121,7 @@ public class CongesController : ControllerBase
         // v166 : Admin → toutes les demandes ; RH → file RH ; sinon le périmètre du responsable (rôle lu dans le jeton).
         // v191 : « Valider les congés › Valider » au périmètre « Toute l'entreprise » (hors RH, qui garde sa file) :
         // toutes les demandes, comme l'Admin.
-        var toutVoir = IsAdmin() || (!IsRh() && await PorteeEntrepriseAsync("conges.validation.Validate", ct));
+        var toutVoir = IsAdmin() || (!IsRh() && await ValideToutesLesDemandesAsync(ct));
         var result = await _mediator.Send(new GetDemandesByManagerQuery(managerId, ToutVoir: toutVoir, EstRh: IsRh()), ct);
         return Ok(result);
     }
@@ -132,7 +132,7 @@ public class CongesController : ControllerBase
     /// d'après l'organisation RH ; RH et Admin voient toute l'entreprise.
     /// </summary>
     [HttpGet("equipe")]
-    public async Task<IActionResult> GetCongesEquipe([FromQuery] int? annee, CancellationToken ct)
+    public async Task<IActionResult> GetCongesEquipe([FromQuery] int? annee, CancellationToken ct, [FromQuery] bool validation = false)
     {
         var actorId = RequireActorId();
         if (actorId is null)
@@ -142,7 +142,8 @@ public class CongesController : ControllerBase
         if (IsPrivilegedHrOrAdmin())
             return Ok(await _mediator.Send(new GetCongesEquipeQuery(year, null, "Toute l'entreprise"), ct));
         // v191 : « Congés de l'équipe » au périmètre « Toute l'entreprise » (rôle ou compte) : tout le monde.
-        if (await PorteeEntrepriseAsync("conges.equipe.View", ct))
+        // v215 : appelée par « Valider les congés », la liste suit le périmètre de la validation.
+        if (validation ? await ValideToutesLesDemandesAsync(ct) : await PorteeEntrepriseAsync("conges.equipe.View", ct))
             return Ok(await _mediator.Send(new GetCongesEquipeQuery(year, null, "Toute l'entreprise"), ct));
 
         var role = User.GetAuthRole();
@@ -163,7 +164,9 @@ public class CongesController : ControllerBase
         IReadOnlyList<Guid> team;
         try
         {
-            team = await _rebac.GetManagedEmployeeIdsAsync(employeeId, ct);
+            team = validation
+                ? await _rebac.GetManagedEmployeeIdsCongesAsync(employeeId, ct)
+                : await _rebac.GetManagedEmployeeIdsAsync(employeeId, ct);
         }
         catch
         {
@@ -881,7 +884,20 @@ public class CongesController : ControllerBase
     /// périmètre « Toute l'entreprise » (par défaut : Admin et RH seulement, rien ne change à l'installation).
     /// </summary>
     private async Task<bool> PeutEtapeRhAsync(CancellationToken ct) =>
-        IsPrivilegedHrOrAdmin() || await PorteeEntrepriseAsync("conges.validation.Validate", ct);
+        IsPrivilegedHrOrAdmin() || await ValideToutesLesDemandesAsync(ct);
+
+    /// <summary>
+    /// v215 — « Valider les congés » au périmètre « Toute l'entreprise » : jamais pour un chef de projet, un superviseur
+    /// ou un référent technique, limités à leur contrat ou à leurs pôles et cellules, même si le droit est réglé plus large.
+    /// </summary>
+    private async Task<bool> ValideToutesLesDemandesAsync(CancellationToken ct)
+    {
+        var role = User.GetAuthRole();
+        if (KyntusRoleNames.IsChefDeProjet(role) || KyntusRoleNames.IsSuperviseur(role)
+            || KyntusRoleNames.IsSupportManager(role) || KyntusRoleNames.IsReferentTechnique(role))
+            return false;
+        return await PorteeEntrepriseAsync("conges.validation.Validate", ct);
+    }
 
     private async Task<IActionResult?> EnsureLeaveValidationIamAsync(CancellationToken ct)
     {
@@ -1046,7 +1062,7 @@ public class CongesController : ControllerBase
             return NotFound();
 
         // v191 — Validation accordée au périmètre « Toute l'entreprise » : toute demande.
-        if (await PorteeEntrepriseAsync("conges.validation.Validate", ct))
+        if (await ValideToutesLesDemandesAsync(ct))
             return null;
 
         if (_rebac is null)
@@ -1054,9 +1070,17 @@ public class CongesController : ControllerBase
 
         try
         {
-            var allowed = await _rebac.CanActOnAsync(actorId, demande.EmployeId, ct);
-            if (!allowed)
-                return Forbid();
+            // v215 : même périmètre que la file affichée (l'identité du jeton et celle de l'annuaire peuvent différer).
+            var actorSnap = await _employeRepo.GetByEmployeIdOrEmailAsync(actorId, User.GetEmail(), ct);
+            var employeeId = actorSnap?.EmployeId ?? actorId;
+            var perimetre = (await _rebac.GetManagedEmployeeIdsCongesAsync(employeeId, ct)).ToHashSet();
+            if (employeeId != actorId && !perimetre.Contains(demande.EmployeId))
+                perimetre.UnionWith(await _rebac.GetManagedEmployeeIdsCongesAsync(actorId, ct));
+            if (!perimetre.Contains(demande.EmployeId))
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = "Cette demande n'est pas dans votre périmètre (votre contrat, ou vos pôles et cellules).",
+                });
         }
         catch
         {

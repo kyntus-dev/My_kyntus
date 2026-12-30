@@ -73,12 +73,13 @@ public class GetDemandesByManagerHandler
             // (Organisation RH : cellules, services, pôles et contrats, fiches), le même que le contrôle de la
             // validation (CanActOn). Ce qui est affiché est donc toujours validable, et réciproquement ; ses
             // propres demandes n'y sont jamais (elles se valident par son responsable ou la RH).
+            // v215 : chef de projet = son contrat ; superviseur et référent = leurs pôles et cellules.
             IReadOnlySet<Guid>? perimetre = null;
             if (_rebac is not null)
             {
                 try
                 {
-                    perimetre = (await _rebac.GetManagedEmployeeIdsAsync(request.ManagerId, ct)).ToHashSet();
+                    perimetre = (await _rebac.GetManagedEmployeeIdsCongesAsync(request.ManagerId, ct)).ToHashSet();
                 }
                 catch
                 {

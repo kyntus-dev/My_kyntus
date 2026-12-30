@@ -662,9 +662,10 @@ public class DirectoryRebacController(IMediator mediator) : ControllerBase
     [HttpGet("managed-employees")]
     public async Task<ActionResult<object>> ManagedEmployees(
         [FromQuery] Guid employeeId,
-        CancellationToken ct)
+        CancellationToken ct,
+        [FromQuery] bool conges = false)
     {
-        var ids = await mediator.Send(new GetManagedEmployeesQuery(employeeId), ct);
+        var ids = await mediator.Send(new GetManagedEmployeesQuery(employeeId, conges), ct);
         return Ok(new { employeeIds = ids });
     }
 

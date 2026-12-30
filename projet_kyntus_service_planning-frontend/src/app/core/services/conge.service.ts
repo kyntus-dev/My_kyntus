@@ -38,8 +38,9 @@ export class CongeService {
   }
 
   /** Congés de l'équipe du responsable connecté (périmètre de l'organisation RH). */
-  getCongesEquipe(annee: number): Observable<EquipeCongesDto> {
-    return this.http.get<EquipeCongesDto>(`${this.base}/equipe?annee=${annee}`);
+  /** v215 — `validation` : seulement les personnes dont on valide les congés (contrat, ou pôles et cellules). */
+  getCongesEquipe(annee: number, validation = false): Observable<EquipeCongesDto> {
+    return this.http.get<EquipeCongesDto>(`${this.base}/equipe?annee=${annee}${validation ? '&validation=true' : ''}`);
   }
 
   getHistoriqueRh(annee: number): Observable<DemandeCongeDto[]> {
