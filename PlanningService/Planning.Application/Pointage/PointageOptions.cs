@@ -34,8 +34,8 @@ public sealed class PointageOptions
     public int RelectureJours { get; set; } = 7;
 
     /// <summary>
-    /// v216 — Pointages supprimés dans ZKBio Time : nombre maximal retiré en un passage. Au-delà, rien n'est retiré et
-    /// l'écran des correspondances le signale (base ZKBio Time vidée ou restaurée, droits du compte modifiés…).
+    /// v216 — Pointages supprimés dans ZKBio Time : nombre maximal retiré en un passage. Au-delà, rien n'est retiré
+    /// (base ZKBio Time vidée ou restaurée, droits du compte modifiés…) ; seul le journal du serveur le note.
     /// </summary>
     public int RetraitsMaxParPassage { get; set; } = 20;
 

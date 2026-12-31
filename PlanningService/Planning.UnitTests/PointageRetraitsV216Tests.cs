@@ -86,7 +86,7 @@ public class PointageRetraitsV216Tests
     }
 
     [Fact]
-    public async Task Disparition_massive_rien_n_est_retire_et_c_est_signale()
+    public async Task Disparition_massive_rien_n_est_retire_ni_affiche()
     {
         var zk = new FauxBioTime().Avec(1, "210", Base);
         for (var i = 2; i <= 30; i++) zk.Avec(i, "210", Base.AddMinutes(i));
@@ -95,7 +95,7 @@ public class PointageRetraitsV216Tests
         for (var i = 2; i <= 30; i++) zk.Pointages.Remove(i);
         await Synchro(db, zk).SynchroniserAsync();
         Assert.Equal(30, await db.PointagesBruts.CountAsync());
-        Assert.Contains("29 pointages", (await db.PointageSyncStates.FirstAsync()).DerniereErreur);
+        Assert.Null((await db.PointageSyncStates.FirstAsync()).DerniereErreur);
     }
 
     [Fact]
