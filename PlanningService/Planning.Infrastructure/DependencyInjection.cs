@@ -78,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<MailKitPlanningEmailSender>();
         services.AddScoped<IPlanningEmailSender>(sp => sp.GetRequiredService<MailKitPlanningEmailSender>());
         services.AddScoped<IPlanningEmailReadiness>(sp => sp.GetRequiredService<MailKitPlanningEmailSender>());
+        services.AddScoped<Planning.Infrastructure.Services.HorairesFixesAgentsService>();
         services.AddScoped<IPilotPlanningPersonalEmailService, PilotPlanningPersonalEmailService>();
         // E-mails des plannings et des notifications : file d'envoi + boucle d'envoi à cadence limitée.
         services.Configure<NotificationEmailOptions>(configuration.GetSection(NotificationEmailOptions.SectionName));

@@ -566,6 +566,26 @@ public static class PlanningSchemaPatches
             ct);
     }
 
+    /// <summary>v219 — Horaires fixes choisis par agent dans « Configuration des shifts ». Table créée vide.</summary>
+    public static async Task EnsureAgentsHorairesFixesAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "AgentsHorairesFixes" (
+                "UserId" integer PRIMARY KEY REFERENCES "Users" ("Id") ON DELETE CASCADE,
+                "SubServiceId" integer NOT NULL REFERENCES "SubServices" ("Id") ON DELETE CASCADE,
+                "HeureDebut" time without time zone NOT NULL,
+                "HeureFin" time without time zone NOT NULL,
+                "SamediDebut" time without time zone NULL,
+                "SamediFin" time without time zone NULL,
+                "UpdatedAt" timestamp with time zone NOT NULL DEFAULT now(),
+                "UpdatedBy" integer NULL
+            );
+            CREATE INDEX IF NOT EXISTS "IX_AgentsHorairesFixes_SubServiceId" ON "AgentsHorairesFixes" ("SubServiceId");
+            """,
+            ct);
+    }
+
     /// <summary>
     /// v218 — Heure et nom de l'horaire demandé, notés sur la demande. Les demandes existantes reprennent ceux de leur
     /// horaire actuel ; celles dont l'horaire a déjà été retiré restent vides (heure inconnue, rien n'est inventé).

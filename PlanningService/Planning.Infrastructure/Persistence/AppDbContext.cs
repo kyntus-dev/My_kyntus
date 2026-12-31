@@ -39,6 +39,7 @@ public class AppDbContext : DbContext
     public DbSet<PlanningAutoGenerateSettings> PlanningAutoGenerateSettings { get; set; } = null!;
     public DbSet<PlanningChangeRequest> PlanningChangeRequests { get; set; } = null!;
     public DbSet<PlanningExceptionalRequest> PlanningExceptionalRequests { get; set; } = null!;
+    public DbSet<AgentHoraireFixe> AgentsHorairesFixes { get; set; } = null!;
     public DbSet<PlanningReinforcementRequest> PlanningReinforcementRequests { get; set; } = null!;
     public DbSet<PlanningReinforcementVolunteer> PlanningReinforcementVolunteers { get; set; } = null!;
     public DbSet<Reclamation> Reclamations { get; set; } = null!;
@@ -390,6 +391,15 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.SupervisorProcessedByUserId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // v219 — table créée par PlanningSchemaPatches.EnsureAgentsHorairesFixesAsync.
+        modelBuilder.Entity<AgentHoraireFixe>(entity =>
+        {
+            entity.ToTable("AgentsHorairesFixes");
+            entity.HasKey(e => e.UserId);
+            entity.Property(e => e.UserId).ValueGeneratedNever();
+            entity.HasIndex(e => e.SubServiceId);
         });
 
         modelBuilder.Entity<PlanningExceptionalRequest>(entity =>

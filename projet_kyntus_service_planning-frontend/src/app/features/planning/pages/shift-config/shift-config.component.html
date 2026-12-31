@@ -662,6 +662,11 @@
           </div>
         </div>
 
+        <app-horaires-fixes-agents
+          [subServiceId]="subServiceId"
+          [modele]="savedConfig"
+          [peutEnregistrer]="peutEnregistrer" />
+
         <div class="saved-config-card ky-card" *ngIf="savedConfig">
           <div class="card-header">
             <span class="card-icon"><app-lucide-icon [icon]="icons.coffee" className="w-5 h-5" /></span>

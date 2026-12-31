@@ -628,6 +628,29 @@ export interface OverrideSaturdayDto {
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // SERVICE
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+/** v219 — Horaire fixe d'un agent (« HH:mm »). Samedi vide = rotation habituelle. */
+export interface HoraireFixeAgent {
+  userId: number;
+  heureDebut: string;
+  heureFin: string;
+  samediDebut?: string | null;
+  samediFin?: string | null;
+}
+
+export interface HoraireFixeCreneau {
+  label: string;
+  debut: string;
+  fin: string;
+  samedi: boolean;
+}
+
+export interface HorairesFixesCellule {
+  subServiceId: number;
+  agents: { userId: number; nom: string }[];
+  creneaux: HoraireFixeCreneau[];
+  horaires: HoraireFixeAgent[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class PlanningService {
 
@@ -677,6 +700,15 @@ export class PlanningService {
 
   getShiftConfigStatus(): Observable<ShiftConfigStatusResponse> {
     return this.http.get<ShiftConfigStatusResponse>(`${this.base}/config/status`);
+  }
+
+  /** v219 — Horaires fixes par agent d'une cellule (« Configuration des shifts »). */
+  getHorairesFixes(subServiceId: number): Observable<HorairesFixesCellule> {
+    return this.http.get<HorairesFixesCellule>(`${this.base}/config/horaires-fixes/${subServiceId}`);
+  }
+
+  saveHorairesFixes(subServiceId: number, horaires: HoraireFixeAgent[]): Observable<HorairesFixesCellule> {
+    return this.http.put<HorairesFixesCellule>(`${this.base}/config/horaires-fixes/${subServiceId}`, { horaires });
   }
 
   getShiftConfig(subServiceId: number, weekCode: string): Observable<WeekShiftConfigResponse> {

@@ -148,6 +148,7 @@ public partial class PlanningService
             }
         }
 
+        var horairesFixes = await ChargerHorairesFixesAsync(celluleId, nouveauxIds, ct); // v219
         var feries = FrenchHolidayHelper.GetHolidaysForWeek(planning.WeekStartDate); // v193 : semaine à cheval sur deux années
         var conges = await _context.Conges
             .AsNoTracking()
@@ -200,7 +201,10 @@ public partial class PlanningService
                 var candidats = modeId is int mid && configs.Any(c => c.ShiftModeProfileId == mid)
                     ? configs.Where(c => c.ShiftModeProfileId == mid).ToList()
                     : configs;
-                var choisi = PlanningEffectifRules.ChoisirCreneau(candidats.Select(c => new PlanningEffectifRules.Creneau(
+                var fixe = horairesFixes.TryGetValue(employeId, out var hf)
+                    ? HoraireFixeAgent.Resoudre(hf.HeureDebut, hf.HeureFin, candidats)
+                    : null;
+                var choisi = fixe?.Horaire.Id ?? PlanningEffectifRules.ChoisirCreneau(candidats.Select(c => new PlanningEffectifRules.Creneau(
                     c.Id,
                     c.RequiredCount,
                     parCreneau.TryGetValue((date, c.Id), out var n) ? n : 0,
@@ -215,6 +219,12 @@ public partial class PlanningService
                     var pause = PlanningEffectifRules.ChoisirPause(pauses, occupation);
                     nouvelle.SubServiceShiftConfigId = config.Id;
                     nouvelle.BreakTime = pause;
+                    if (fixe is { Debut: { } fd, Fin: { } ff })
+                    {
+                        nouvelle.HeureDebutManuelle = fd;
+                        nouvelle.HeureFinManuelle = ff;
+                        nouvelle.BreakTime = HoraireFixeAgent.Pause(pause, config.StartTime, fd, ff);
+                    }
                     nouvelle.ShiftModeProfileId ??= config.ShiftModeProfileId;
                     parCreneau[(date, config.Id)] = (parCreneau.TryGetValue((date, config.Id), out var c0) ? c0 : 0) + 1;
                     if (pause is TimeOnly p0)

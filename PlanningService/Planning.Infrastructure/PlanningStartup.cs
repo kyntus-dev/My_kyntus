@@ -59,6 +59,7 @@ public static class PlanningStartup
                 await TryPatch("break-slots", () => PlanningSchemaPatches.EnsureBreakSlotsAndCriticalCellAsync(db));
                 await TryPatch("planning-change-requests", () => PlanningSchemaPatches.EnsurePlanningChangeRequestsTableAsync(db));
                 await TryPatch("planning-exceptional-requests", () => PlanningSchemaPatches.EnsurePlanningExceptionalRequestsTableAsync(db));
+                await TryPatch("agents-horaires-fixes-v219", () => PlanningSchemaPatches.EnsureAgentsHorairesFixesAsync(db));
                 await TryPatch("demande-exceptionnelle-horaire-v218", () => PlanningSchemaPatches.EnsureDemandeExceptionnelleHoraireAsync(db));
                 await TryPatch("shift-assignment-exceptional", () => PlanningSchemaPatches.EnsureShiftAssignmentExceptionalFlagAsync(db));
                 await TryPatch("planning-reinforcement-requests", () => PlanningSchemaPatches.EnsurePlanningReinforcementRequestsTableAsync(db));
