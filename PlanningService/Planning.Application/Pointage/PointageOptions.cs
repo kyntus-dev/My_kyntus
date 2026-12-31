@@ -33,6 +33,12 @@ public sealed class PointageOptions
     /// <summary>Relecture complète quotidienne (nuit) sur ce nombre de jours.</summary>
     public int RelectureJours { get; set; } = 7;
 
+    /// <summary>
+    /// v216 — Pointages supprimés dans ZKBio Time : nombre maximal retiré en un passage. Au-delà, rien n'est retiré et
+    /// l'écran des correspondances le signale (base ZKBio Time vidée ou restaurée, droits du compte modifiés…).
+    /// </summary>
+    public int RetraitsMaxParPassage { get; set; } = 20;
+
     /// <summary>Historique repris lors de la première synchronisation.</summary>
     public int HistoriqueInitialJours { get; set; } = 62;
 

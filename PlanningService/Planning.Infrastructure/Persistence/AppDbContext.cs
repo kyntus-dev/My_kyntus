@@ -644,6 +644,8 @@ public class AppDbContext : DbContext
             e.Property(x => x.NomBioTime).HasMaxLength(200);
             e.HasIndex(x => new { x.EmpCode, x.PunchTime });
             e.HasIndex(x => x.PunchTime);
+            // v216 : supprimé dans ZKBio Time = invisible partout (écrans, présences, heures sup., paie).
+            e.HasQueryFilter(x => x.RetireLe == null);
         });
 
         modelBuilder.Entity<PointageCorrespondance>(e =>

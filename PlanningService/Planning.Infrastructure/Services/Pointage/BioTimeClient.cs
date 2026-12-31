@@ -40,7 +40,8 @@ public sealed class BioTimeClient(
     private readonly SemaphoreSlim _tokenLock = new(1, 1);
     private string? _token;
 
-    public async Task<IReadOnlyList<BioTimeTransaction>> GetTransactionsAsync(DateTime debut, DateTime fin, CancellationToken ct)
+    /// <summary>Pointages d'une période ; indique si tout ce que ZKBio Time annonce a bien été reçu (v216).</summary>
+    public async Task<BioTimeLecture> LireTransactionsAsync(DateTime debut, DateTime fin, CancellationToken ct)
     {
         var query = new Dictionary<string, string>
         {
@@ -48,13 +49,17 @@ public sealed class BioTimeClient(
             ["end_time"] = fin.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
         };
         var rows = new List<BioTimeTransaction>();
-        await foreach (var el in PagesAsync("/iclock/api/transactions/", query, ct))
+        var ids = new HashSet<long>();
+        int? annonce = null;
+        await foreach (var el in PagesAsync("/iclock/api/transactions/", query, ct, n => annonce = n))
         {
+            if (long.TryParse(ReadString(el, "id"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+                ids.Add(id);
             var tx = ParseTransaction(el);
             if (tx is not null)
                 rows.Add(tx);
         }
-        return rows;
+        return new BioTimeLecture(rows, ids, annonce is { } total && ids.Count >= total);
     }
 
     public async Task<IReadOnlyList<BioTimeEmployee>> GetEmployeesAsync(CancellationToken ct)
@@ -72,7 +77,8 @@ public sealed class BioTimeClient(
     private async IAsyncEnumerable<JsonElement> PagesAsync(
         string path,
         IDictionary<string, string> query,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct,
+        Action<int?>? total = null)
     {
         for (var page = 1; page < 10_000; page++)
         {
@@ -82,6 +88,7 @@ public sealed class BioTimeClient(
                 .Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value)}"));
             using var doc = await GetJsonAsync($"{path}?{qs}", ct);
             var root = doc.RootElement;
+            total?.Invoke(root.TryGetProperty("count", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var n) ? n : null);
             var data = root.TryGetProperty("data", out var d) ? d
                 : root.TryGetProperty("results", out var r) ? r
                 : default;

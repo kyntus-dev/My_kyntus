@@ -75,6 +75,7 @@ public static class PlanningStartup
                 await TryPatch("org-mirror-archive", () => PlanningSchemaPatches.EnsureOrgMirrorArchiveColumnsAsync(db));
                 await TryPatch("notification-emails", () => PlanningSchemaPatches.EnsureNotificationEmailTablesAsync(db));
                 await TryPatch("pointage-biotime", () => PlanningSchemaPatches.EnsurePointageTablesAsync(db));
+                await TryPatch("pointage-retraits-v216", () => PlanningSchemaPatches.EnsurePointageRetraitsAsync(db));
                 await TryPatch("regimes-horaires", () => PlanningSchemaPatches.EnsureRegimesHorairesAsync(db));
                 await TryPatch("heure-sortie-acces", () => PlanningSchemaPatches.EnsureHeureSortieAccesAsync(db));
                 await TryPatch("planning-it", () => PlanningSchemaPatches.EnsurePlanningItAsync(db));

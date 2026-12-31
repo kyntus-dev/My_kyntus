@@ -19,6 +19,11 @@ public class PointageBrut
     public string? NomBioTime { get; set; }
     /// <summary>Réception dans My-Kyntus (UTC).</summary>
     public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>
+    /// v216 — Pointage supprimé dans ZKBio Time : date de la constatation (UTC). Il n'est plus lu nulle part (filtre
+    /// global), mais la ligne est gardée comme trace et revient seule si ZKBio Time le renvoie.
+    /// </summary>
+    public DateTime? RetireLe { get; set; }
 }
 
 /// <summary>Statut d'une correspondance ID pointeuse → collaborateur.</summary>

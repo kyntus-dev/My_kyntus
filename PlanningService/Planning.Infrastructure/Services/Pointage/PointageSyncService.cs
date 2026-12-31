@@ -15,7 +15,8 @@ namespace Planning.Infrastructure.Services.Pointage;
 /// - relit les 7 derniers jours une fois par nuit, et l'historique initial au premier passage ;
 /// - n'ajoute que les pointages absents (clé = identifiant ZKBio Time) : aucun doublon ;
 /// - crée la correspondance de chaque nouvel ID pointeuse, rapprochée par le nom quand c'est
-///   sans ambiguïté (statut « Auto », à valider par RH).
+///   sans ambiguïté (statut « Auto », à valider par RH) ;
+/// - v216 : retire les pointages supprimés dans ZKBio Time, sur la période relue (voir <see cref="PointageRetraits"/>).
 /// ZKBio Time n'est jamais modifié.
 /// </summary>
 public sealed class PointageSyncService(
@@ -45,8 +46,9 @@ public sealed class PointageSyncService(
             : NeedsNightlyReread(state, nowUtc) ? o.RelectureJours * 24 : o.FenetreHeures;
         var debut = DateTime.SpecifyKind(nowUtc.AddHours(-heures - 3), DateTimeKind.Unspecified);
 
-        var transactions = await client.GetTransactionsAsync(debut, fin, ct);
-        var ajoutes = await EnregistrerAsync(transactions, ct);
+        var lecture = await client.LireTransactionsAsync(debut, fin, ct);
+        var ajoutes = await EnregistrerAsync(lecture.Transactions, ct);
+        var alerte = await RetirerSupprimesAsync(lecture, debut, fin, ct);
 
         if (state.DerniereSynchroCollaborateurs is null || nowUtc - state.DerniereSynchroCollaborateurs > TimeSpan.FromHours(1))
         {
@@ -60,7 +62,9 @@ public sealed class PointageSyncService(
             state.DerniereRelectureComplete = nowUtc;
         state.DerniereSynchro = nowUtc;
         state.DerniersPointagesRecus = ajoutes;
-        state.DerniereErreur = null;
+        state.DerniereErreur = alerte;
+        if (alerte is not null)
+            state.DerniereErreurAt = nowUtc;
         await db.SaveChangesAsync(ct);
 
         if (ajoutes > 0)
@@ -82,11 +86,13 @@ public sealed class PointageSyncService(
         var existants = new HashSet<long>();
         foreach (var chunk in ids.Chunk(2000))
         {
-            var part = await db.PointagesBruts.AsNoTracking()
+            // v216 : y compris les pointages retirés, pour ne pas les ajouter une seconde fois.
+            var part = await db.PointagesBruts.IgnoreQueryFilters().AsNoTracking()
                 .Where(p => chunk.Contains(p.Id))
-                .Select(p => p.Id)
+                .Select(p => new { p.Id, Retire = p.RetireLe != null })
                 .ToListAsync(ct);
-            existants.UnionWith(part);
+            existants.UnionWith(part.Select(p => p.Id));
+            await RemettreAsync(part.Where(p => p.Retire).Select(p => p.Id).ToList(), transactions, ct);
         }
 
         var nouveaux = transactions
@@ -114,6 +120,86 @@ public sealed class PointageSyncService(
             nouveaux.Select(t => (t.EmpCode, t.FirstName, t.LastName, t.Department)), ct);
         await db.SaveChangesAsync(ct);
         return nouveaux.Count;
+    }
+
+    /// <summary>v216 — Pointages retirés que ZKBio Time renvoie de nouveau : ils reviennent, avec leurs valeurs actuelles.</summary>
+    private async Task RemettreAsync(List<long> ids, IReadOnlyList<BioTimeTransaction> transactions, CancellationToken ct)
+    {
+        if (ids.Count == 0)
+            return;
+        var retires = await db.PointagesBruts.IgnoreQueryFilters().Where(p => ids.Contains(p.Id)).ToListAsync(ct);
+        foreach (var p in retires)
+        {
+            var t = transactions.First(x => x.Id == p.Id);
+            p.EmpCode = t.EmpCode;
+            p.PunchTime = t.PunchTime;
+            p.UploadTime = t.UploadTime;
+            p.RetireLe = null;
+        }
+        logger.LogInformation("Pointage : {Count} pointage(s) de nouveau présent(s) dans ZKBio Time, remis.", retires.Count);
+    }
+
+    /// <summary>
+    /// v216 — Retire les pointages supprimés dans ZKBio Time. Chacun est vérifié par une seconde lecture ; au moindre
+    /// doute (lecture incomplète, personne absente de ZKBio Time, trop de disparitions d'un coup), rien n'est retiré.
+    /// </summary>
+    /// <returns>Message à afficher à RH et Admin si les retraits ont été suspendus ; sinon null.</returns>
+    internal async Task<string?> RetirerSupprimesAsync(BioTimeLecture lecture, DateTime debut, DateTime fin, CancellationToken ct)
+    {
+        if (!PointageRetraits.Fiable(lecture, debut, fin))
+            return null;
+
+        var connus = await db.PointagesBruts.AsNoTracking()
+            .Where(p => p.PunchTime >= debut && p.PunchTime <= fin)
+            .Select(p => new PointageRetraits.Connu(p.Id, p.EmpCode, p.PunchTime, p.UploadTime))
+            .ToListAsync(ct);
+        if (PointageRetraits.Absents(connus, lecture, debut, fin).Count == 0)
+            return null;
+
+        try
+        {
+            var codes = (await client.GetEmployeesAsync(ct)).Select(e => e.EmpCode).ToHashSet(StringComparer.Ordinal);
+            var absents = PointageRetraits.Absents(connus, lecture, debut, fin, codes);
+            if (absents.Count > options.CurrentValue.RetraitsMaxParPassage)
+            {
+                logger.LogWarning("Pointage : {Count} pointages absents de ZKBio Time d'un coup, aucun retiré.", absents.Count);
+                return $"{absents.Count} pointages ont disparu de ZKBio Time d'un coup : par sécurité, aucun n'a été retiré de My Kyntus.";
+            }
+
+            var confirmes = new List<long>();
+            foreach (var p in absents)
+                if (await EstSupprimeAsync(p, ct))
+                    confirmes.Add(p.Id);
+            if (confirmes.Count == 0)
+                return null;
+
+            foreach (var p in await db.PointagesBruts.Where(p => confirmes.Contains(p.Id)).ToListAsync(ct))
+            {
+                p.RetireLe = DateTime.UtcNow;
+                logger.LogInformation(
+                    "Pointage {Id} (ID pointeuse {Code}, {Heure:dd/MM/yyyy HH:mm}) supprimé dans ZKBio Time : retiré.",
+                    p.Id, p.EmpCode, p.PunchTime);
+            }
+            await db.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
+                                   || ex is TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            // La lecture principale est enregistrée ; la vérification reprendra au prochain passage.
+            logger.LogWarning(ex, "Pointage : suppressions ZKBio Time non vérifiées, nouvel essai au prochain passage.");
+        }
+        return null;
+    }
+
+    private async Task<bool> EstSupprimeAsync(PointageRetraits.Connu p, CancellationToken ct)
+    {
+        foreach (var (debut, fin) in PointageRetraits.Verifications(p))
+        {
+            var relu = await client.LireTransactionsAsync(debut, fin, ct);
+            if (!relu.Complete || relu.Ids.Contains(p.Id))
+                return false;
+        }
+        return true;
     }
 
     /// <summary>

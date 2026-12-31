@@ -1251,6 +1251,16 @@ public static class PlanningSchemaPatches
             ct);
     }
 
+    /// <summary>v216 — Pointages supprimés dans ZKBio Time. Colonne ajoutée vide : aucun pointage n'est modifié.</summary>
+    public static async Task EnsurePointageRetraitsAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE "PointagesBruts" ADD COLUMN IF NOT EXISTS "RetireLe" timestamp with time zone NULL;
+            """,
+            ct);
+    }
+
     /// <summary>v214 — Nombre d'heures d'un élément variable de paie. Colonne ajoutée vide : aucune saisie n'est modifiée.</summary>
     public static async Task EnsureEvpHeuresAsync(AppDbContext db, CancellationToken ct = default)
     {
