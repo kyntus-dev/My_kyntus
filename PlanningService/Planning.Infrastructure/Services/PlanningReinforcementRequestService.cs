@@ -518,6 +518,8 @@ public class PlanningReinforcementRequestService : IPlanningReinforcementRequest
         if (existing != null)
         {
             existing.SubServiceShiftConfigId = weekShift.Id;
+            existing.HeureDebutManuelle = null;
+            existing.HeureFinManuelle = null;
             existing.IsOnLeave = false;
             existing.IsHoliday = false;
             existing.IsManagerOverride = true;

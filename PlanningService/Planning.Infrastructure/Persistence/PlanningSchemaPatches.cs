@@ -566,6 +566,24 @@ public static class PlanningSchemaPatches
             ct);
     }
 
+    /// <summary>
+    /// v218 — Heure et nom de l'horaire demandé, notés sur la demande. Les demandes existantes reprennent ceux de leur
+    /// horaire actuel ; celles dont l'horaire a déjà été retiré restent vides (heure inconnue, rien n'est inventé).
+    /// </summary>
+    public static async Task EnsureDemandeExceptionnelleHoraireAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE "PlanningExceptionalRequests" ADD COLUMN IF NOT EXISTS "HeureDemandee" time without time zone NULL;
+            ALTER TABLE "PlanningExceptionalRequests" ADD COLUMN IF NOT EXISTS "LibelleDemande" character varying(200) NULL;
+            UPDATE "PlanningExceptionalRequests" r
+              SET "HeureDemandee" = c."StartTime", "LibelleDemande" = left(c."Label", 200)
+              FROM "SubServiceShiftConfigs" c
+              WHERE c."Id" = r."RequestedShiftTemplateId" AND r."HeureDemandee" IS NULL;
+            """,
+            ct);
+    }
+
     /// <summary>Colonne ShiftAssignments.IsExceptionalRequest (tag DE sur la grille).</summary>
     public static async Task EnsureShiftAssignmentExceptionalFlagAsync(AppDbContext db, CancellationToken ct = default)
     {

@@ -130,6 +130,8 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
             RequesterUserId = requesterUserId,
             SubServiceId = subServiceId,
             RequestedShiftTemplateId = template.Id,
+            HeureDemandee = template.StartTime,
+            LibelleDemande = template.Label,
             Reason = reason.Trim(),
             Status = PlanningExceptionalRequestStatus.PendingSupervisor,
             CreatedAt = DateTime.UtcNow,
@@ -424,8 +426,8 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
             .FirstOrDefaultAsync(r => r.Id == id)
             ?? throw new InvalidOperationException("Demande introuvable.");
 
-        if (request.Status != PlanningExceptionalRequestStatus.PendingRh)
-            throw new InvalidOperationException("Seules les demandes en attente RH peuvent être validées.");
+        if (!EnAttente(request))
+            throw new InvalidOperationException("Seules les demandes en attente peuvent être validées.");
 
         await EnsureCanActAsRhAsync(processedByUserId);
 
@@ -452,8 +454,8 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
             .FirstOrDefaultAsync(r => r.Id == id)
             ?? throw new InvalidOperationException("Demande introuvable.");
 
-        if (request.Status != PlanningExceptionalRequestStatus.PendingRh)
-            throw new InvalidOperationException("Seules les demandes en attente RH peuvent être refusées.");
+        if (!EnAttente(request))
+            throw new InvalidOperationException("Seules les demandes en attente peuvent être refusées.");
 
         await EnsureCanActAsRhAsync(processedByUserId);
 
@@ -707,6 +709,10 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
         return (ms.ToArray(), safeName, ct.Split(';')[0].Trim());
     }
 
+    /// <summary>v218 — RH tranche toute demande en attente, sans attendre le superviseur : une seule validation suffit.</summary>
+    public static bool EnAttente(PlanningExceptionalRequest demande) =>
+        demande.Status is PlanningExceptionalRequestStatus.PendingSupervisor or PlanningExceptionalRequestStatus.PendingRh;
+
     /// <summary>v150 — Validation définitive sans RH : superviseur (ou manager), RP / chef de projet, Admin.</summary>
     public static bool ValideSansRh(User acteur)
     {
@@ -945,8 +951,8 @@ public class PlanningExceptionalRequestService : IPlanningExceptionalRequestServ
             SubServiceId = r.SubServiceId,
             SubServiceName = r.SubService?.Name ?? "—",
             RequestedShiftTemplateId = r.RequestedShiftTemplateId,
-            ShiftLabel = r.RequestedShiftTemplate?.Label ?? "(shift retiré)",
-            ShiftStartTime = r.RequestedShiftTemplate?.StartTime.ToString("HH:mm") ?? string.Empty,
+            ShiftLabel = r.LibelleDemande ?? r.RequestedShiftTemplate?.Label ?? "(shift retiré)",
+            ShiftStartTime = (r.HeureDemandee ?? r.RequestedShiftTemplate?.StartTime)?.ToString("HH:mm") ?? string.Empty,
             Reason = r.Reason,
             Status = r.Status.ToString(),
             CreatedAt = r.CreatedAt,

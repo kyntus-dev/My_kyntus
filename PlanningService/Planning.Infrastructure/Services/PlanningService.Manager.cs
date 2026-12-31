@@ -38,6 +38,9 @@ public partial class PlanningService
         assignment.IsManagerOverride = true;
         // v167 : corrigée dans la grille, la journée n'est plus celle du planning diffusé hors de l'application.
         assignment.CommuniqueHorsApplication = false;
+        // v218 : l'horaire choisi ici remplace l'heure exacte posée par une demande exceptionnelle.
+        assignment.HeureDebutManuelle = null;
+        assignment.HeureFinManuelle = null;
 
         if (dto.NewSubServiceShiftConfigId > 0)
         {

@@ -396,6 +396,7 @@ public class AppDbContext : DbContext
         {
             entity.Property(e => e.WeekCode).IsRequired().HasMaxLength(16);
             entity.Property(e => e.Reason).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.LibelleDemande).HasMaxLength(200);
             entity.Property(e => e.RejectionReason).HasMaxLength(1000);
             entity.Property(e => e.JustificationFileName).HasMaxLength(260);
             entity.Property(e => e.JustificationContentType).HasMaxLength(128);

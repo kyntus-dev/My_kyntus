@@ -243,7 +243,7 @@ public partial class PlanningService
 
         // Demandes exceptionnelles Approved → pin (userId, date) → snapshot shift
         var exceptionalPins = await LoadExceptionalShiftPinsAsync(
-            weekCode, planning.SubServiceId, orderedShifts);
+            weekCode, planning.SubServiceId, orderedShifts, ShiftConfigScope.Saturday(shiftConfigs));
         var reinforcementPins = await LoadReinforcementShiftPinsAsync(
             weekCode, planning.SubServiceId, planning.WeekStartDate.AddDays(5), orderedShifts);
 
@@ -336,9 +336,8 @@ public partial class PlanningService
             var pinsByUser = new Dictionary<int, SubServiceShiftConfig>();
             foreach (var emp in availableEmployees)
             {
-                if (exceptionalPins.TryGetValue((emp.Id, date), out var pinnedShift)
-                    && pinnedShift != null)
-                    pinsByUser[emp.Id] = pinnedShift;
+                if (exceptionalPins.TryGetValue((emp.Id, date), out var pinnedShift))
+                    pinsByUser[emp.Id] = pinnedShift.Horaire;
             }
 
             // v64 : couverture des absences — quand des agents sont en congé, arrêt maladie ou autre
@@ -392,6 +391,8 @@ public partial class PlanningService
                     IsNewEmployee = IsBeginnerLevel(emp),
                     IsManagerOverride = isPinned,
                     IsExceptionalRequest = isPinned,
+                    HeureDebutManuelle = isPinned ? exceptionalPins[(emp.Id, date)].Debut : null,
+                    HeureFinManuelle = isPinned ? exceptionalPins[(emp.Id, date)].Fin : null,
                     ShiftModeProfileId = ResolveAssignmentModeId(emp.Id, finalShift)
                 });
             }
@@ -496,8 +497,8 @@ public partial class PlanningService
                         ShiftModeProfileId = ResolveAssignmentModeId(employee.Id, null)
                     });
                 }
-                else if (exceptionalPins.TryGetValue((employee.Id, saturdayDate), out var satPinned)
-                         && satPinned != null)
+                else if (exceptionalPins.TryGetValue((employee.Id, saturdayDate), out var satPose)
+                         && satPose.Horaire is { } satPinned)
                 {
                     assignments.Add(new ShiftAssignment
                     {
@@ -512,6 +513,8 @@ public partial class PlanningService
                         IsNewEmployee = IsBeginnerLevel(employee),
                         IsManagerOverride = true,
                         IsExceptionalRequest = true,
+                        HeureDebutManuelle = satPose.Debut,
+                        HeureFinManuelle = satPose.Fin,
                         ShiftModeProfileId = ResolveAssignmentModeId(employee.Id, satPinned)
                     });
                     saturdayShiftCountToday[satPinned.Id] =

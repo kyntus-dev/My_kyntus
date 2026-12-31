@@ -121,7 +121,7 @@ export class PlanningExceptionalRequestsComponent implements OnInit {
       role === KyntusRoleNames.Rp;
 
     if (this.isRh && !this.isAdmin) {
-      this.filterStatus = 'PendingRh';
+      this.filterStatus = 'Pending';
     } else if (this.valideSansRh && !this.isAdmin) {
       // v150 : le superviseur / RP traite aussi les demandes « en attente RH » de son périmètre.
       this.filterStatus = 'Pending';
@@ -183,12 +183,18 @@ export class PlanningExceptionalRequestsComponent implements OnInit {
   }
 
   canRhApprove(r: any): boolean {
-    return this.canRhAct && r?.status === 'PendingRh' && this.droits.autorise('planning.exceptional-requests', 'Act');
+    return this.rhPeutTrancher(r) && this.droits.autorise('planning.exceptional-requests', 'Act');
   }
 
   /** v72 — Refus RH : droit « Valider » de la rubrique (contrôlé par le serveur). */
   canRhReject(r: any): boolean {
-    return this.canRhAct && r?.status === 'PendingRh' && this.droits.autorise('planning.exceptional-requests', 'Validate');
+    return this.rhPeutTrancher(r) && this.droits.autorise('planning.exceptional-requests', 'Validate');
+  }
+
+  /** v218 — RH tranche aussi une demande « en attente superviseur » (l'Admin a déjà les boutons du superviseur). */
+  private rhPeutTrancher(r: any): boolean {
+    const s = r?.status ?? r?.Status;
+    return this.canRhAct && (s === 'PendingRh' || (s === 'PendingSupervisor' && !this.canSupervisorAct));
   }
 
   statusLabel(status: string): string {
@@ -274,7 +280,7 @@ export class PlanningExceptionalRequestsComponent implements OnInit {
 
     // v150 : un superviseur / RP refuse aussi une demande « en attente RH » (circuit superviseur).
     const call =
-      status === 'PendingRh' && this.canRhAct
+      this.rhPeutTrancher(row)
         ? this.planning.rhRejectExceptionalRequest(id, this.authUserId, this.rejectReason.trim())
         : this.planning.supervisorRejectExceptionalRequest(id, this.authUserId, this.rejectReason.trim());
 

@@ -158,7 +158,7 @@ public partial class PlanningService
             .Where(r =>
                 r.WeekCode == weekCode
                 && r.SubServiceId == subServiceId
-                && r.RequestedShiftTemplateId != null // v212 : sans horaire, la demande n'est pas appliquée.
+                && (r.HeureDemandee != null || r.RequestedShiftTemplateId != null) // v212 : sans horaire connu, la demande n'est pas appliquée.
                 && r.Status == PlanningExceptionalRequestStatus.Approved)
             .Select(r => new { r.RequesterUserId, r.RequestedDate })
             .ToListAsync();
@@ -169,12 +169,13 @@ public partial class PlanningService
     /// <summary>
     /// Charge les demandes exceptionnelles Approved et résout template → snapshot semaine.
     /// </summary>
-    private async Task<Dictionary<(int UserId, DateOnly Date), SubServiceShiftConfig?>> LoadExceptionalShiftPinsAsync(
+    private async Task<Dictionary<(int UserId, DateOnly Date), HoraireDemandeExceptionnelle.Pose>> LoadExceptionalShiftPinsAsync(
         string weekCode,
         int subServiceId,
-        List<SubServiceShiftConfig> weekSnapshots)
+        List<SubServiceShiftConfig> weekSnapshots,
+        List<SubServiceShiftConfig> saturdaySnapshots)
     {
-        var result = new Dictionary<(int UserId, DateOnly Date), SubServiceShiftConfig?>();
+        var result = new Dictionary<(int UserId, DateOnly Date), HoraireDemandeExceptionnelle.Pose>();
 
         var approved = await _context.PlanningExceptionalRequests
             .AsNoTracking()
@@ -190,16 +191,15 @@ public partial class PlanningService
 
         foreach (var req in approved)
         {
-            // v212 — L'horaire demandé a été retiré de la cellule après l'approbation : la demande n'a plus d'horaire à
-            // poser. L'agent suit la rotation normale (avant : toute la génération de la cellule échouait).
-            if (req.RequestedShiftTemplate is not { } template) continue;
-            var snapshot = weekSnapshots.FirstOrDefault(s =>
-                                s.StartTime == template.StartTime
-                                && string.Equals(s.Label, template.Label, StringComparison.OrdinalIgnoreCase))
-                           ?? weekSnapshots.FirstOrDefault(s => s.StartTime == template.StartTime)
-                           ?? weekSnapshots.FirstOrDefault(s => s.DisplayOrder == template.DisplayOrder);
-
-            result[(req.RequesterUserId, req.RequestedDate)] = snapshot;
+            // v218 — L'heure notée sur la demande fait foi, même si l'horaire de la cellule a changé ou disparu depuis
+            // l'approbation. Heure inconnue (demande d'avant la v218, horaire déjà retiré) : rotation normale (v212).
+            var pose = HoraireDemandeExceptionnelle.Resoudre(
+                req.HeureDemandee ?? req.RequestedShiftTemplate?.StartTime,
+                req.LibelleDemande ?? req.RequestedShiftTemplate?.Label,
+                weekSnapshots,
+                req.RequestedDate.DayOfWeek == DayOfWeek.Saturday ? saturdaySnapshots : null);
+            if (pose is not null)
+                result[(req.RequesterUserId, req.RequestedDate)] = pose;
         }
 
         return result;
