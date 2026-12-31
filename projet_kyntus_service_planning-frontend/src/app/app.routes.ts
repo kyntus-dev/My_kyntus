@@ -101,6 +101,8 @@ export const routes: Routes = [
         data: {
           roles: ROLE_SETS.adminRh,
           capabilities: ['admin.overview', 'admin.access', 'admin.comptes', 'admin.roles', 'admin.users', 'admin.organisation', 'admin.sync', 'admin.modules', 'admin.anomalies'],
+          // v190 — Admin et RH entrent au moins par « Accès par compte ».
+          accesParCompte: true,
         },
         loadComponent: () =>
           import('./features/platform/pages/admin-root.component')

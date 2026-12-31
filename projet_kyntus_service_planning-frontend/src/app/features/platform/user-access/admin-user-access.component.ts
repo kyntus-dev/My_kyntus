@@ -21,13 +21,27 @@ import {
   LIBELLES_VERBES,
   ORDRE_VERBES,
   action,
-  basculer,
-  changements,
-  effectif,
   etatsDepuis,
   grouperModules,
   synthese,
 } from './user-access.util';
+import {
+  aAjout,
+  basculerConfigurer,
+  changementsCompte,
+  choisirNiveau,
+  choisirPortee,
+  configurable,
+  configurerOuvert,
+  niveauCompte,
+  niveauPossible,
+  niveauRole,
+  niveauxCompte,
+  porteeRole,
+  porteesDepuis,
+} from './compte-niveau.util';
+import { LIBELLE_NIVEAU, LIBELLE_PERIMETRE, type Niveau } from '../pages/role-access.util';
+import { PLATFORM_SCOPES, type PlatformScope } from '../../../core/platform-access/platform-capability.catalog';
 
 interface Compte {
   guid: string;
@@ -41,8 +55,9 @@ interface Compte {
 type Filtre = 'toutes' | 'accessibles' | 'exceptions';
 
 /**
- * Droits d'accès par compte : le compte hérite des droits de son rôle ; l'Admin ouvre ou ferme
- * une rubrique (Consulter / Modifier / Valider / Configurer) pour ce compte seulement.
+ * Droits d'accès par compte : le compte garde les droits de son rôle ; l'Admin ou RH lui en ajoute, avec les
+ * mêmes réglages que « Accès par rôle » (niveau, « Configurer », périmètre), pour ce compte seulement.
+ * Personne, hors Super Admin, ne règle ses propres droits ni ceux d'un administrateur.
  * Rien n'est appliqué avant « Enregistrer ».
  */
 @Component({
@@ -64,9 +79,14 @@ export class AdminUserAccessComponent implements OnInit {
 
   readonly libelles = LIBELLES_VERBES;
   readonly ordre = ORDRE_VERBES;
-  readonly peutModifier = this.session.getRole() === 'Admin';
+  readonly libelleNiveau = LIBELLE_NIVEAU;
+  readonly libellePerimetre = LIBELLE_PERIMETRE as Record<string, string>;
+  readonly perimetres = PLATFORM_SCOPES;
   /** v60 — Le Super Admin règle les comptes administrateurs dans « Droits des administrateurs ». */
   readonly superAdmin = inject(PlatformAccessService).superAdmin;
+  /** v190 — Admin et RH règlent les droits d'un compte. */
+  readonly peutModifier = this.superAdmin() || ['Admin', 'RH'].includes(this.session.getRole() ?? '');
+  private readonly moi = (this.session.getSubjectId() ?? '').toLowerCase();
 
   readonly comptes = signal<Compte[]>([]);
   readonly resumes = signal<Map<string, UserAccessSummaryDto>>(new Map());
@@ -79,6 +99,8 @@ export class AdminUserAccessComponent implements OnInit {
   readonly acces = signal<UserAccessDto | null>(null);
   readonly initial = signal<Map<string, EtatException>>(new Map());
   readonly etats = signal<Map<string, EtatException>>(new Map());
+  readonly porteeInitiale = signal<Map<string, PlatformScope>>(new Map());
+  readonly portees = signal<Map<string, PlatformScope>>(new Map());
   readonly chargement = signal(false);
   readonly enregistrement = signal(false);
   readonly erreur = signal<string | null>(null);
@@ -97,7 +119,11 @@ export class AdminUserAccessComponent implements OnInit {
   readonly modules = computed(() =>
     grouperModules(this.acces()?.screens ?? [], this.etats(), this.rechercheRubrique(), this.filtre()));
   readonly totaux = computed(() => synthese(this.acces()?.screens ?? [], this.etats()));
-  readonly modifs = computed(() => changements(this.initial(), this.etats()));
+  readonly modifs = computed(() =>
+    changementsCompte(this.acces()?.screens ?? [], this.initial(), this.etats(), this.porteeInitiale(), this.portees()));
+  /** v190 — Son propre compte : lecture seule (hors Super Admin). */
+  readonly sonCompte = computed(() => !this.superAdmin() && !!this.moi && this.selection()?.guid === this.moi);
+  readonly lectureSeule = computed(() => !this.peutModifier || !!this.acces()?.admin || this.sonCompte());
   readonly nbExceptions = computed(() => [...this.etats().values()].filter((e) => e !== 'herite').length);
 
   ngOnInit(): void {
@@ -155,32 +181,86 @@ export class AdminUserAccessComponent implements OnInit {
     return this.etats().get(action(e.id, v)) ?? 'herite';
   }
 
-  ouvert(e: UserAccessScreenDto, v: VerbeAcces): boolean {
-    const d = this.verbe(e, v);
-    return !!d && (this.acces()?.admin || effectif(d.role, this.etat(e, v)));
-  }
-
-  modifie(e: UserAccessScreenDto, v: VerbeAcces): boolean {
-    const a = action(e.id, v);
-    return (this.initial().get(a) ?? 'herite') !== (this.etats().get(a) ?? 'herite');
-  }
-
   aException(e: UserAccessScreenDto): boolean {
     return e.verbs.some((v) => this.etat(e, v.verb) !== 'herite');
   }
 
-  titre(e: UserAccessScreenDto, v: VerbeAcces): string {
-    const d = this.verbe(e, v)!;
-    const etat = this.etat(e, v);
-    const role = `Rôle ${this.acces()?.role} : ${d.role ? 'oui' : 'non'}`;
-    if (etat === 'accorde') return `${this.libelles[v]} — accordé à ce compte (${role})`;
-    if (etat === 'retire') return `${this.libelles[v]} — retiré à ce compte (${role})`;
-    return `${this.libelles[v]} — hérité du rôle (${role})`;
+  aRetrait(e: UserAccessScreenDto): boolean {
+    return e.verbs.some((v) => this.etat(e, v.verb) === 'retire');
   }
 
-  basculer(e: UserAccessScreenDto, v: VerbeAcces): void {
-    if (!this.peutModifier || this.acces()?.admin) return;
-    this.etats.set(basculer(e, this.etats(), v));
+  // ── v190 : mêmes réglages que « Accès par rôle » ──────────────────────
+  niveaux(e: UserAccessScreenDto): Niveau[] {
+    return niveauxCompte(e);
+  }
+
+  niveau(e: UserAccessScreenDto): Niveau {
+    return this.acces()?.admin ? this.niveaux(e).at(-1)! : niveauCompte(e, this.etats());
+  }
+
+  niveauDuRole(e: UserAccessScreenDto): Niveau {
+    return niveauRole(e);
+  }
+
+  niveauOuvert(e: UserAccessScreenDto, n: Niveau): boolean {
+    return niveauPossible(e, n);
+  }
+
+  titreNiveau(e: UserAccessScreenDto, n: Niveau): string {
+    const r = niveauRole(e);
+    if (n === r) return `${this.libelleNiveau[n]} — niveau du rôle ${this.acces()?.role}`;
+    const ordre: readonly Niveau[] = ['Aucun', 'View', 'Act', 'Validate'];
+    const sens = ordre.indexOf(n) < ordre.indexOf(r) ? 'retiré à' : 'ajouté à';
+    return `${this.libelleNiveau[n]} — ${sens} ce compte (rôle : ${this.libelleNiveau[r]})`;
+  }
+
+  choisirNiveau(e: UserAccessScreenDto, n: Niveau): void {
+    if (this.lectureSeule() || n === this.niveau(e) || !niveauPossible(e, n)) return;
+    this.etats.set(choisirNiveau(e, this.etats(), n, this.portee(e)));
+  }
+
+  configurable(e: UserAccessScreenDto): boolean {
+    return configurable(e);
+  }
+
+  configurer(e: UserAccessScreenDto): boolean {
+    return !!this.acces()?.admin || configurerOuvert(e, this.etats());
+  }
+
+  /** « Configurer » donné par le rôle (on peut le retirer au compte). */
+  configurerDuRole(e: UserAccessScreenDto): boolean {
+    return !!this.verbe(e, 'Configure')?.role;
+  }
+
+  basculerConfigurer(e: UserAccessScreenDto): void {
+    if (this.lectureSeule()) return;
+    this.etats.set(basculerConfigurer(e, this.etats(), this.portee(e)));
+  }
+
+  aAjout(e: UserAccessScreenDto): boolean {
+    return aAjout(e, this.etats());
+  }
+
+  portee(e: UserAccessScreenDto): PlatformScope {
+    return this.portees().get(e.id) ?? 'Self';
+  }
+
+  porteeDuRole(e: UserAccessScreenDto): string {
+    const p = porteeRole(e);
+    return p ? (this.libellePerimetre[p] ?? p) : '';
+  }
+
+  /** v191 — Le périmètre s'applique à tous les droits ouverts de la rubrique pour ce compte. */
+  choisirPortee(e: UserAccessScreenDto, p: PlatformScope): void {
+    if (this.lectureSeule()) return;
+    const m = new Map(this.portees());
+    m.set(e.id, p);
+    this.portees.set(m);
+    this.etats.set(choisirPortee(e, this.etats(), p));
+  }
+
+  modifieRubrique(e: UserAccessScreenDto): boolean {
+    return this.modifs().some((c) => c.action.startsWith(e.id + '.') && c.action.slice(e.id.length + 1).indexOf('.') < 0);
   }
 
   retablirRubrique(e: UserAccessScreenDto): void {
@@ -197,6 +277,7 @@ export class AdminUserAccessComponent implements OnInit {
 
   annuler(): void {
     this.etats.set(new Map(this.initial()));
+    this.portees.set(new Map(this.porteeInitiale()));
   }
 
   enregistrer(): void {
@@ -238,9 +319,12 @@ export class AdminUserAccessComponent implements OnInit {
 
   private appliquer(a: UserAccessDto): void {
     const etats = etatsDepuis(a.screens);
+    const portees = porteesDepuis(a.screens);
     this.acces.set(a);
     this.initial.set(etats);
     this.etats.set(new Map(etats));
+    this.porteeInitiale.set(portees);
+    this.portees.set(new Map(portees));
     this.chargement.set(false);
   }
 

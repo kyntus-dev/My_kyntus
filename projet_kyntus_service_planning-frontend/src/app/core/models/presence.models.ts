@@ -36,6 +36,8 @@ export interface PresenceJourDto {
   hsAvant21Minutes?: number;
   hsApres21Minutes?: number;
   hsDimancheFerieMinutes?: number;
+  /** v213 : jour passé où la personne devait travailler, resté vide : motif à saisir (calcul serveur). */
+  motifManquant?: boolean;
 }
 
 export interface PresenceTotauxDto {
@@ -188,9 +190,12 @@ export interface EvpDto {
   commentaire: string;
   auteur: string | null;
   createdAt: string;
+  /** v214 : nombre d'heures saisi (heures supp., renforts, samedis) ; null : ancienne saisie. */
+  heures?: number | null;
 }
 
 export interface EvpRequest {
+  heures?: number | null;
   userId: number;
   date: string;
   type: string;

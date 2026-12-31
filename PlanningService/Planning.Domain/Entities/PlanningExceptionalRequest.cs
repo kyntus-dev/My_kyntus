@@ -25,6 +25,16 @@ public class PlanningExceptionalRequest
     public int? RequestedShiftTemplateId { get; set; }
     public SubServiceShiftConfig? RequestedShiftTemplate { get; set; }
 
+    /// <summary>
+    /// v218 — Heure de début demandée, notée sur la demande : elle reste valable même si l'horaire de la cellule est
+    /// ensuite modifié ou retiré. Null seulement pour une ancienne demande dont l'horaire était déjà retiré.
+    /// </summary>
+    public TimeOnly? HeureDemandee { get; set; }
+
+    /// <summary>v218 — Nom de l'horaire au moment de la demande (« Shift 4 »).</summary>
+    [MaxLength(200)]
+    public string? LibelleDemande { get; set; }
+
     [Required, MaxLength(1000)]
     public string Reason { get; set; } = string.Empty;
 

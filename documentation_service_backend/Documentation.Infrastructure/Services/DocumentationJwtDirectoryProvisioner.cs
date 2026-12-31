@@ -38,6 +38,34 @@ public sealed class DocumentationJwtDirectoryProvisioner(
         var (prenom, nom) = ResolveNames(principal, email);
         var now = DateTimeOffset.UtcNow;
 
+        // v186 — Le profil existe déjà sous l'identifiant du compte, mais avec une autre adresse (ancienne adresse,
+        // adresse provisoire « …@sans-mail.kyntus.local ») : on le reprend et on y met l'adresse de connexion.
+        // Avant, l'insertion échouait (clé primaire en double) et le service refusait l'accès (403).
+        var memeCompte = await db.DirectoryUsers
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(u => u.Id == userId && u.TenantId == tenantId, ct);
+        if (memeCompte is not null)
+        {
+            var ancienne = memeCompte.Email;
+            memeCompte.Email = email;
+            memeCompte.UpdatedAt = now;
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                logger.LogInformation(
+                    "Annuaire documentation : adresse du profil {Id} mise à jour ({Ancienne} → {Email}).",
+                    userId, ancienne, email);
+                return memeCompte;
+            }
+            catch (DbUpdateException ex)
+            {
+                logger.LogWarning(ex, "Annuaire documentation : adresse du profil {Id} non mise à jour.", userId);
+                db.ChangeTracker.Clear();
+                return await db.DirectoryUsers.IgnoreQueryFilters().AsNoTracking()
+                    .FirstOrDefaultAsync(u => u.Id == userId && u.TenantId == tenantId, ct);
+            }
+        }
+
         var poleId = ParseGuid(configuration["Documentation:Sync:DefaultPoleId"], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01");
         var celluleId = ParseGuid(configuration["Documentation:Sync:DefaultCelluleId"], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02");
         var departementId = ParseGuid(configuration["Documentation:Sync:DefaultDepartementId"], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa03");

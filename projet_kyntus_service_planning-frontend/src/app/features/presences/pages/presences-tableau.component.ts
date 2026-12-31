@@ -37,6 +37,7 @@ import { ActiviteStructure, encadrementDans, optionsPerimetre } from '../lib/pre
 import { PresencesHistoriqueHtelComponent } from '../components/presences-historique-htel.component';
 import { PresencesNavComponent } from '../components/presences-nav.component';
 import { KyntusToastService } from '../../../shared/components/ui/kyntus-toast.service';
+import { avecHeures, estHeuresSupp } from '../lib/evp-heures.util';
 import {
   FILTRES_VIDES,
   ROLES_PRESENCE,
@@ -58,6 +59,7 @@ import {
   joursDeLaPeriode,
   periodePaie,
   raisonCaseVide,
+  joursSansMotif,
   estHorsContrat,
   mentionSortie,
   ymd,
@@ -82,6 +84,8 @@ interface Edition {
   nature: ChoixNature;
   evpSens: 'gain' | 'retenue';
   evpMontant: number | null;
+  /** v214 : nombre d'heures (heures supp., renforts, samedis). */
+  evpHeures: number | null;
   /** Suite donnée d'un manquement (« Pénalité seule » par défaut). */
   suiteDonnee: string;
   justification: string;
@@ -176,6 +180,8 @@ export class PresencesTableauComponent implements OnInit {
   /** v46 : superviseurs et référents techniques n'autorisent pas les retards (le serveur le refuse aussi). */
   readonly peutAutoriserRetard = computed(() => this.data()?.peutAutoriserRetard !== false);
 
+  readonly avecHeures = avecHeures;
+  readonly estHeuresSupp = estHeuresSupp;
   readonly enteteJour = enteteJour;
   readonly familleCode = familleCode;
   readonly formatMinutes = formatMinutes;
@@ -367,6 +373,27 @@ export class PresencesTableauComponent implements OnInit {
     };
   });
 
+  /**
+   * v213 — Personnes de votre périmètre dont un jour est resté vide alors qu'elles devaient travailler : le motif est à
+   * saisir par un responsable. Indépendant des filtres affichés.
+   */
+  readonly aRenseigner = computed(() => (this.data()?.agents ?? [])
+    .filter((a) => a.modifiable !== false && !this.verrouillee(a))
+    .map((a) => ({ agent: a, jours: joursSansMotif(a) }))
+    .filter((x) => x.jours.length > 0)
+    .sort((x, y) => y.jours.length - x.jours.length || x.agent.nom.localeCompare(y.agent.nom, 'fr')));
+  readonly nbJoursARenseigner = computed(() => this.aRenseigner().reduce((n, x) => n + x.jours.length, 0));
+  readonly toutVoirARenseigner = signal(false);
+  readonly aRenseignerAffiches = computed(() => (this.toutVoirARenseigner() ? this.aRenseigner() : this.aRenseigner().slice(0, 8)));
+
+  jourCourt(jour: string): string { return `${jour.slice(8, 10)}/${jour.slice(5, 7)}`; }
+
+  /** Ouvre la fenêtre « Journée » de la personne, sur ce jour. */
+  ouvrirJourVide(a: PresenceAgentDto, jour: string): void {
+    const j = a.jours.find((x) => x.jour.slice(0, 10) === jour);
+    if (j) this.ouvrir(a, j);
+  }
+
   ngOnInit(): void {
     void this.access.ensureLoaded();
     this.suivi.catalogues().subscribe({
@@ -479,6 +506,7 @@ export class PresencesTableauComponent implements OnInit {
       nature: '',
       evpSens: 'gain',
       evpMontant: null,
+      evpHeures: null,
       suiteDonnee: this.suitesDonnees()[0] ?? 'Pénalité seule',
       justification: '',
     });
@@ -560,6 +588,8 @@ export class PresencesTableauComponent implements OnInit {
     const c = decoderChoix(e.nature);
     if (!c) return null;
     if (!e.justification.trim()) return 'Ajoutez une justification pour l’élément de paie.';
+    if (c.genre === 'evp' && estHeuresSupp(c.valeur) && !(Number(e.evpHeures) > 0)) return 'Indiquez le nombre d’heures supplémentaires.';
+    if (c.genre === 'evp' && avecHeures(c.valeur) && (Number(e.evpHeures ?? 0) < 0 || Number(e.evpHeures ?? 0) > 24)) return 'Nombre d’heures : entre 0 et 24.';
     if (c.genre === 'evp' && !aValoriser(c.valeur) && (e.evpMontant === null || e.evpMontant === undefined || Number(e.evpMontant) <= 0)) {
       return 'Indiquez un montant supérieur à 0.';
     }
@@ -578,6 +608,7 @@ export class PresencesTableauComponent implements OnInit {
       return this.suivi.ajouterEvp({
         userId: e.agent.userId, date: jour, type: c.valeur,
         montant: (e.evpSens === 'retenue' ? -1 : 1) * montantSaisi, commentaire: justification,
+        heures: avecHeures(c.valeur) && Number(e.evpHeures) > 0 ? Number(e.evpHeures) : null,
       });
     }
     return this.suivi.ajouterAvertissement({

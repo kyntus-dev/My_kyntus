@@ -90,3 +90,15 @@ describe('v141 grille regroupée comme le modèle Excel', () => {
     expect(g.map((x) => x.teinte)).toEqual(['bytel', 'orange']);
   });
 });
+
+describe('v196 — compte rendu de « Envoyer par e-mail »', () => {
+  it('liste les semaines envoyées et leurs agents', async () => {
+    const { resumeEnvoi } = await import('./planning-manuel.util');
+    expect(
+      resumeEnvoi([
+        { planningId: 1, weekCode: '2026-W52', lundi: '2026-12-21', agents: 8 },
+        { planningId: 2, weekCode: '2026-W53', lundi: '2026-12-28', agents: 1 },
+      ]),
+    ).toBe('S52 (8 agents), S53 (1 agent)');
+  });
+});

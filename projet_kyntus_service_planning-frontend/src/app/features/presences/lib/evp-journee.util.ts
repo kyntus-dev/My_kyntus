@@ -1,4 +1,5 @@
 import type { AvertissementDto, EvpDto, ManquementRef } from '../../../core/models/presence.models';
+import { heuresElement } from './evp-heures.util';
 import { LIBELLES_RANG, manquement, montant, rang, referentielSaisie } from './manquements.util';
 
 /**
@@ -103,6 +104,8 @@ export interface ElementJour {
   titre: string;
   detail: string;
   montant: number | null;
+  /** v214 : nombre d'heures (saisi, sinon lu dans la justification). */
+  heures?: number | null;
   commentaire: string;
   auteur: string | null;
 }
@@ -115,7 +118,7 @@ export function elementsDuJour(
   return [
     ...(evp ?? []).filter((e) => e.userId === userId && e.date.slice(0, 10) === j).map((e): ElementJour => ({
       genre: 'evp', id: e.id, titre: e.type, detail: e.montant === 0 && aValoriser(e.type) ? 'à valoriser' : '',
-      montant: e.montant, commentaire: e.commentaire, auteur: e.auteur,
+      montant: e.montant, heures: heuresElement(e), commentaire: e.commentaire, auteur: e.auteur,
     })),
     ...(saisies ?? []).filter((s) => s.userId === userId && s.date.slice(0, 10) === j).map((s): ElementJour => ({
       genre: 'mq', id: s.id, titre: s.code ? `${s.code} — ${manquement(s.code)?.libelle ?? ''}` : s.type,

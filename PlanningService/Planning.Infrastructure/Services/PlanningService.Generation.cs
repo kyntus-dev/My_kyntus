@@ -197,7 +197,7 @@ public partial class PlanningService
         var weekDays = GetWeekDays(planning.WeekStartDate);
 
         // ? Jours f�ri�s fran�ais
-        var holidays = FrenchHolidayHelper.GetHolidays(planning.WeekStartDate.Year);
+        var holidays = FrenchHolidayHelper.GetHolidaysForWeek(planning.WeekStartDate); // v193 : semaine à cheval sur deux années
 
         // ------------------------------------------------
         // ROTATION � offset par semaine + quotas respect�s
@@ -243,12 +243,39 @@ public partial class PlanningService
 
         // Demandes exceptionnelles Approved → pin (userId, date) → snapshot shift
         var exceptionalPins = await LoadExceptionalShiftPinsAsync(
-            weekCode, planning.SubServiceId, orderedShifts);
+            weekCode, planning.SubServiceId, orderedShifts, ShiftConfigScope.Saturday(shiftConfigs));
         var reinforcementPins = await LoadReinforcementShiftPinsAsync(
             weekCode, planning.SubServiceId, planning.WeekStartDate.AddDays(5), orderedShifts);
 
+        // v219 — Agents à horaire fixe : posés à leurs heures. Les autres tournent entre eux (patternSeeds sans les
+        // agents fixes : comparé sur 16 semaines, c'est le partage le plus équitable). Aucun agent fixe : rien ne change.
+        var horairesFixes = await ChargerHorairesFixesAsync(subServiceId, userIds);
+        var fixesSemaine = new Dictionary<int, HoraireFixeAgent.Pose>();
+        foreach (var (id, h) in horairesFixes)
+        {
+            var possibles = ShiftsForEmployee(id);
+            if (HoraireFixeAgent.Resoudre(h.HeureDebut, h.HeureFin, possibles.Count > 0 ? possibles : orderedShifts) is { } pose)
+                fixesSemaine[id] = pose;
+        }
+        var fixesVerrouilles = new List<ShiftAssignment>(); // tenus à leur place pendant les équilibrages
+        var fixesHorsQuota = new List<ShiftAssignment>();   // ajoutés après : ils ne prennent la place de personne
+
+        ShiftAssignment JourneeFixe(User emp, DateOnly date, DayOfWeekEnum jour, HoraireFixeAgent.Pose pose) => new()
+        {
+            WeeklyPlanningId = planning.Id,
+            UserId = emp.Id,
+            SubServiceShiftConfigId = pose.Horaire.Id,
+            HeureDebutManuelle = pose.Debut,
+            HeureFinManuelle = pose.Fin,
+            AssignedDate = date,
+            DayOfWeek = jour,
+            IsSaturday = jour == DayOfWeekEnum.Saturday,
+            IsNewEmployee = IsBeginnerLevel(emp),
+            ShiftModeProfileId = ResolveAssignmentModeId(emp.Id, pose.Horaire)
+        };
+
         var patternSeeds = BuildModePatternSeeds(
-            employees, employeeModeMap, ShiftsForEmployee, currentWeekNumber);
+            employees.Where(e => !fixesSemaine.ContainsKey(e.Id)).ToList(), employeeModeMap, ShiftsForEmployee, currentWeekNumber);
 
         // ------------------------------------------------
         // GÉNÉRATION Lun → Ven (motif semaine + matching quotas)
@@ -333,12 +360,23 @@ public partial class PlanningService
                 });
             }
 
+            // v219 — horaire fixe qu'aucun créneau de la cellule ne propose : posé en plus, hors des places du jour.
+            // Une demande exceptionnelle approuvée passe avant l'horaire fixe.
+            foreach (var emp in availableEmployees
+                         .Where(e => fixesSemaine.TryGetValue(e.Id, out var f) && !f.DansQuota && !exceptionalPins.ContainsKey((e.Id, date)))
+                         .ToList())
+            {
+                fixesHorsQuota.Add(JourneeFixe(emp, date, day, fixesSemaine[emp.Id]));
+                availableEmployees.Remove(emp);
+            }
+
             var pinsByUser = new Dictionary<int, SubServiceShiftConfig>();
             foreach (var emp in availableEmployees)
             {
-                if (exceptionalPins.TryGetValue((emp.Id, date), out var pinnedShift)
-                    && pinnedShift != null)
-                    pinsByUser[emp.Id] = pinnedShift;
+                if (exceptionalPins.TryGetValue((emp.Id, date), out var pinnedShift))
+                    pinsByUser[emp.Id] = pinnedShift.Horaire;
+                else if (fixesSemaine.TryGetValue(emp.Id, out var fixe))
+                    pinsByUser[emp.Id] = fixe.Horaire;
             }
 
             // v64 : couverture des absences — quand des agents sont en congé, arrêt maladie ou autre
@@ -370,7 +408,7 @@ public partial class PlanningService
                 if (!chosen.TryGetValue(emp.Id, out var finalShift))
                     continue;
 
-                var isPinned = pinsByUser.ContainsKey(emp.Id);
+                var isPinned = exceptionalPins.ContainsKey((emp.Id, date));
 
                 if (!weekShiftHistoryByUser.TryGetValue(emp.Id, out var hist))
                 {
@@ -378,6 +416,15 @@ public partial class PlanningService
                     weekShiftHistoryByUser[emp.Id] = hist;
                 }
                 hist.Add(finalShift.Id);
+
+                if (!isPinned && fixesSemaine.TryGetValue(emp.Id, out var poseFixe))
+                {
+                    var journee = JourneeFixe(emp, date, day, poseFixe);
+                    journee.IsManagerOverride = true;
+                    fixesVerrouilles.Add(journee);
+                    assignments.Add(journee);
+                    continue;
+                }
 
                 assignments.Add(new ShiftAssignment
                 {
@@ -392,6 +439,8 @@ public partial class PlanningService
                     IsNewEmployee = IsBeginnerLevel(emp),
                     IsManagerOverride = isPinned,
                     IsExceptionalRequest = isPinned,
+                    HeureDebutManuelle = isPinned ? exceptionalPins[(emp.Id, date)].Debut : null,
+                    HeureFinManuelle = isPinned ? exceptionalPins[(emp.Id, date)].Fin : null,
                     ShiftModeProfileId = ResolveAssignmentModeId(emp.Id, finalShift)
                 });
             }
@@ -496,8 +545,8 @@ public partial class PlanningService
                         ShiftModeProfileId = ResolveAssignmentModeId(employee.Id, null)
                     });
                 }
-                else if (exceptionalPins.TryGetValue((employee.Id, saturdayDate), out var satPinned)
-                         && satPinned != null)
+                else if (exceptionalPins.TryGetValue((employee.Id, saturdayDate), out var satPose)
+                         && satPose.Horaire is { } satPinned)
                 {
                     assignments.Add(new ShiftAssignment
                     {
@@ -512,6 +561,8 @@ public partial class PlanningService
                         IsNewEmployee = IsBeginnerLevel(employee),
                         IsManagerOverride = true,
                         IsExceptionalRequest = true,
+                        HeureDebutManuelle = satPose.Debut,
+                        HeureFinManuelle = satPose.Fin,
                         ShiftModeProfileId = ResolveAssignmentModeId(employee.Id, satPinned)
                     });
                     saturdayShiftCountToday[satPinned.Id] =
@@ -550,6 +601,28 @@ public partial class PlanningService
                         weekShiftHistoryByUser[employee.Id] = histRen;
                     }
                     histRen.Add(renPinned.Id);
+                }
+                else if (horairesFixes.TryGetValue(employee.Id, out var fixeSamedi)
+                         && fixeSamedi is { SamediDebut: { } samediDebut, SamediFin: { } samediFin }
+                         && HoraireFixeAgent.Resoudre(samediDebut, samediFin, empSatShifts) is { } poseSamedi)
+                {
+                    // v219 — mêmes samedis travaillés que d'habitude, mais toujours à son horaire.
+                    if (intendedSaturdayOn.GetValueOrDefault(employee.Id))
+                    {
+                        var samedi = JourneeFixe(employee, saturdayDate, DayOfWeekEnum.Saturday, poseSamedi);
+                        if (poseSamedi.DansQuota)
+                        {
+                            samedi.IsManagerOverride = true;
+                            fixesVerrouilles.Add(samedi);
+                            assignments.Add(samedi);
+                            saturdayShiftCountToday[poseSamedi.Horaire.Id] =
+                                saturdayShiftCountToday.GetValueOrDefault(poseSamedi.Horaire.Id, 0) + 1;
+                        }
+                        else
+                        {
+                            fixesHorsQuota.Add(samedi);
+                        }
+                    }
                 }
                 else
                 {
@@ -644,6 +717,11 @@ public partial class PlanningService
         // d'après 8 semaines d'historique) — quotas et équilibre des niveaux inchangés.
         await EquilibrerFinsDeJourneeAsync(planning, assignments, frozenSnapshot, shiftConfigs, usersById, isPartial ? regenerateFrom : null);
 
+        // v219 — ce ne sont pas des corrections manuelles : une régénération reprend l'horaire fixe du moment.
+        foreach (var journee in fixesVerrouilles)
+            journee.IsManagerOverride = false;
+        assignments.AddRange(fixesHorsQuota);
+
         if (regenerateSaturday)
         {
             await SaveSaturdayHistoryAsync(new SetSaturdayHistoryDto(
@@ -736,6 +814,11 @@ public partial class PlanningService
         // Diversité +3h / +4h / +5h : même niveau, même shift — sans casser P
         RepairBreakOffsetDiversity(assignments, shiftConfigs, usersById);
 
+        // v219 — heures exactes (horaire fixe, demande exceptionnelle) : la pause suit l'heure d'arrivée réelle.
+        foreach (var a in assignments.Where(a => a.HorairesManuels))
+            if (shiftConfigs.FirstOrDefault(c => c.Id == a.SubServiceShiftConfigId) is { } horaire)
+                a.BreakTime = HoraireFixeAgent.Pause(a.BreakTime, horaire.StartTime, a.HeureDebutManuelle!.Value, a.HeureFinManuelle!.Value);
+
         // Anomalies éventuelles (cas forcés) exposées via CoverageReport — pas de blocage.
 
         // Regen d'un Published → repasse en Draft : la RH doit revalider avant publication.
@@ -773,7 +856,13 @@ public partial class PlanningService
                 tx = null;
             }
             // v51 : la raison reste attachée au planning (liste et vue l'affichent).
-            await EnregistrerErreurGenerationAsync(planning.Id, ex.Message);
+            // v212 : erreur technique → message lisible à l'écran, détail complet dans le journal du serveur.
+            var technique = ex is NullReferenceException or KeyNotFoundException or ArgumentException;
+            if (technique)
+                Console.Error.WriteLine($"[planning] génération échouée (planning {planning.Id}, {weekCode}, cellule {subServiceId}) : {ex}");
+            await EnregistrerErreurGenerationAsync(planning.Id, technique
+                ? "Erreur technique pendant la génération : transmettez cette semaine et cette cellule à l'équipe technique."
+                : ex.Message);
             throw;
         }
         finally
@@ -832,6 +921,13 @@ public partial class PlanningService
                                    && !a.IsExceptionalRequest
                                    && !agentsDeLaCellule.Contains(a.UserId));
     }
+
+    /// <summary>v219 — Horaires fixes des agents de la cellule (« Configuration des shifts »).</summary>
+    private async Task<Dictionary<int, AgentHoraireFixe>> ChargerHorairesFixesAsync(
+        int subServiceId, IReadOnlyCollection<int> agents, CancellationToken ct = default) =>
+        await _context.AgentsHorairesFixes.AsNoTracking()
+            .Where(h => h.SubServiceId == subServiceId && agents.Contains(h.UserId))
+            .ToDictionaryAsync(h => h.UserId, ct);
 
     /// <summary>v64 — Période sous contrat de chaque agent (fiche RH + date d'embauche du compte).</summary>
     private async Task<Dictionary<int, ContratPeriode>> ChargerContratsAsync(IReadOnlyCollection<User> agents)

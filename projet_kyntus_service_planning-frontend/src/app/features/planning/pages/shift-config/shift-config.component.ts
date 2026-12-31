@@ -37,6 +37,7 @@ import { KyntusRoleNames } from '../../../../core/org/kyntus-role-names';
 import { resolveCurrentUserGuid } from '../../../../core/lib/user-guid.util';
 import { LucideIconComponent } from '../../../../shared/lucide-icon.component';
 import { KyntusPageHeaderComponent } from '../../../../shared/components/ui/kyntus-page-header.component';
+import { HorairesFixesAgentsComponent } from '../../components/horaires-fixes-agents/horaires-fixes-agents.component';
 import { KyntusConfirmService } from '../../../../shared/components/kyntus-confirm/kyntus-confirm.service';
 import {
   ChevronDown,
@@ -89,7 +90,7 @@ type ShiftConfigDraftState = {
 @Component({
   selector: 'app-shift-config',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideIconComponent, KyntusPageHeaderComponent],
+  imports: [CommonModule, FormsModule, LucideIconComponent, KyntusPageHeaderComponent, HorairesFixesAgentsComponent],
   templateUrl: './shift-config.component.html',
   styleUrls: ['./shift-config.component.css'],
 })

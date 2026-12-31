@@ -14,17 +14,20 @@ public class GetDemandesByManagerHandler
     private readonly IEmployeSnapshotRepository _employeRepo;
     private readonly IRebacClient? _rebac;
     private readonly CongeValidationFinalizer _finalizer;
+    private readonly IExceptionCongeRepository? _exceptions;
 
     public GetDemandesByManagerHandler(
         IDemandeCongeRepository demandeRepo,
         IEmployeSnapshotRepository employeRepo,
         CongeValidationFinalizer finalizer,
-        IRebacClient? rebac = null)
+        IRebacClient? rebac = null,
+        IExceptionCongeRepository? exceptions = null)
     {
         _demandeRepo = demandeRepo;
         _employeRepo = employeRepo;
         _finalizer = finalizer;
         _rebac = rebac;
+        _exceptions = exceptions;
     }
 
     public async Task<IEnumerable<DemandeCongeDto>> Handle(
@@ -70,12 +73,13 @@ public class GetDemandesByManagerHandler
             // (Organisation RH : cellules, services, pôles et contrats, fiches), le même que le contrôle de la
             // validation (CanActOn). Ce qui est affiché est donc toujours validable, et réciproquement ; ses
             // propres demandes n'y sont jamais (elles se valident par son responsable ou la RH).
+            // v215 : chef de projet = son contrat ; superviseur et référent = leurs pôles et cellules.
             IReadOnlySet<Guid>? perimetre = null;
             if (_rebac is not null)
             {
                 try
                 {
-                    perimetre = (await _rebac.GetManagedEmployeeIdsAsync(request.ManagerId, ct)).ToHashSet();
+                    perimetre = (await _rebac.GetManagedEmployeeIdsCongesAsync(request.ManagerId, ct)).ToHashSet();
                 }
                 catch
                 {
@@ -98,6 +102,16 @@ public class GetDemandesByManagerHandler
                 demandes = all.Where(d => d.EmployeId != request.ManagerId
                     && FileSuivi.Garder(d.Statut, d.DateDebut, d.DateFin, annee)).ToList();
             }
+        }
+
+        // v194 — Collaborateur qui valide lui-même ses congés : ses propres demandes sont aussi dans sa file.
+        if (_exceptions is not null
+            && (await _exceptions.GetAsync(request.ManagerId, ct))?.ValideSesConges == true)
+        {
+            var dejaLa = demandes.Select(d => d.Id).ToHashSet();
+            var siennes = (await _demandeRepo.GetByEmployeIdAsync(request.ManagerId, ct))
+                .Where(d => !dejaLa.Contains(d.Id) && FileSuivi.Garder(d.Statut, d.DateDebut, d.DateFin, annee));
+            demandes = demandes.Concat(siennes).ToList();
         }
 
         var result = new List<DemandeCongeDto>();

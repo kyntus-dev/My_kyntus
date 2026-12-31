@@ -566,6 +566,44 @@ public static class PlanningSchemaPatches
             ct);
     }
 
+    /// <summary>v219 — Horaires fixes choisis par agent dans « Configuration des shifts ». Table créée vide.</summary>
+    public static async Task EnsureAgentsHorairesFixesAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "AgentsHorairesFixes" (
+                "UserId" integer PRIMARY KEY REFERENCES "Users" ("Id") ON DELETE CASCADE,
+                "SubServiceId" integer NOT NULL REFERENCES "SubServices" ("Id") ON DELETE CASCADE,
+                "HeureDebut" time without time zone NOT NULL,
+                "HeureFin" time without time zone NOT NULL,
+                "SamediDebut" time without time zone NULL,
+                "SamediFin" time without time zone NULL,
+                "UpdatedAt" timestamp with time zone NOT NULL DEFAULT now(),
+                "UpdatedBy" integer NULL
+            );
+            CREATE INDEX IF NOT EXISTS "IX_AgentsHorairesFixes_SubServiceId" ON "AgentsHorairesFixes" ("SubServiceId");
+            """,
+            ct);
+    }
+
+    /// <summary>
+    /// v218 — Heure et nom de l'horaire demandé, notés sur la demande. Les demandes existantes reprennent ceux de leur
+    /// horaire actuel ; celles dont l'horaire a déjà été retiré restent vides (heure inconnue, rien n'est inventé).
+    /// </summary>
+    public static async Task EnsureDemandeExceptionnelleHoraireAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE "PlanningExceptionalRequests" ADD COLUMN IF NOT EXISTS "HeureDemandee" time without time zone NULL;
+            ALTER TABLE "PlanningExceptionalRequests" ADD COLUMN IF NOT EXISTS "LibelleDemande" character varying(200) NULL;
+            UPDATE "PlanningExceptionalRequests" r
+              SET "HeureDemandee" = c."StartTime", "LibelleDemande" = left(c."Label", 200)
+              FROM "SubServiceShiftConfigs" c
+              WHERE c."Id" = r."RequestedShiftTemplateId" AND r."HeureDemandee" IS NULL;
+            """,
+            ct);
+    }
+
     /// <summary>Colonne ShiftAssignments.IsExceptionalRequest (tag DE sur la grille).</summary>
     public static async Task EnsureShiftAssignmentExceptionalFlagAsync(AppDbContext db, CancellationToken ct = default)
     {
@@ -1237,6 +1275,40 @@ public static class PlanningSchemaPatches
             ct);
     }
 
+    /// <summary>
+    /// v204 — Planning managérial par activité : activité d'un horaire et d'un membre. Colonnes ajoutées vides :
+    /// une équipe sans activité garde la rotation d'avant.
+    /// </summary>
+    public static async Task EnsurePlanningManagerialV204Async(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE "EncadrementHoraires" ADD COLUMN IF NOT EXISTS "Activite" character varying(80) NULL;
+            ALTER TABLE "EncadrementMembres" ADD COLUMN IF NOT EXISTS "ActivitePlanning" character varying(80) NULL;
+            """,
+            ct);
+    }
+
+    /// <summary>v216 — Pointages supprimés dans ZKBio Time. Colonne ajoutée vide : aucun pointage n'est modifié.</summary>
+    public static async Task EnsurePointageRetraitsAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE "PointagesBruts" ADD COLUMN IF NOT EXISTS "RetireLe" timestamp with time zone NULL;
+            """,
+            ct);
+    }
+
+    /// <summary>v214 — Nombre d'heures d'un élément variable de paie. Colonne ajoutée vide : aucune saisie n'est modifiée.</summary>
+    public static async Task EnsureEvpHeuresAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE "ElementsVariablesPaie" ADD COLUMN IF NOT EXISTS "Heures" numeric(6,2) NULL;
+            """,
+            ct);
+    }
+
     public static async Task EnsurePlanningManagerialV116Async(AppDbContext db, CancellationToken ct = default)
     {
         await db.Database.ExecuteSqlRawAsync(
@@ -1488,6 +1560,7 @@ public static class PlanningSchemaPatches
         await db.Database.ExecuteSqlRawAsync(
             """
             ALTER TABLE user_hr_profiles ADD COLUMN IF NOT EXISTS "FormationTermineeLe" date NULL;
+            ALTER TABLE user_hr_profiles ADD COLUMN IF NOT EXISTS "DateIntegrationProduction" date NULL;
             ALTER TABLE "Avertissements" ADD COLUMN IF NOT EXISTS "Code" character varying(8) NULL;
             """,
             ct);

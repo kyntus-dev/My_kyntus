@@ -66,6 +66,11 @@ public class UserHrProfile
     /// production). L'agent est en production à partir de ce jour ; null tant qu'il est en formation.
     /// </summary>
     public DateOnly? FormationTermineeLe { get; set; }
+    /// <summary>
+    /// v202 : date d'intégration en production saisie à la main (Admin / RH), pour un agent dont la formation est
+    /// terminée. Elle remplace la date automatique (jour où la case a été décochée) ; null : date automatique.
+    /// </summary>
+    public DateOnly? DateIntegrationProduction { get; set; }
     public int? NiveauExpertiseMetier { get; set; }
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
@@ -78,7 +83,10 @@ public class UserHrProfile
         if (EnFormation && !enFormation)
             FormationTermineeLe = aujourdhui;
         else if (!EnFormation && enFormation)
+        {
             FormationTermineeLe = null;
+            DateIntegrationProduction = null;
+        }
         EnFormation = enFormation;
     }
 
@@ -88,6 +96,14 @@ public class UserHrProfile
     /// ou la date de fin saisie si elle est antérieure.
     /// </summary>
     public DateOnly? FinFormationEffective()
+    {
+        if (EnFormation) return null;
+        // v202 : la date saisie à la main prime.
+        return DateIntegrationProduction is DateOnly integration ? integration.AddDays(-1) : FinFormationAutomatique();
+    }
+
+    /// <summary>v202 : dernier jour de formation d'après la case décochée et la fin prévue (sans la saisie à la main).</summary>
+    public DateOnly? FinFormationAutomatique()
     {
         if (EnFormation) return null;
         var veille = FormationTermineeLe?.AddDays(-1);

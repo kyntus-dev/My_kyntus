@@ -103,6 +103,19 @@ public class PeriodeInterditeCongeConfiguration : IEntityTypeConfiguration<Perio
     }
 }
 
+/// <summary>v194 — Exceptions aux règles de congés par collaborateur.</summary>
+public class ExceptionCongeEmployeConfiguration : IEntityTypeConfiguration<ExceptionCongeEmploye>
+{
+    public void Configure(EntityTypeBuilder<ExceptionCongeEmploye> builder)
+    {
+        builder.ToTable("conge_exceptions_employes");
+        builder.HasKey(x => x.EmployeId);
+        builder.Property(x => x.EmployeId).ValueGeneratedNever();
+        builder.Property(x => x.Motif).HasMaxLength(300);
+        builder.Property(x => x.UpdatedAt).IsRequired();
+    }
+}
+
 public class CongeWorkflowConfigConfiguration : IEntityTypeConfiguration<CongeWorkflowConfig>
 {
     public void Configure(EntityTypeBuilder<CongeWorkflowConfig> builder)

@@ -112,11 +112,23 @@ public static class PresenceRegles
     /// <summary>
     /// v179 — Motif d'absence saisi à la main un jour qui ne se compte pas (samedi ou dimanche où l'agent n'était
     /// pas planifié, jour férié) : ignoré au tableau de présence et en paie. Un jour pointé garde son motif.
+    /// v205 — Exception : une absence non payée (AM, ABS N, ABS, AR, CSS, MAT) saisie un samedi par le responsable est
+    /// gardée et comptée, que l'agent soit planifié ou non : les 26 jours de paie comptent les samedis. Dimanches,
+    /// fériés, congés payés et autres motifs : règle inchangée. Rien n'est jamais saisi à la place du responsable.
     /// </summary>
     public static bool AbsenceHorsDecompte(string? codeSaisi, DateOnly jour, bool jourPlanifie, bool pointe) =>
         !pointe
+        && !SamediNonPaye(codeSaisi, jour)
         && PresenceCodes.VersAbsenceType(codeSaisi) is AbsenceType type
         && !CongeJours.Compte(type, jour, jourPlanifie, Planning.Application.Pointage.JoursFeries.Nom(jour) is not null);
+
+    private static readonly HashSet<string> AbsencesNonPayees = ["AM", "ABS N", "ABS", "AR", "CSS", "MAT"];
+
+    /// <summary>v205 — Absence non payée saisie un samedi non férié.</summary>
+    private static bool SamediNonPaye(string? codeSaisi, DateOnly jour) =>
+        jour.DayOfWeek == DayOfWeek.Saturday
+        && codeSaisi is not null && AbsencesNonPayees.Contains(codeSaisi)
+        && Planning.Application.Pointage.JoursFeries.Nom(jour) is null;
 
     /// <summary>
     /// Code calculé d'une journée, sans saisie du responsable :
@@ -137,6 +149,20 @@ public static class PresenceRegles
         if (jour.Statut == PointageJourStatuts.SansPointage) return PresenceCodes.AbsenceNonAutorisee;
         return null;
     }
+
+    /// <summary>
+    /// v195 — Arrivée tardive justifiée : retard d'arrivée autorisé, ou « absence partielle » (arrivée tardive ou
+    /// départ anticipé justifié). Dans les deux cas le retard d'arrivée ne compte ni au tableau, ni en paie, ni au
+    /// pointage (il reste affiché, comme autorisé).
+    /// </summary>
+    public static bool ArriveeJustifiee(bool retardAutorise, bool absencePartielle) => retardAutorise || absencePartielle;
+
+    /// <summary>
+    /// v195 — Journée d'absence partielle : l'agent a travaillé une partie de la journée. Ce n'est pas une absence
+    /// d'une journée entière (ni comptée, ni déduite), quel que soit le motif saisi ; elle compte comme présence si
+    /// l'agent a pointé.
+    /// </summary>
+    public static bool PresentPartiellement(bool absencePartielle, int pointages) => absencePartielle && pointages > 0;
 
     /// <summary>Retard retenu : arrivée et pauses, hors parts autorisées ; seulement un jour de présence.</summary>
     public static int RetardRetenu(string? code, int retardEntree, int retardPause, bool entreeAutorisee, bool pauseAutorisee) =>
@@ -244,7 +270,9 @@ public sealed record PresenceJourDto(
     string? FinPrevue = null,
     int HsAvant21Minutes = 0,
     int HsApres21Minutes = 0,
-    int HsDimancheFerieMinutes = 0);
+    int HsDimancheFerieMinutes = 0,
+    // v213 : jour passé où la personne devait travailler, resté vide (voir JoursSansMotif) : motif à saisir.
+    bool MotifManquant = false);
 
 /// <summary>v61 : heures supplémentaires d'une journée, en minutes (multiples de 30).</summary>
 public sealed record HeuresSupJour(string? FinPrevue, int Avant21Minutes, int Apres21Minutes, int DimancheFerieMinutes)

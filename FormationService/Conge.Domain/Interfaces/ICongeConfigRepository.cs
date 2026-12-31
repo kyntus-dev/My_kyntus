@@ -3,6 +3,15 @@ using Conge.Domain.Enums;
 
 namespace Conge.Domain.Interfaces;
 
+/// <summary>v194 — Exceptions aux règles de congés par collaborateur.</summary>
+public interface IExceptionCongeRepository
+{
+    Task<ExceptionCongeEmploye?> GetAsync(Guid employeId, CancellationToken ct = default);
+    Task<IReadOnlyList<ExceptionCongeEmploye>> GetAllAsync(CancellationToken ct = default);
+    Task AddAsync(ExceptionCongeEmploye exception, CancellationToken ct = default);
+    void Remove(ExceptionCongeEmploye exception);
+}
+
 public interface IPeriodeInterditeRepository
 {
     /// <summary>Config générale (créée si absente).</summary>

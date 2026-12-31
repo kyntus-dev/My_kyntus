@@ -113,6 +113,34 @@ public class ModifierCongeTests
     }
 
     [Fact]
+    public void V199_debut_dans_le_passe_accepte_avec_le_droit()
+    {
+        var emp = Employe();
+        var (demande, _) = CongeValide(emp);
+        var debut = demande.DateDebut;
+
+        demande.Modifier(debut.AddDays(1), debut.AddDays(4), Guid.NewGuid(), aujourdhui: debut.AddDays(2), debutPasseAutorise: true);
+
+        Assert.Equal(debut.AddDays(1), demande.DateDebut);
+        Assert.Equal(4, demande.NombreJours);
+    }
+
+    [Fact]
+    public void V199_conge_annuel_d_un_seul_jour_accepte_mais_pas_un_dimanche()
+    {
+        var emp = Employe();
+        var solde = SoldeConge.Initialiser(emp.EmployeId, 18, An);
+        var lundi = LundiDeNovembre();
+
+        var d = DemandeConge.CreerCongeAnnuel(emp.EmployeId, emp.ManagerId, lundi, lundi, solde, emp);
+        Assert.Equal(1, d.NombreJours);
+        Assert.Equal(lundi, d.DateFin);
+
+        Assert.Throws<ArgumentException>(() =>
+            DemandeConge.CreerCongeAnnuel(emp.EmployeId, emp.ManagerId, lundi.AddDays(6), lundi.AddDays(6), solde, emp));
+    }
+
+    [Fact]
     public void Dates_identiques_ou_periode_sans_jour_ouvrable_refusees()
     {
         var emp = Employe();

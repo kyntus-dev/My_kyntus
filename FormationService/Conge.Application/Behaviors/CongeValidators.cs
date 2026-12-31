@@ -21,9 +21,9 @@ public class DemanderCongeValidator : AbstractValidator<DemanderCongeCommand>
         // types (ex. exceptionnel) elle est calculée par le domaine à partir de
         // la durée légale, donc on ne la valide pas ici.
         RuleFor(x => x.DateFin)
-            .GreaterThan(x => x.DateDebut)
+            .GreaterThanOrEqualTo(x => x.DateDebut) // v199 : un seul jour accepté
             .When(x => x.TypeConge == TypeConge.Annuel)
-            .WithMessage("La date de fin doit être postérieure à la date de début.");
+            .WithMessage("La date de fin doit être postérieure ou égale à la date de début.");
 
         RuleFor(x => x.TypeExceptionnel)
             .NotNull()

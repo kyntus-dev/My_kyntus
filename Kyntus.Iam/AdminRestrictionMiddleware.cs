@@ -154,8 +154,8 @@ public sealed class AdminRestrictionMiddleware(RequestDelegate next, ILogger<Adm
             {
                 code = "ADMIN_RESTRICTED",
                 action,
-                error = "Fonctionnalité retirée par le Super Admin.",
-                message = "Cette fonctionnalité vous a été retirée par le Super Admin.",
+                error = "Fonctionnalité retirée.",
+                message = "Cette fonctionnalité vous a été retirée.",
             }
             : new
             {

@@ -43,6 +43,13 @@ public sealed class DirectoryHttpRebacClient(HttpClient http) : IRebacClient
         return resp?.EmployeeIds?.Select(ParseGuid).Where(g => g != Guid.Empty).ToList() ?? [];
     }
 
+    public async Task<IReadOnlyList<Guid>> GetManagedEmployeeIdsCongesAsync(Guid actorId, CancellationToken ct = default)
+    {
+        var url = $"/api/directory/rebac/managed-employees?employeeId={actorId}&conges=true";
+        var resp = await http.GetFromJsonAsync<ManagedEmployeesResponse>(url, ct);
+        return resp?.EmployeeIds?.Select(ParseGuid).Where(g => g != Guid.Empty).ToList() ?? [];
+    }
+
     public async Task<bool> CanActOnAsync(Guid actorId, Guid targetEmployeeId, CancellationToken ct = default)
     {
         var resp = await http.PostAsJsonAsync("/api/directory/rebac/can-act", new
@@ -86,7 +93,7 @@ public sealed class DirectoryHttpPolicyEvaluator(HttpClient http, IServiceProvid
             var restrictions = services.GetService<IAdminRestrictionProvider>();
             if (restrictions is not null && request.SubjectId != Guid.Empty
                 && (await restrictions.GetAsync(request.SubjectId, ct)).IsDenied(request.Action.Trim()))
-                return new PolicyDecision(false, "Retiré par le Super Admin");
+                return new PolicyDecision(false, "Fonctionnalité retirée");
             return new PolicyDecision(true);
         }
 

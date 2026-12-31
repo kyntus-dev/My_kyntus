@@ -11,6 +11,10 @@ export interface UserAccessVerbDto {
   /** Exception du compte : true accordé, false retiré, null hérité du rôle. */
   exception: boolean | null;
   effectif: boolean;
+  /** v190 — Périmètre de ce droit dans le rôle (null si le rôle ne le donne pas). */
+  roleScope?: string | null;
+  /** v190 — Périmètre du droit ajouté au compte (null s'il n'y en a pas). */
+  scope?: string | null;
 }
 
 export interface UserAccessScreenDto {
@@ -49,7 +53,7 @@ export class UserAccessApiService {
     return this.http.get<UserAccessDto>(`${this.root}/${subjectId}/access`, { params: new HttpParams().set('role', role) });
   }
 
-  update(subjectId: string, role: string, changes: { action: string; etat: EtatException }[]): Observable<UserAccessDto> {
+  update(subjectId: string, role: string, changes: { action: string; etat: EtatException; scope?: string }[]): Observable<UserAccessDto> {
     return this.http.put<UserAccessDto>(`${this.root}/${subjectId}/access`, { role, changes });
   }
 

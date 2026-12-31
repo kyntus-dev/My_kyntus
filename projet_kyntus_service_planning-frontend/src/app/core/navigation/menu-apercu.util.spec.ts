@@ -13,11 +13,13 @@ describe('aperçu du menu par rôle', () => {
   it('Administration : exactement les rubriques cochées, dans l’ordre de « Accès par rôle »', () => {
     const cles = ['admin.organisation.View:Pole', 'admin.organisation.Act:Pole', 'admin.sync.View:Pole', 'admin.sync.Act:Pole',
       'admin.anomalies.View:Pole', 'admin.anomalies.Act:Pole'];
-    expect(groupe('RH', cles, 'administration')!.entrees).toEqual(['Organisation', 'Synchro organisation', 'Inbox anomalies']);
+    // v190 — « Accès par compte » : toujours ouvert à Admin et RH.
+    expect(groupe('RH', cles, 'administration')!.entrees).toEqual(['Accès par compte', 'Organisation', 'Synchro organisation', 'Inbox anomalies']);
     const tout = ['admin.overview', 'admin.access', 'admin.users', 'admin.organisation', 'admin.sync', 'admin.modules', 'admin.anomalies']
       .map((c) => `${c}.View:Global`);
     expect(groupe('Admin', ['*:Global'], 'administration')!.entrees).toEqual([
-      'Vue d’ensemble', 'Accès par rôle', 'Accès par compte', 'Rôles', 'Utilisateurs', 'Organisation', 'Synchro organisation',
+      // v190 — « Accès par rôle » et « Rôles » : Super Admin seulement (hors aperçu par rôle).
+      'Vue d’ensemble', 'Accès par compte', 'Utilisateurs', 'Organisation', 'Synchro organisation',
       'Configuration des modules', 'Inbox anomalies']);
     expect(groupe('RH', tout, 'administration')!.entrees).toContain('Utilisateurs');
   });
@@ -40,7 +42,7 @@ describe('aperçu du menu par rôle', () => {
     expect(groupe('Pilote', sansFil, 'communication')).toBeUndefined();
   });
 
-  it('un écran que le serveur réserve à d’autres rôles reste masqué, même accordé', () => {
+  it('un écran accordé s’ouvre (v191 : plus de liste réservée hors gestion des droits)', () => {
     // Cas signalé : régimes, accès heure de sortie, validation et historique des congés accordés
     // à un rôle que les API refusent.
     const cles = [...defauts('Ingénieur'), 'pointage.equipe.View:Self', 'pointage.regimes.View:Self',
@@ -48,14 +50,17 @@ describe('aperçu du menu par rôle', () => {
       'pointage.correspondances.View:Self'];
     // v67 : « Heure de sortie » n'est jamais donnée par un rôle (Super Admin, compte par compte).
     // v152 : « Pointages de l'équipe » et « Régimes horaires » accordés s'ouvrent réellement (le serveur
-    // accepte la rubrique accordée) ; « Correspondance pointeuses » reste réservée par le serveur.
+    // accepte la rubrique accordée) ; v191 : « Correspondance pointeuses » aussi.
     const pointage = groupe('Ingénieur', cles, 'pointage')!.entrees;
     expect(pointage[0]).toBe('Mon suivi');
     expect(pointage).not.toContain('Heure de sortie');
-    expect(pointage).not.toContain('Correspondance pointeuses');
+    expect(pointage).toContain('Correspondance pointeuses');
     expect(pointage.length).toBeGreaterThan(1);
     // v67 : « Historique des congés » accordé s'ouvre réellement (le serveur ne le réserve plus à Admin / RH).
-    expect(groupe('Ingénieur', cles, 'conges')!.entrees).toEqual(['Mes congés', 'Congés de ma cellule', 'Historique des congés']);
+    // v191 : « Valider les congés » accordé s'ouvre aussi (plus de liste réservée par le serveur).
+    const conges = groupe('Ingénieur', cles, 'conges')!.entrees;
+    expect(conges).toEqual(expect.arrayContaining(['Mes congés', 'Congés de ma cellule', 'Historique des congés']));
+    expect(conges.length).toBe(4);
     // Admin (joker) : « Mes évaluations » CQ est réservé aux pilotes par le service Qualité.
     expect(groupe('Admin', ['*:Global'], 'controle-qualite')!.entrees).not.toContain('Mes évaluations');
   });

@@ -34,6 +34,10 @@ public class EncadrementHoraire
     public int FloorId { get; set; }
 
     public string Libelle { get; set; } = string.Empty;
+
+    /// <summary>v204 — Activité de l'horaire (« Support technicien », « Malfaçons »…) ; vide : horaire commun à l'équipe.</summary>
+    public string? Activite { get; set; }
+
     public TimeOnly Debut { get; set; }
     public TimeOnly Fin { get; set; }
 
@@ -73,6 +77,9 @@ public class EncadrementMembre
     /// deux côtés) : ex. Hajar ⇄ Jamal.
     /// </summary>
     public int? AlterneAvecUserId { get; set; }
+
+    /// <summary>v204 — Activité tenue dans ce planning : la personne tourne sur les horaires de cette activité.</summary>
+    public string? ActivitePlanning { get; set; }
 }
 
 /// <summary>v147 — Samedi d'un membre du planning managérial.</summary>

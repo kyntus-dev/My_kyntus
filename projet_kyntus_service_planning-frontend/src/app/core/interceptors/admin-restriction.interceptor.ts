@@ -36,8 +36,8 @@ export function messageRestriction(action: string | null | undefined): string {
   const i = a.lastIndexOf('.');
   const ecran = i > 0 ? PLATFORM_SCREENS.find((s) => s.id === a.slice(0, i)) : undefined;
   const verbe = i > 0 ? LIBELLES_VERBES[a.slice(i + 1)] : undefined;
-  if (ecran && verbe) return `Action refusée : « ${ecran.label} » (${verbe}) vous a été retiré par le Super Admin.`;
-  return 'Action refusée : cette fonctionnalité vous a été retirée par le Super Admin.';
+  if (ecran && verbe) return `Action refusée : « ${ecran.label} » (${verbe}) vous a été retiré.`;
+  return 'Action refusée : cette fonctionnalité vous a été retirée.';
 }
 
 /** v66 — Message pour un droit retiré dans « Accès par rôle » ou « Accès par compte ». */
@@ -65,7 +65,7 @@ export const adminRestrictionInterceptor: HttpInterceptorFn = (req, next) => {
         // v66 — « ACCESS_REVOKED » : droit retiré à un rôle ou à un compte (Accès par rôle / par compte).
         if (corps?.code === 'ADMIN_RESTRICTED' || corps?.code === 'SUPER_ADMIN_ONLY' || corps?.code === 'ACCESS_REVOKED') {
           const message = corps.code === 'SUPER_ADMIN_ONLY'
-            ? 'Réservé au Super Admin.'
+            ? 'Action non autorisée avec votre compte.'
             : corps.code === 'ACCESS_REVOKED'
               ? messageRetrait(corps.action)
               : messageRestriction(corps.action);

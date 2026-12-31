@@ -8,7 +8,8 @@ public sealed class PolicyEvaluator(
     IRebacClient rebac,
     ILogger<PolicyEvaluator> logger,
     ISubjectPermissionOverrides? overrides = null,
-    IAdminRestrictionProvider? adminRestrictions = null) : IPolicyEvaluator
+    IAdminRestrictionProvider? adminRestrictions = null,
+    ISubjectPermissionScopes? grantScopes = null) : IPolicyEvaluator
 {
     public async Task<PolicyDecision> EvaluateAsync(PolicyRequest request, CancellationToken ct = default)
     {
@@ -22,7 +23,7 @@ public sealed class PolicyEvaluator(
             {
                 var restrictions = await adminRestrictions.GetAsync(request.SubjectId, ct);
                 if (restrictions.IsDenied(action))
-                    return new PolicyDecision(false, "Retiré par le Super Admin");
+                    return new PolicyDecision(false, "Fonctionnalité retirée");
             }
             return new PolicyDecision(true);
         }
@@ -42,6 +43,15 @@ public sealed class PolicyEvaluator(
                 && parts.Value.Verb != "View"
                 && await overrides.GetOverrideAsync(request.SubjectId, parts.Value.Screen + ".View", ct) == false)
                 return new PolicyDecision(false, "Écran retiré pour ce compte");
+            // v191 — Droit réglé pour le compte avec un périmètre (Accès par compte) : ce périmètre fait foi pour
+            // cette action, à la place de celui du rôle (ni plus, ni moins).
+            if (exception == true && grantScopes is not null
+                && await grantScopes.GetGrantScopeAsync(request.SubjectId, action, ct) is { } porteeCompte)
+            {
+                return await CouvreAsync(IamScopes.Normaliser(porteeCompte), request, ct)
+                    ? new PolicyDecision(true)
+                    : new PolicyDecision(false, "Hors du périmètre accordé à ce compte");
+            }
             if (exception == true
                 && (string.IsNullOrWhiteSpace(request.ResourceId)
                     || (Guid.TryParse(request.ResourceId, out var own) && own == request.SubjectId)))
@@ -53,37 +63,40 @@ public sealed class PolicyEvaluator(
         {
             if (!await catalog.RoleHasActionAsync(role, action, scope, ct))
                 continue;
-
-            // Droit d'écran (matrice Admin) : pas de ressource = le rôle a l'action.
-            if (scope == "Global" || string.IsNullOrWhiteSpace(request.ResourceId))
+            if (await CouvreAsync(scope, request, ct))
                 return new PolicyDecision(true);
-
-            if (scope == "Self"
-                && Guid.TryParse(request.ResourceId, out var rid)
-                && rid == request.SubjectId)
-                return new PolicyDecision(true);
-
-            if (scope == "Subtree"
-                && Guid.TryParse(request.ResourceId, out var targetId)
-                && await rebac.IsDescendantAsync(request.SubjectId, targetId, ct))
-                return new PolicyDecision(true);
-
-            if (scope is "Pole" or "Cellule" or "Service")
-            {
-                var kind = scope switch
-                {
-                    "Pole" => "ChefDeProjet",
-                    "Cellule" => "Superviseur",
-                    _ => "ReferentTechnique",
-                };
-                var nodes = await rebac.GetManagedNodeIdsAsync(request.SubjectId, kind, ct);
-                if (nodes.Contains(request.ResourceId, StringComparer.OrdinalIgnoreCase))
-                    return new PolicyDecision(true);
-            }
         }
 
         logger.LogDebug("Policy denied {Role} {Action} on {ResourceType}/{ResourceId}", role, action, request.ResourceType, request.ResourceId);
         return new PolicyDecision(false, "Permission denied");
+    }
+
+    /// <summary>Le périmètre couvre-t-il la ressource demandée ? (pas de ressource : droit d'écran.)</summary>
+    private async Task<bool> CouvreAsync(string scope, PolicyRequest request, CancellationToken ct)
+    {
+        // Droit d'écran (matrice Admin) : pas de ressource = le rôle a l'action.
+        if (scope == "Global" || string.IsNullOrWhiteSpace(request.ResourceId))
+            return true;
+
+        if (scope == "Self")
+            return Guid.TryParse(request.ResourceId, out var rid) && rid == request.SubjectId;
+
+        if (scope == "Subtree")
+            return Guid.TryParse(request.ResourceId, out var targetId)
+                   && await rebac.IsDescendantAsync(request.SubjectId, targetId, ct);
+
+        if (scope is "Pole" or "Cellule" or "Service")
+        {
+            var kind = scope switch
+            {
+                "Pole" => "ChefDeProjet",
+                "Cellule" => "Superviseur",
+                _ => "ReferentTechnique",
+            };
+            var nodes = await rebac.GetManagedNodeIdsAsync(request.SubjectId, kind, ct);
+            return nodes.Contains(request.ResourceId, StringComparer.OrdinalIgnoreCase);
+        }
+        return false;
     }
 }
 

@@ -426,6 +426,11 @@ public class PlanningChangeRequestService : IPlanningChangeRequestService
                 : swapAssignment.ShiftModeProfileId;
         requesterAssignment.IsModeOverride = true;
 
+        // v218 : les heures exactes d'une journée suivent l'horaire échangé.
+        (requesterAssignment.HeureDebutManuelle, swapAssignment.HeureDebutManuelle) =
+            (swapAssignment.HeureDebutManuelle, requesterAssignment.HeureDebutManuelle);
+        (requesterAssignment.HeureFinManuelle, swapAssignment.HeureFinManuelle) =
+            (swapAssignment.HeureFinManuelle, requesterAssignment.HeureFinManuelle);
         swapAssignment.SubServiceShiftConfigId = cfgA;
         swapAssignment.BreakTime = breakA;
         swapAssignment.IsHalfDaySaturday = halfA;

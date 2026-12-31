@@ -23,6 +23,13 @@ public static class PlanningManuelRegles
     public const int HeuresProduction = MinutesProduction / 60;
     public const int MaxCasesParEnvoi = 3000;
 
+    /// <summary>
+    /// v196 — « Envoyer par e-mail » : semaines du mois affiché (y compris celles à cheval sur le mois voisin)
+    /// qui ne sont pas encore terminées. Les semaines passées ne sont jamais renvoyées.
+    /// </summary>
+    public static bool SemaineAEnvoyer(DateOnly lundi, DateOnly du, DateOnly au, DateOnly aujourdhui) =>
+        lundi <= au && lundi.AddDays(6) >= du && lundi.AddDays(6) >= aujourdhui;
+
     public const string Travail = "Travail";
     public const string Off = "Off";
     public const string Ferie = "Ferie";
@@ -124,6 +131,11 @@ public sealed record PlanningManuelCaseRequest(int UserId, DateOnly Jour, string
 
 public sealed record PlanningManuelSaisieRequest(int EquipeId, IReadOnlyList<PlanningManuelCaseRequest>? Cases);
 
+/// <summary>v196 — Envoi par e-mail du planning du mois affiché.</summary>
+public sealed record PlanningManuelEnvoiRequest(int EquipeId, int Annee, int Mois);
+/// <summary>v196 — Une semaine envoyée : planning, semaine, agents affectés.</summary>
+public sealed record PlanningManuelSemaineEnvoyeeDto(int PlanningId, string WeekCode, DateOnly Lundi, int Agents);
+
 public sealed record PlanningManuelSaisieResultDto(int Appliquees, int Inchangees, IReadOnlyList<string> Erreurs);
 
 public interface IPlanningManuelService
@@ -132,4 +144,6 @@ public interface IPlanningManuelService
     Task<IReadOnlyList<PlanningManuelEquipeDto>> EquipesAsync(int? viewerUserId, string? role, CancellationToken ct = default, bool modifierAccorde = false, bool modifierRetire = false);
     Task<PlanningManuelMoisDto> MoisAsync(int? viewerUserId, string? role, int equipeId, int annee, int mois, CancellationToken ct = default, bool modifierAccorde = false, bool modifierRetire = false);
     Task<PlanningManuelSaisieResultDto> SaisirAsync(int? viewerUserId, string? role, PlanningManuelSaisieRequest request, CancellationToken ct = default, bool modifierAccorde = false, bool modifierRetire = false);
+    // v196 : semaines publiées et non terminées du mois, à envoyer par e-mail (mêmes droits que la saisie).
+    Task<IReadOnlyList<PlanningManuelSemaineEnvoyeeDto>> SemainesAEnvoyerAsync(int? viewerUserId, string? role, int equipeId, int annee, int mois, DateOnly aujourdhui, CancellationToken ct = default, bool modifierAccorde = false, bool modifierRetire = false);
 }

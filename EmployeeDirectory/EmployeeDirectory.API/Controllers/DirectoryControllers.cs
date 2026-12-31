@@ -662,9 +662,10 @@ public class DirectoryRebacController(IMediator mediator) : ControllerBase
     [HttpGet("managed-employees")]
     public async Task<ActionResult<object>> ManagedEmployees(
         [FromQuery] Guid employeeId,
-        CancellationToken ct)
+        CancellationToken ct,
+        [FromQuery] bool conges = false)
     {
-        var ids = await mediator.Send(new GetManagedEmployeesQuery(employeeId), ct);
+        var ids = await mediator.Send(new GetManagedEmployeesQuery(employeeId, conges), ct);
         return Ok(new { employeeIds = ids });
     }
 
@@ -726,7 +727,7 @@ public class IamUserAccessController(IIamUserAccessService access) : ControllerB
     }
 
     [HttpPut("{subjectId:guid}/access")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,RH")]
     public async Task<ActionResult<UserAccessDto>> Update(
         Guid subjectId,
         [FromBody] UserAccessUpdateRequest body,
@@ -736,6 +737,16 @@ public class IamUserAccessController(IIamUserAccessService access) : ControllerB
         [FromServices] ILogger<IamUserAccessController> logger,
         CancellationToken ct)
     {
+        // v190 — « Accès par compte » : Admin et RH. Hors Super Admin, personne ne modifie ses propres droits
+        // ni ceux d'un administrateur (rôle relu en base, pas seulement celui envoyé par l'écran).
+        if (!KyntusAdminClaims.IsSuperAdmin(User))
+        {
+            if (KyntusAdminClaims.SubjectId(User) == subjectId)
+                return Refus("SELF_ACCESS", "Vous ne pouvez pas modifier vos propres droits.");
+            var roleCible = await db.Employees.AsNoTracking().Where(e => e.Id == subjectId).Select(e => e.Role).FirstOrDefaultAsync(ct);
+            if (string.Equals(PlatformAccessCatalog.NormalizeRole(roleCible ?? string.Empty), KyntusAdminClaims.AdminRole, StringComparison.OrdinalIgnoreCase))
+                return Refus("ADMIN_RESTRICTED", "Les droits d'un administrateur ne sont pas modifiables avec votre compte.");
+        }
         var refus = await IamCaller.GuardAsync(User, restrictions, (body.Changes ?? []).Select(c => (body.Role, c.Action)), ct);
         if (refus is not null) return refus;
         try
@@ -752,6 +763,9 @@ public class IamUserAccessController(IIamUserAccessService access) : ControllerB
             return BadRequest(new { error = ex.Message, message = ex.Message });
         }
     }
+
+    private ObjectResult Refus(string code, string message) =>
+        StatusCode(StatusCodes.Status403Forbidden, new { code, error = message, message });
 
     [HttpGet("exceptions")]
     [Authorize(Roles = "Admin,RH")]
@@ -855,6 +869,7 @@ public class IamController(IMediator mediator) : ControllerBase
         [FromServices] ILogger<IamController> logger,
         CancellationToken ct)
     {
+        if (!KyntusAdminClaims.IsSuperAdmin(User)) return SuperAdminSeulement();
         var refus = await IamCaller.GuardAsync(User, restrictions, [(body.Role, body.Action)], ct);
         if (refus is not null) return refus;
         try
@@ -881,6 +896,7 @@ public class IamController(IMediator mediator) : ControllerBase
         [FromServices] ILogger<IamController> logger,
         CancellationToken ct)
     {
+        if (!KyntusAdminClaims.IsSuperAdmin(User)) return SuperAdminSeulement();
         var refus = await IamCaller.GuardAsync(User, restrictions, (body.Items ?? []).Select(i => (i.Role, i.Action)), ct);
         if (refus is not null) return refus;
         try
@@ -899,6 +915,15 @@ public class IamController(IMediator mediator) : ControllerBase
             return BadRequest(new { error = ex.Message });
         }
     }
+
+    /// <summary>v190 — « Accès par rôle » : réservé au Super Admin (les autres Admin et RH ont « Accès par compte »).</summary>
+    private ObjectResult SuperAdminSeulement() =>
+        StatusCode(StatusCodes.Status403Forbidden, new
+        {
+            code = "SUPER_ADMIN_ONLY",
+            error = "Les droits par rôle ne sont pas modifiables avec votre compte.",
+            message = "Les droits par rôle ne sont pas modifiables avec votre compte.",
+        });
 
     [HttpPost("evaluate")]
     public async Task<ActionResult<object>> Evaluate([FromBody] EvaluatePolicyRequest body, CancellationToken ct)

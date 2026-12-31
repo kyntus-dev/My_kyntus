@@ -66,14 +66,17 @@ public class DemandeConge
                 $"Le congé annuel ne peut commencer qu'à partir du {eligibleAt:dd/MM/yyyy} (6 mois d'ancienneté). La demande peut être déposée dès maintenant.");
         }
 
-        if (dateDebut >= dateFin)
-            throw new ArgumentException("La date de début doit être antérieure à la date de fin.");
+        // v199 — Un seul jour (début = fin) est accepté.
+        if (dateDebut.Date > dateFin.Date)
+            throw new ArgumentException("La date de début doit être antérieure ou égale à la date de fin.");
 
         if (dateDebut.Date < DateTime.UtcNow.Date)
             throw new ArgumentException("La date de début ne peut pas être dans le passé.");
 
         // v99 : dimanches, samedis non travaillés et jours fériés exclus.
         var nombreJours = PolitiqueConge.DecompterJours(dateDebut, dateFin, samedis).Jours;
+        if (nombreJours <= 0 && dateDebut.Date == dateFin.Date)
+            throw new ArgumentException("Ce jour n'est pas décompté (dimanche, samedi non travaillé ou jour férié) : choisissez un autre jour.");
 
         if (!solde.ASufficament(nombreJours))
             throw new SoldeInsuffisantException(employeId, nombreJours, solde.SoldeRestant);
@@ -389,7 +392,8 @@ public class DemandeConge
         string? acteurRole = null,
         string? commentaire = null,
         DateTime? aujourdhui = null,
-        CalendrierSamedis? samedis = null)
+        CalendrierSamedis? samedis = null,
+        bool debutPasseAutorise = false)
     {
         if (Statut is not (StatutDemande.EnAttente or StatutDemande.EnAttenteRh or StatutDemande.Validee))
             throw new InvalidOperationException(
@@ -423,9 +427,9 @@ public class DemandeConge
         }
 
         // Une période déjà commencée peut être raccourcie ou prolongée, mais on ne déplace pas
-        // son début dans le passé.
+        // son début dans le passé, sauf avec le droit « Modifier un congé à une date passée » (v199).
         var jour = (aujourdhui ?? DateTime.UtcNow).Date;
-        if (debut != DateDebut.Date && debut < jour)
+        if (!debutPasseAutorise && debut != DateDebut.Date && debut < jour)
             throw new ArgumentException("La nouvelle date de début ne peut pas être dans le passé.");
 
         if (debut == DateDebut.Date && fin == DateFin.Date)

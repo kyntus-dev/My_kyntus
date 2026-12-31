@@ -47,7 +47,7 @@ public class ValiderCongeSuperviseurHandler : IRequestHandler<ValiderCongeSuperv
         await _regles.AssertQuotaForEmployeAsync(
             employe, demande.DateDebut, demande.DateFin, demande.Id, ct);
 
-        var etapeRh = await _workflow.IsRhValidationRequiredAsync(ct);
+        var etapeRh = !request.SansEtapeRh && await _workflow.IsRhValidationRequiredAsync(ct);
         var acteur = await _employeRepo.GetByEmployeIdAsync(request.SuperviseurId, ct);
         var acteurNom = acteur?.NomComplet;
         demande.ValiderParSuperviseur(

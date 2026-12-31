@@ -1,7 +1,7 @@
 const axios = require("axios");
 const User = require("../models/User");
 const Cell = require("../models/Cell");
-const { mapMyKyntusRole } = require("../middleware/kcqRoles");
+const { mapMyKyntusRole, completerParDroits } = require("../middleware/kcqRoles");
 
 const DIRECTORY_BASE_URL = (
   process.env.DIRECTORY_BASE_URL || "http://employee-directory-backend:8080"
@@ -156,14 +156,30 @@ async function loadManagedEmployeeIds(employeeId, bearer) {
 }
 
 // v152 — Droits accordés dans « Accès par rôle » / « Accès par compte » (rôle et compte de l'appelant).
+// v191 — « écran.Verbe » → périmètre (le plus large s'il y en a plusieurs), gardés 10 s par jeton.
+const permsCache = new Map();
+const PERMS_TTL_MS = 10000;
+const ORDRE_PORTEE = ["global", "subtree", "pole", "cellule", "service", "self"];
 async function loadEffectivePermissions(bearer) {
+  const cle = String(bearer || "");
+  const hit = permsCache.get(cle);
+  if (hit && hit.until > Date.now()) return hit.perms;
+  let perms = new Map();
   try {
     const data = await directoryGet("/api/iam/effective-permissions", bearer);
     const raw = data?.permissions || data?.Permissions || [];
-    return new Set((Array.isArray(raw) ? raw : []).map((k) => String(k).split(":")[0]));
+    for (const k of Array.isArray(raw) ? raw : []) {
+      const [action, scope = "Self"] = String(k).split(":");
+      const avant = perms.get(action);
+      if (!avant || ORDRE_PORTEE.indexOf(scope.toLowerCase()) < ORDRE_PORTEE.indexOf(avant.toLowerCase()))
+        perms.set(action, scope);
+    }
   } catch {
-    return new Set();
+    perms = new Map();
   }
+  if (permsCache.size > 2000) permsCache.clear();
+  permsCache.set(cle, { perms, until: Date.now() + PERMS_TTL_MS });
+  return perms;
 }
 
 /**
@@ -372,9 +388,10 @@ function matchesOrg(user, scope) {
 
 async function resolveCurrentUser(claims, bearer) {
   let mapped = mapMyKyntusRole(claims.role);
-  if (!mapped.kcqRoles.length) {
-    const parDroits = mappingParDroits(await loadEffectivePermissions(bearer));
-    if (parDroits) mapped = parDroits;
+  // v191 — Admin : déjà tout. Autres rôles (RH compris) : les rubriques CQ accordées (rôle ou compte) complètent
+  // le profil (ex. « Mes évaluations » accordé à RH).
+  if (String(claims.role || "").trim().toLowerCase() !== "admin") {
+    mapped = completerParDroits(mapped, await loadEffectivePermissions(bearer));
   }
   if (!mapped.kcqRoles.length) {
     const err = new Error("Rôle non autorisé sur le module Qualité.");

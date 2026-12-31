@@ -54,6 +54,8 @@ public static class DependencyInjection
         services.AddScoped<IOrgScopeAssignmentService, OrgScopeAssignmentService>();
         services.AddScoped<IPerimetreOrganisationService, PerimetreOrganisationService>();
         services.AddScoped<IDirectoryReconciliationService, DirectoryReconciliationService>();
+        // v188 — Profils RH renvoyés aux modules au démarrage (date d'ancienneté des Congés alignée).
+        services.AddHostedService<RepublicationProfilsRhAuDemarrage>();
         services.AddHttpClient("DirectoryReconcile");
         services.AddHttpClient("Htel", (sp, client) =>
         {
@@ -76,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<IPermissionCatalog, DirectoryIamReadService>();
         services.AddScoped<IRebacClient, DirectoryIamReadService>();
         services.AddScoped<ISubjectPermissionOverrides, DirectoryIamReadService>();
+        services.AddScoped<ISubjectPermissionScopes, DirectoryIamReadService>();
         services.AddScoped<EmployeeDirectory.Application.Iam.IIamUserAccessService, DirectoryIamUserAccessService>();
         // v60 — Restrictions des administrateurs par le Super Admin (table vide = comportement historique).
         services.AddMemoryCache();

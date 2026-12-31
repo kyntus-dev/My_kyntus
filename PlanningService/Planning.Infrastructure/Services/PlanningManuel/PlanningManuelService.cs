@@ -269,6 +269,32 @@ public sealed class PlanningManuelService(AppDbContext db, IPlanningPerimeterRes
         return new PlanningManuelSaisieResultDto(appliquees, inchangees, erreurs);
     }
 
+    /// <summary>
+    /// v196 — Semaines à envoyer par e-mail : plannings publiés des unités de l'équipe, du mois affiché, non
+    /// terminés, avec au moins un agent. L'envoi lui-même est celui de « Envoyer les plannings ».
+    /// </summary>
+    public async Task<IReadOnlyList<PlanningManuelSemaineEnvoyeeDto>> SemainesAEnvoyerAsync(int? viewerUserId, string? role, int equipeId, int annee, int mois, DateOnly aujourdhui, CancellationToken ct = default, bool modifierAccorde = false, bool modifierRetire = false)
+    {
+        var e = await EquipeAsync(equipeId, ct);
+        var (_, modifier) = await DroitsAsync(viewerUserId, role, e, ct, modifierAccorde, modifierRetire);
+        if (!modifier) throw new UnauthorizedAccessException("Seuls le référent technique, le superviseur et le chef de projet de l'équipe (ou Admin / RH) envoient ce planning.");
+
+        var du = new DateOnly(annee, mois, 1);
+        var au = du.AddMonths(1).AddDays(-1);
+        var debutMin = du.AddDays(-6);
+        var sousServices = e.SousServices.ToList();
+        var plannings = await db.WeeklyPlannings.AsNoTracking()
+            .Where(p => sousServices.Contains(p.SubServiceId) && p.Status == PlanningStatus.Published
+                        && p.WeekStartDate >= debutMin && p.WeekStartDate <= au)
+            .Select(p => new { p.Id, p.WeekCode, p.WeekStartDate, Agents = p.ShiftAssignments.Select(a => a.UserId).Distinct().Count() })
+            .ToListAsync(ct);
+        return plannings
+            .Where(p => p.Agents > 0 && R.SemaineAEnvoyer(p.WeekStartDate, du, au, aujourdhui))
+            .OrderBy(p => p.WeekStartDate).ThenBy(p => p.Id)
+            .Select(p => new PlanningManuelSemaineEnvoyeeDto(p.Id, p.WeekCode, p.WeekStartDate, p.Agents))
+            .ToList();
+    }
+
     // ── Droits ──────────────────────────────────────────────────────────────────────────────────
     private async Task<(bool Voir, bool Modifier)> DroitsAsync(int? viewerUserId, string? role, Equipe e, CancellationToken ct, bool modifierAccorde = false, bool modifierRetire = false)
     {

@@ -7,7 +7,7 @@
     </div>
     <div class="ku-hero-actions">
       <div class="ku-seg" role="tablist">
-        <button type="button" [class.is-active]="mode() === 'paie'" (click)="choisirMode('paie')" title="Colonnes du 1er à la fin du mois ; absences du 24 au 23">Paie (mois + 24 → 23)</button>
+        <button type="button" [class.is-active]="mode() === 'paie'" (click)="choisirMode('paie')" title="Présences du 1er à la fin du mois ; absences du 24 au 23">Paie (mois + 24 → 23)</button>
         <button type="button" [class.is-active]="mode() === 'mois'" (click)="choisirMode('mois')">Mois civil</button>
       </div>
       <button type="button" class="ku-btn" (click)="changerPeriode(-1)" aria-label="Période précédente">‹</button>
@@ -30,7 +30,7 @@
     <div class="ku-kpi" [class.ku-kpi--danger]="synthese().penalites < 0"><span class="ku-kpi-label">Pénalités (référentiel)</span>
       <span class="ku-kpi-value">{{ montantFr(synthese().penalites) }}</span><span class="ku-kpi-sub">{{ synthese().agentsPenalises }} agent(s) · retards et manquements saisis</span></div>
     <div class="ku-kpi"><span class="ku-kpi-label">Total EVP</span><span class="ku-kpi-value">{{ montantFr(synthese().evp) }}</span>
-      <span class="ku-kpi-sub">éléments variables de la période · {{ synthese().hs }} h supp. détectées au pointage</span></div>
+      <span class="ku-kpi-sub">éléments variables de la période · {{ synthese().hs }} h supp. (saisies + pointage)</span></div>
   </div>
 
   <!-- v58 : validation du tableau de paie — réservée au RH, visible de tous. -->
@@ -132,7 +132,8 @@
     <div class="pze-legende" aria-label="Légende">
       <span class="pze-leg pze-leg--en-formation">{{ couleursFormation['en-formation'].libelle }}</span>
       <span class="pze-leg pze-leg--integre">{{ couleursFormation.integre.libelle }}</span>
-      <span class="pze-leg pze-leg--for">FOR = jour de formation</span>
+      <span class="pze-leg pze-leg--for">FOR = jour de formation (avant la date d’entrée)</span>
+      <span class="pz-code pze-code pz-f-present pze-auto">P</span> <small>Présence automatique, jour à venir</small>
       <small>Mêmes couleurs dans le fichier Excel.</small>
     </div>
 
@@ -156,9 +157,9 @@
               }
               @if (voirJours()) { <th [attr.colspan]="jours().length">Jours (lundi → samedi)</th> }
               <th colspan="3">Entrées</th>
-              <th colspan="5" class="pze-g-deduit">Absences déduites</th>
-              <th colspan="4">Non déduites</th>
-              <th colspan="5" class="pze-g-paie">Paie</th>
+              <th [attr.colspan]="codesDeduits.length" class="pze-g-deduit">Absences déduites</th>
+              <th [attr.colspan]="codesNonDeduits.length">Payé</th>
+              <th colspan="7" class="pze-g-paie">Paie</th>
               <th colspan="4">EVP, heures supp. et commentaires</th>
               <th rowspan="2">À vérifier</th>
             </tr>
@@ -177,13 +178,15 @@
               @for (c of codesDeduits; track c) { <th class="pze-g-deduit">{{ c }}</th> }
               @for (c of codesNonDeduits; track c) { <th>{{ c }}</th> }
               <th class="pze-g-paie" title="Statut paie : production, prorata, en formation">Statut</th>
-              <th class="pze-g-paie" title="26 × jours de production ÷ jours lundi-samedi − absences déduites">Jrs trav.</th>
+              <th class="pze-g-paie" title="26 (ou jours de production si le mois est incomplet) − absences déduites − jours vides − samedis off en absence">Jrs trav.</th>
+              <th class="pze-g-paie" title="Jours passés sans pointage, sans motif et sans planning : non payés">Vides</th>
+              <th class="pze-g-paie" title="Samedis non payés au milieu d’une absence (le samedi off d’un pilote reste payé)">Sam. off</th>
               <th class="pze-g-paie">Total abs.</th>
               <th class="pze-g-paie" title="Retards non autorisés">Retards</th>
               <th class="pze-g-paie">Pénalité</th>
               <th>Manq.</th>
               <th>Total EVP</th>
-              <th title="Heures supplémentaires détectées au pointage (après la fin prévue, tranches de 30 min ; dimanche / férié)">HS (h)</th>
+              <th title="Heures supplémentaires saisies par les responsables, plus celles détectées au pointage les jours sans saisie">HS (h)</th>
               <th>Détail</th>
             </tr>
           </thead>
@@ -202,7 +205,8 @@
                     <td class="pze-avant" [class.pze-avant-fin]="$last"><span class="pz-code pze-code" [class]="'pz-code pze-code pz-f-' + familleCode(c || null)">{{ c }}</span></td>
                   }
                   @for (c of l.jours; track $index) {
-                    <td><span class="pz-code pze-code" [class]="'pz-code pze-code pz-f-' + familleCode(c || null)">{{ c }}</span></td>
+                    <td><span class="pz-code pze-code" [class]="'pz-code pze-code pz-f-' + familleCode(c || null)" [class.pze-auto]="l.joursAuto[$index]"
+                              [attr.title]="l.joursAuto[$index] ? 'Présence automatique : jour pas encore arrivé' : null">{{ c }}</span></td>
                   }
                 }
                 <td class="pze-n">{{ l.formation || '' }}</td>
@@ -217,13 +221,15 @@
                     <span class="ku-chip" [class.ku-chip--info]="l.joursProduction === 0" [class.ku-chip--warn]="l.joursProduction > 0">{{ l.statutPaie }}</span>
                   }
                 </td>
-                <td class="pze-n pze-g-paie"><b>{{ l.jrsTravailles }}</b></td>
+                <td class="pze-n pze-g-paie" [title]="l.calculJours"><b>{{ l.jrsTravailles }}</b></td>
+                <td class="pze-n pze-g-paie" [class.ku-neg]="l.joursVides > 0">{{ l.joursVides || '' }}</td>
+                <td class="pze-n pze-g-paie" [class.ku-neg]="l.samedisOff > 0">{{ l.samedisOff || '' }}</td>
                 <td class="pze-n pze-g-paie" [class.ku-neg]="l.totalAbsences > 0">{{ l.totalAbsences || '' }}</td>
                 <td class="ku-mono pze-g-paie" [class.ku-neg]="l.retardMinutes > 0">{{ l.retardMinutes ? l.cumulRetards : '' }}</td>
                 <td class="pze-n pze-g-paie" [class.ku-neg]="l.penalite < 0" [title]="l.originePenalite">{{ l.penalite || '' }}</td>
                 <td class="pze-n">{{ l.manques || '' }}</td>
                 <td class="pze-n" [class.ku-neg]="l.totalEvp < 0" [class.ku-pos]="l.totalEvp > 0">{{ l.totalEvp ? montantFr(l.totalEvp) : '' }}</td>
-                <td class="pze-n" [title]="l.hsDetail ? 'Avant 21h : ' + l.hsAvant21 + ' h · après 21h : ' + l.hsApres21 + ' h · dim./férié : ' + l.hsDimancheFerie + ' h\n' + l.hsDetail : ''">{{ l.hsTotal || '' }}</td>
+                <td class="pze-n" [title]="l.hsDetail ? 'Saisies : ' + l.hsSaisies + ' h · avant 21h : ' + l.hsAvant21 + ' h · après 21h : ' + l.hsApres21 + ' h · dim./férié : ' + l.hsDimancheFerie + ' h\n' + l.hsDetail : ''">{{ l.hsTotal || '' }}</td>
                 <td class="pze-detail" [title]="(l.originePenalite ? 'Pénalités : ' + l.originePenalite + '\n\n' : '') + (l.evp ? 'EVP : ' + l.evp : '') + (l.absencesAvantMois ? '\n\nAbsences déduites avant le 1er : ' + l.absencesAvantMois : '') + (l.commentaires ? '\n\nCommentaires : ' + l.commentaires : '') + (l.sortie ? '\n\n' + l.sortie : '')">
                   @if (l.originePenalite) { <span class="pze-tag pze-tag--ko">Pén.</span> }
                   @if (l.evp) { <span class="pze-tag">EVP</span> }
@@ -239,10 +245,11 @@
         </table>
       </div>
       <p class="ku-card-sub pz-note">
-        En mode paie, les colonnes vont du 1er à la fin du mois : du 24 à la fin du mois, l’agent est présent par défaut et ses absences seront
-        déduites le mois suivant ; les absences, EVP, retards et heures supplémentaires sont ceux du 24 du mois précédent au 23.
-        Les colonnes grisées « Absences du 24 au … » montrent ces jours du mois précédent pour vérifier les absences déduites :
-        elles ne comptent dans aucun autre calcul (jours travaillés, présences, heures supp., EVP).
+        <b>Présences</b> : du 1er à la fin du mois, à partir de la date d’entrée. Du 24 à la fin du mois, tout le monde est présent automatiquement.
+        Comptent comme travaillés : P, CP, férié et absence partielle ; tout autre motif est retiré. Survolez « Jrs trav. » pour voir le calcul.
+        <b>Absences</b> : du 24 du mois précédent au 23. Celles du 24 à la fin de ce mois seront déduites le mois prochain. Les colonnes grisées
+        « Absences du 24 au … » servent seulement à vérifier ces absences. Samedi off : payé. Jour vide où la personne devait travailler :
+        « Motif à saisir », les responsables sont prévenus.
         Aperçu condensé : le fichier Excel contient les 3 colonnes d’identité, un jour par colonne (lundi → samedi) et les colonnes de paie,
         dans l’ordre du récapitulatif actuel, avec les commentaires, le détail des EVP et l’origine des pénalités (code, rang, montant) en texte,
         puis la colonne « Statut paie ». Survolez « Pénalité » ou « Détail » pour lire ces textes.

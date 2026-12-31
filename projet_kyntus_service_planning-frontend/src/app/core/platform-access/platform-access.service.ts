@@ -167,12 +167,15 @@ export class PlatformAccessService {
   }
 
   /**
-   * v60.2 — « Accès par compte » : rubrique à part. Hors administrateur restreint par le Super Admin,
-   * « Accès par rôle » l'ouvre aussi (comportement historique : l'onglet suivait cette rubrique).
+   * v190 — « Accès par compte » : Super Admin, Admin et RH (le serveur les y autorise), sauf rubrique retirée
+   * par le Super Admin ; un autre rôle à qui la rubrique est ouverte y entre aussi.
    */
   canViewAccesParCompte(): boolean {
+    if (this.superAdmin()) return true;
+    if (this.estRetiree('admin.comptes', 'View')) return false;
     if (this.canView('admin.comptes')) return true;
-    return !this.restreint() && this.canView('admin.access');
+    const role = this.session.getRole() || '';
+    return (role === 'Admin' || role === 'RH') && !this.restreint();
   }
 
   /** v60 — Droit « écran.Verbe » (Verbe : View, Act, Validate, Configure, Delete ou Export). */

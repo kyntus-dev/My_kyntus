@@ -1,0 +1,90 @@
+<section class="hf-card ky-card" aria-labelledby="hf-titre">
+  <div class="hf-tete">
+    <app-lucide-icon [icon]="icons.horloge" className="w-5 h-5" />
+    <h2 id="hf-titre">Horaires fixes</h2>
+    @if (lignes().length) {
+      <span class="hf-nombre">{{ lignes().length }} agent{{ lignes().length > 1 ? 's' : '' }}</span>
+    }
+    @if (modifie()) {
+      <span class="hf-attente">Non enregistré</span>
+    }
+  </div>
+  <p class="hf-aide">
+    Ces agents gardent toujours le même horaire, jusqu’à ce que vous le changiez. Les autres continuent leur rotation.
+  </p>
+
+  @if (donnees(); as d) {
+    @if (!lignes().length) {
+      <p class="hf-vide">Aucun horaire fixe : tous les agents tournent.</p>
+    }
+    @for (l of lignes(); track $index) {
+      <div class="hf-ligne">
+        <label class="hf-champ hf-agent">
+          <span>Agent</span>
+          <select class="ky-input" [ngModel]="l.userId" (ngModelChange)="modifier($index, { userId: +$event })" [disabled]="!peutEnregistrer()">
+            <option [ngValue]="0" disabled>Choisir un agent…</option>
+            @for (a of agentsPour(l); track a.userId) {
+              <option [ngValue]="a.userId">{{ a.nom }}</option>
+            }
+          </select>
+        </label>
+        <div class="hf-champ">
+          <label [attr.for]="'hf-sem-' + $index">Lundi au vendredi</label>
+          <select class="ky-input" [id]="'hf-sem-' + $index" [ngModel]="l.semaine" (ngModelChange)="choisirSemaine($index, $event)" [disabled]="!peutEnregistrer()">
+            @for (c of creneauxSemaine(); track cle(c.debut, c.fin)) {
+              <option [ngValue]="cle(c.debut, c.fin)">{{ c.label }} · {{ c.debut }} → {{ c.fin }}</option>
+            }
+            <option [ngValue]="autre">Autre horaire…</option>
+          </select>
+          @if (l.semaine === autre) {
+            <div class="hf-heures">
+              <input type="time" class="ky-input" aria-label="Début" [ngModel]="l.debut" (ngModelChange)="modifier($index, { debut: $event })" [disabled]="!peutEnregistrer()" />
+              <span aria-hidden="true">→</span>
+              <input type="time" class="ky-input" aria-label="Fin" [ngModel]="l.fin" (ngModelChange)="modifier($index, { fin: $event })" [disabled]="!peutEnregistrer()" />
+            </div>
+          }
+        </div>
+        <div class="hf-champ">
+          <label [attr.for]="'hf-sam-' + $index">Samedis travaillés</label>
+          <select class="ky-input" [id]="'hf-sam-' + $index" [ngModel]="l.samedi" (ngModelChange)="choisirSamedi($index, $event)" [disabled]="!peutEnregistrer()">
+            <option [ngValue]="''">Rotation habituelle</option>
+            @for (c of creneauxSamedi(); track cle(c.debut, c.fin)) {
+              <option [ngValue]="cle(c.debut, c.fin)">{{ c.label }} · {{ c.debut }} → {{ c.fin }}</option>
+            }
+            <option [ngValue]="autre">Autre horaire…</option>
+          </select>
+          @if (l.samedi === autre) {
+            <div class="hf-heures">
+              <input type="time" class="ky-input" aria-label="Début le samedi" [ngModel]="l.samediDebut" (ngModelChange)="modifier($index, { samediDebut: $event })" [disabled]="!peutEnregistrer()" />
+              <span aria-hidden="true">→</span>
+              <input type="time" class="ky-input" aria-label="Fin le samedi" [ngModel]="l.samediFin" (ngModelChange)="modifier($index, { samediFin: $event })" [disabled]="!peutEnregistrer()" />
+            </div>
+          }
+        </div>
+        @if (peutEnregistrer()) {
+          <button type="button" class="hf-retirer" (click)="retirer($index)" title="Retirer : l’agent reprend la rotation" aria-label="Retirer cet horaire fixe">
+            <app-lucide-icon [icon]="icons.trash" className="w-4 h-4" />
+          </button>
+        }
+      </div>
+    }
+
+    @if (peutEnregistrer()) {
+      <div class="hf-actions">
+        <button type="button" class="ky-btn-secondary" (click)="ajouter()" [disabled]="!resteDesAgents()">
+          <app-lucide-icon [icon]="icons.plus" className="w-4 h-4 inline" /> Ajouter un agent
+        </button>
+        <button type="button" class="ky-btn-primary" (click)="enregistrer()" [disabled]="occupe() || !modifie()">
+          <app-lucide-icon [icon]="icons.save" className="w-4 h-4 inline" />
+          {{ occupe() ? 'Enregistrement…' : 'Enregistrer les horaires fixes' }}
+        </button>
+      </div>
+    }
+  }
+  @if (erreur()) {
+    <p class="hf-message hf-message--erreur" role="alert">{{ erreur() }}</p>
+  }
+  @if (succes()) {
+    <p class="hf-message hf-message--ok" role="status">{{ succes() }}</p>
+  }
+</section>

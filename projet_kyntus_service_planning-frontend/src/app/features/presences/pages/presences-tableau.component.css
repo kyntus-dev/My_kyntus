@@ -186,3 +186,13 @@ button.pz-code:disabled { cursor: default; }
 
 /* v156 : agent sorti (compte désactivé compris) — visible jusqu'à sa sortie, hors paie ensuite. */
 .pz-badge--sortie { background: #b91c1c; }
+
+/* v213 : jour vide où la personne devait travailler. */
+.pz-code.pz-a-renseigner { background: var(--warning-bg); color: var(--warning); border: 1.5px solid var(--warning); font-weight: 800; }
+.pz-code.pz-a-renseigner .pz-vide { color: inherit; opacity: 1; }
+.pz-sans-motif ul { list-style: none; margin: 8px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 18px; max-height: 260px; overflow: auto; }
+.pz-sans-motif li { font-size: 0.8rem; }
+.pz-sans-motif li small { color: var(--text-muted); margin-right: 4px; }
+.pz-sm-jour { margin: 0 4px 2px 0; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--warning-border); background: var(--warning-bg); color: var(--warning); font-size: 0.74rem; font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums; }
+.pz-sm-jour:hover { border-color: var(--warning); }
+.pz-sm-jour:focus-visible { outline: 2px solid var(--ky-blue); outline-offset: 1px; }

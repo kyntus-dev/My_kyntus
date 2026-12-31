@@ -19,6 +19,27 @@
     <app-presences-historique-htel (modifie)="load()" />
   }
 
+  @if (nbJoursARenseigner(); as n) {
+    <!-- v213 : jours vides où la personne devait travailler ; le motif est saisi par un responsable, jamais rempli d'office. -->
+    <section class="ku-alert pz-sans-motif" role="alert">
+      <div>
+        <strong>{{ n }} jour(s) vide(s) sans motif · {{ aRenseigner().length }} personne(s)</strong>
+        <p>Ces personnes devaient travailler : ni pointage, ni motif. Cliquez sur une date pour saisir le motif.</p>
+        <ul>
+          @for (x of aRenseignerAffiches(); track x.agent.userId) {
+            <li><b>{{ x.agent.nom }}</b> <small>{{ x.agent.cellule ?? '—' }}</small>
+              @for (d of x.jours; track d) { <button type="button" class="pz-sm-jour" (click)="ouvrirJourVide(x.agent, d)">{{ jourCourt(d) }}</button> }
+            </li>
+          }
+        </ul>
+        @if (aRenseigner().length > 8) {
+          <button type="button" class="ku-btn ku-btn--ghost ku-btn--sm" (click)="toutVoirARenseigner.set(!toutVoirARenseigner())">
+            {{ toutVoirARenseigner() ? 'Réduire' : 'Voir les ' + aRenseigner().length + ' personnes' }}</button>
+        }
+      </div>
+    </section>
+  }
+
   <div class="ku-kpis">
     <div class="ku-kpi"><span class="ku-kpi-label">Agents</span><span class="ku-kpi-value">{{ synthese().agents }}</span>
       <span class="ku-kpi-sub">du {{ periode().du | date: 'dd/MM' }} au {{ periode().au | date: 'dd/MM/yyyy' }}</span></div>
@@ -104,6 +125,7 @@
       @if (sectionElements()) { <span class="pz-code pz-f-present"><i class="pz-evp-dot"></i>P</span> Élément de paie }
       <span class="pz-code pz-f-present pz-partiel">P</span> Absence partielle
       <span class="pz-code pz-f-present pz-manuel">P</span> Saisi par un responsable
+      <span class="pz-code pz-f-vide pz-a-renseigner">!</span> Jour vide : motif à saisir
       <span class="pz-code pz-leg-hors-contrat"></span> Hors contrat (avant l’entrée / après la sortie)
       <span class="pz-leg-formation">Ligne bleue : en formation</span>
     </div>
@@ -157,6 +179,7 @@
                               [class.pz-retard]="j.retardRetenuMinutes > 0"
                               [class.pz-manuel]="!j.auto"
                               [class.pz-manque]="j.manquePointage"
+                              [class.pz-a-renseigner]="j.motifManquant"
                               [class.pz-partiel]="j.absencePartielle"
                               [disabled]="verrouillee(a) || c.horsContrat"
                               [title]="a.modifiable === false ? 'Hors de votre périmètre : consultation seule. ' + c.titre : a.enFormation && !saisieFormation() ? 'En formation : saisie réservée à l’équipe formation. ' + c.titre : (verrouillee(a) && data()?.peutModifier && !a.enFormation ? 'Consultation seule (droit « Présences des superviseurs et référents › Modifier »). ' + c.titre : c.titre)"
@@ -178,6 +201,7 @@
         Les jours planifiés sans pointage sont comptés « ABS N » jusqu’à ce qu’un motif soit choisi. Un retard autorisé ne compte plus
         dans le cumul des retards. Tolérance : {{ data()?.toleranceMinutes }} minutes.
         Les jours fériés ne sont pas comptés dans « Abs. ».
+        Une case <b>!</b> est un jour vide où la personne devait travailler : motif à saisir.
         Une case <b>–</b> est un jour de repos : ni planning publié, ni pointage ; une case <b>?</b> signale un agent sans pointeuse reliée ;
         une case vide est un jour à venir ; une case grisée est hors contrat (avant la date d’entrée ou après la date de sortie).
         Cliquez sur une case pour saisir un motif.
@@ -275,7 +299,7 @@
                       <b>{{ el.titre }}</b>
                       @if (el.montant !== null) {
                         <span class="pz-evp-montant" [class.neg]="el.montant < 0" [class.pos]="el.montant > 0">
-                          {{ el.montant === 0 ? 'à valoriser' : (el.montant > 0 ? '+' : '') + el.montant + ' DH' }}
+                          {{ el.heures ? el.heures + ' h · ' : '' }}{{ el.montant === 0 ? 'à valoriser' : (el.montant > 0 ? '+' : '') + el.montant + ' DH' }}
                         </span>
                       }
                       @if (peutSupprimer(el)) {
@@ -313,6 +337,12 @@
               </label>
               @if (natureChoisie(e); as c) {
                 @if (c.genre === 'evp') {
+                  @if (avecHeures(c.valeur)) {
+                    <label class="ku-field"><span>Nombre d’heures{{ estHeuresSupp(c.valeur) ? '' : ' (facultatif)' }}</span>
+                      <input class="ku-input" type="number" min="0" max="24" step="0.25" placeholder="Ex. 2 ou 1,5"
+                             [ngModel]="e.evpHeures" (ngModelChange)="patch({ evpHeures: $event })" />
+                    </label>
+                  }
                   <div class="ku-field"><span>Montant</span>
                     <div class="pz-evp-montant-saisie">
                       <div class="ku-seg">

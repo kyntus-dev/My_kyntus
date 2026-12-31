@@ -112,7 +112,8 @@ public static class PlatformAccessCatalog
         S("admin.access", "Accès par rôle", "Administration", View: Admin, Configure: Admin),
         // v60.2 : « Accès par compte » devient une rubrique à part (elle suivait « Accès par rôle »).
         // Pour les rôles autres qu'un administrateur restreint, « Accès par rôle » continue de l'ouvrir.
-        S("admin.comptes", "Accès par compte", "Administration", View: Admin, Configure: Admin),
+        // v190 — Admin et RH règlent les droits par compte ; « Accès par rôle » et « Rôles » : Super Admin.
+        S("admin.comptes", "Accès par compte", "Administration", View: AdminRh, Configure: AdminRh),
         // v35 : gestion des rôles (création, suppression) — l'API est réservée à l'Admin.
         S("admin.roles", "Rôles (création, suppression)", "Administration", View: Admin, Act: Admin),
         S("admin.users", "Utilisateurs", "Administration", View: AdminRh, Act: AdminRh),
@@ -209,6 +210,8 @@ public static class PlatformAccessCatalog
         S("conges.planning-modification", "Absences du planning — modifier / supprimer", "Congés", View: AdminRh, Act: AdminRh),
         // v64.2 : modifier les dates d'une demande de congé (en attente ou validée) depuis l'historique.
         S("conges.modification", "Modifier les demandes de congé", "Congés", View: AdminRh, Act: AdminRh),
+        // v199 : nouvelle date de début dans le passé (en plus de « Modifier les demandes de congé »).
+        S("conges.modification-passe", "Modifier un congé à une date passée", "Congés", View: AdminRh, Act: AdminRh),
 
         S("documentation.module", "Module Documentation (accès au menu)", "Documentation", View: Self),
         // v48 : Process Bytel — tout le monde consulte (selon la visibilité du document) ;
@@ -344,7 +347,9 @@ public static class PlatformAccessCatalog
          // Configurer pour l'Admin, les RH et les RP).
          "planning-encadrement",
          // v152 : Planning Facturation et Guides de l'application (droits par défaut = comportement actuel).
-         "planning.facturation", "aide.guides"];
+         "planning.facturation", "aide.guides",
+         // v199 : Admin / RH par défaut.
+         "conges.modification-passe"];
 
     /// <summary>
     /// v67 — Rubriques retirées du catalogue : leurs lignes (« Accès par rôle », « Accès par compte »,

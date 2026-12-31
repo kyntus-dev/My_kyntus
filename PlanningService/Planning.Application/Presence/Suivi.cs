@@ -61,9 +61,11 @@ public sealed record AvertissementDto(
 public sealed record AvertissementRequest(int UserId, DateOnly Date, string Type, string Commentaire, string? Code = null);
 
 public sealed record EvpDto(
-    long Id, int UserId, string Agent, DateOnly Date, string Type, decimal Montant, string Commentaire, string? Auteur, DateTime CreatedAt);
+    long Id, int UserId, string Agent, DateOnly Date, string Type, decimal Montant, string Commentaire, string? Auteur, DateTime CreatedAt,
+    // v214 : nombre d'heures saisi ; null pour les anciennes saisies.
+    decimal? Heures = null);
 
-public sealed record EvpRequest(int UserId, DateOnly Date, string Type, decimal Montant, string Commentaire);
+public sealed record EvpRequest(int UserId, DateOnly Date, string Type, decimal Montant, string Commentaire, decimal? Heures = null);
 
 /// <summary>v31 : catégories des types ajoutés à la main.</summary>
 public static class CategoriesType

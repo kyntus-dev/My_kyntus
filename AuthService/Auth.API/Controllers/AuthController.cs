@@ -45,7 +45,7 @@ public class AuthController : ControllerBase
         StatusCode(StatusCodes.Status403Forbidden, new
         {
             code = "SUPER_ADMIN_PROTECTED",
-            message = "Compte Super Admin : seul le Super Admin peut le modifier, le désactiver ou le supprimer.",
+            message = "Compte protégé : action impossible.",
         });
 
     private static async Task<bool> CibleSuperAdminAsync(
@@ -184,10 +184,16 @@ public class AuthController : ControllerBase
 
     [HttpGet("audit/access")]
     [Authorize(Roles = "Admin,Audit")]
-    public async Task<IActionResult> AccessAudit([FromQuery] int take = 200, CancellationToken ct = default)
+    public async Task<IActionResult> AccessAudit(
+        [FromServices] IUserRepository users, [FromQuery] int take = 200, CancellationToken ct = default)
     {
-        var rows = await _mediator.Send(new GetAccessAuditQuery(take), ct);
-        return Ok(rows);
+        // v191 — Super Admin invisible : ses lignes ne sont montrées qu'à lui-même.
+        if (Kyntus.Iam.KyntusAdminClaims.IsSuperAdmin(User))
+            return Ok(await _mediator.Send(new GetAccessAuditQuery(take), ct));
+        var supers = (await users.GetAllAsync(ct)).Where(u => u.IsSuperAdmin).ToList();
+        var rows = await _mediator.Send(new GetAccessAuditQuery(supers.Count == 0 ? take : take + 500), ct);
+        return Ok(AccessAuditVisibilite.SansSuperAdmins(
+            rows, supers.Select(u => u.Id).ToList(), supers.Select(u => u.Email).ToList(), take));
     }
 
     [HttpPost("logout")]

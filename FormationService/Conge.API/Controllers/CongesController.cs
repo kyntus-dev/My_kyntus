@@ -66,7 +66,19 @@ public class CongesController : ControllerBase
 
         var employeId = access.CanonicalId;
         var id = await _mediator.Send(command with { EmployeId = employeId }, ct);
-        return CreatedAtAction(nameof(GetDemandesByEmploye), new { employeId }, new { id });
+
+        // v197 — Exception « valide lui-même ses congés » : sa propre demande est validée dès l'envoi (pas d'attente).
+        var auto = false;
+        if (RequireActorId() is Guid acteur)
+        {
+            try { auto = await ValiderSaPropreDemandeAsync(id, acteur, "Validé directement (exception : valide lui-même ses congés).", ct) is not null; }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+            {
+                // La demande reste en attente : elle se valide comme avant dans « Valider les congés ».
+                HttpContext.RequestServices.GetService<ILogger<CongesController>>()?.LogWarning(ex, "v197 : validation directe de la demande {Id} impossible.", id);
+            }
+        }
+        return CreatedAtAction(nameof(GetDemandesByEmploye), new { employeId }, new { id, valideeDirectement = auto });
     }
 
     /// <summary>GET /api/conges/employe/{employeId} — Consulter ses congés</summary>
@@ -107,7 +119,10 @@ public class CongesController : ControllerBase
         }
 
         // v166 : Admin → toutes les demandes ; RH → file RH ; sinon le périmètre du responsable (rôle lu dans le jeton).
-        var result = await _mediator.Send(new GetDemandesByManagerQuery(managerId, ToutVoir: IsAdmin(), EstRh: IsRh()), ct);
+        // v191 : « Valider les congés › Valider » au périmètre « Toute l'entreprise » (hors RH, qui garde sa file) :
+        // toutes les demandes, comme l'Admin.
+        var toutVoir = IsAdmin() || (!IsRh() && await ValideToutesLesDemandesAsync(ct));
+        var result = await _mediator.Send(new GetDemandesByManagerQuery(managerId, ToutVoir: toutVoir, EstRh: IsRh()), ct);
         return Ok(result);
     }
 
@@ -117,7 +132,7 @@ public class CongesController : ControllerBase
     /// d'après l'organisation RH ; RH et Admin voient toute l'entreprise.
     /// </summary>
     [HttpGet("equipe")]
-    public async Task<IActionResult> GetCongesEquipe([FromQuery] int? annee, CancellationToken ct)
+    public async Task<IActionResult> GetCongesEquipe([FromQuery] int? annee, CancellationToken ct, [FromQuery] bool validation = false)
     {
         var actorId = RequireActorId();
         if (actorId is null)
@@ -125,6 +140,10 @@ public class CongesController : ControllerBase
         var year = annee is >= 2000 and <= 2100 ? annee.Value : DateTime.UtcNow.Year;
 
         if (IsPrivilegedHrOrAdmin())
+            return Ok(await _mediator.Send(new GetCongesEquipeQuery(year, null, "Toute l'entreprise"), ct));
+        // v191 : « Congés de l'équipe » au périmètre « Toute l'entreprise » (rôle ou compte) : tout le monde.
+        // v215 : appelée par « Valider les congés », la liste suit le périmètre de la validation.
+        if (validation ? await ValideToutesLesDemandesAsync(ct) : await PorteeEntrepriseAsync("conges.equipe.View", ct))
             return Ok(await _mediator.Send(new GetCongesEquipeQuery(year, null, "Toute l'entreprise"), ct));
 
         var role = User.GetAuthRole();
@@ -145,7 +164,9 @@ public class CongesController : ControllerBase
         IReadOnlyList<Guid> team;
         try
         {
-            team = await _rebac.GetManagedEmployeeIdsAsync(employeeId, ct);
+            team = validation
+                ? await _rebac.GetManagedEmployeeIdsCongesAsync(employeeId, ct)
+                : await _rebac.GetManagedEmployeeIdsAsync(employeeId, ct);
         }
         catch
         {
@@ -233,9 +254,11 @@ public class CongesController : ControllerBase
 
     /// <summary>GET /api/conges/rh/pending-count — Demandes RH en attente (dashboard)</summary>
     [HttpGet("rh/pending-count")]
-    [Authorize(Roles = "Admin,RH")]
     public async Task<IActionResult> GetPendingRhCount(CancellationToken ct)
     {
+        // v191 : comme l'étape RH (Admin, RH ou validation à « Toute l'entreprise »).
+        if (!await PeutEtapeRhAsync(ct))
+            return Forbid();
         var count = await _mediator.Send(new GetPendingCongesRhCountQuery(), ct);
         return Ok(new { count });
     }
@@ -324,6 +347,54 @@ public class CongesController : ControllerBase
         CancellationToken ct)
         => Ok(await _mediator.Send(new GetPeriodesInterditesQuery(
             scopeKind, scopeId, employeId, departmentId, poleId, celluleId, serviceId), ct));
+
+    // ── v194 : exceptions aux règles par collaborateur ─────────────────────────
+
+    /// <summary>GET /api/conges/config/exceptions — Collaborateurs en exception (périodes, quota, auto-validation).</summary>
+    [HttpGet("config/exceptions")]
+    [Authorize(Roles = "Admin,RH")]
+    public async Task<IActionResult> GetExceptions([FromServices] IExceptionCongeRepository exceptions, CancellationToken ct)
+    {
+        var lignes = new List<ExceptionCongeDto>();
+        foreach (var e in await exceptions.GetAllAsync(ct))
+        {
+            var emp = await _employeRepo.GetByEmployeIdAsync(e.EmployeId, ct);
+            lignes.Add(new ExceptionCongeDto(e.EmployeId, emp?.NomComplet, emp?.Email,
+                e.SansPeriodesInterdites, e.SansQuota, e.ValideSesConges, e.Motif, e.UpdatedAt));
+        }
+        return Ok(lignes.OrderBy(l => l.Nom ?? l.Email ?? ""));
+    }
+
+    /// <summary>PUT /api/conges/config/exceptions/{employeId} — Règle l'exception (aucune case : supprimée).</summary>
+    [HttpPut("config/exceptions/{employeId:guid}")]
+    [Authorize(Roles = "Admin,RH")]
+    public async Task<IActionResult> PutException(
+        Guid employeId,
+        [FromBody] ExceptionCongeRequest body,
+        [FromServices] IExceptionCongeRepository exceptions,
+        [FromServices] IUnitOfWork unitOfWork,
+        CancellationToken ct)
+    {
+        // Identifiant du compte et fiche congés peuvent différer : la fiche est retrouvée aussi par l'adresse.
+        var fiche = await _employeRepo.GetByEmployeIdOrEmailAsync(employeId, body.Email, ct);
+        if (fiche is null)
+            return NotFound(new { message = "Collaborateur introuvable dans les congés." });
+        employeId = fiche.EmployeId;
+        var ligne = await exceptions.GetAsync(employeId, ct);
+        var nouvelle = ligne is null;
+        ligne ??= Conge.Domain.Entities.ExceptionCongeEmploye.Creer(employeId);
+        ligne.Definir(body.SansPeriodesInterdites, body.SansQuota, body.ValideSesConges, body.Motif, RequireActorId());
+        if (ligne.Vide)
+        {
+            if (!nouvelle) exceptions.Remove(ligne);
+        }
+        else if (nouvelle)
+        {
+            await exceptions.AddAsync(ligne, ct);
+        }
+        await unitOfWork.SaveChangesAsync(ct);
+        return NoContent();
+    }
 
     [HttpGet("config/periodes-interdites/scopes")]
     public async Task<IActionResult> GetPeriodesInterditesScopes(CancellationToken ct)
@@ -434,6 +505,10 @@ public class CongesController : ControllerBase
         if (actorId is null)
             return Unauthorized(new { message = "Sujet JWT manquant." });
 
+        // v194 — Collaborateur qui valide lui-même ses congés (exception réglée dans Congés › Paramètres).
+        if (await ValiderSaPropreDemandeAsync(id, actorId.Value, request?.Commentaire, ct) is { } auto)
+            return auto;
+
         var iam = await EnsureLeaveValidationIamAsync(ct);
         if (iam is not null)
             return iam;
@@ -458,7 +533,7 @@ public class CongesController : ControllerBase
 
     /// <summary>PUT /api/conges/{id}/valider-rh</summary>
     [HttpPut("{id:guid}/valider-rh")]
-    [Authorize(Roles = "Admin,RH")]
+    // v191 : plus de liste de rôles figée — Admin, RH ou « Valider les congés › Valider » à « Toute l'entreprise ».
     public async Task<IActionResult> ValiderRh(
         Guid id,
         [FromBody] ValiderCongeRequest? request,
@@ -468,9 +543,15 @@ public class CongesController : ControllerBase
         if (actorId is null)
             return Unauthorized(new { message = "Sujet JWT manquant." });
 
+        // v194 — Collaborateur qui valide lui-même ses congés (exception réglée dans Congés › Paramètres).
+        if (await ValiderSaPropreDemandeAsync(id, actorId.Value, request?.Commentaire, ct) is { } auto)
+            return auto;
+
         var iam = await EnsureLeaveValidationIamAsync(ct);
         if (iam is not null)
             return iam;
+        if (!await PeutEtapeRhAsync(ct))
+            return Forbid();
 
         if (!IsAdmin())
         {
@@ -496,6 +577,10 @@ public class CongesController : ControllerBase
         if (actorId is null)
             return Unauthorized(new { message = "Sujet JWT manquant." });
 
+        // v194 — Collaborateur qui valide lui-même ses congés (exception réglée dans Congés › Paramètres).
+        if (await ValiderSaPropreDemandeAsync(id, actorId.Value, request?.Commentaire, ct) is { } auto)
+            return auto;
+
         var iam = await EnsureLeaveValidationIamAsync(ct);
         if (iam is not null)
             return iam;
@@ -517,7 +602,7 @@ public class CongesController : ControllerBase
                     return forbidden;
             }
         }
-        else if (demande.Statut == StatutDemande.EnAttenteRh && !IsPrivilegedHrOrAdmin())
+        else if (demande.Statut == StatutDemande.EnAttenteRh && !await PeutEtapeRhAsync(ct))
         {
             return Forbid();
         }
@@ -611,6 +696,15 @@ public class CongesController : ControllerBase
                 message = "Cette demande ne fait pas partie de votre périmètre.",
             });
 
+        // v199 — Nouveau début dans le passé : droit « Modifier un congé à une date passée », dans son périmètre.
+        var debutPasse = false;
+        if (request.DateDebut.Date < DateTime.UtcNow.Date)
+        {
+            var passe = await PerimetreCongesAsync("conges.modification-passe.Act", ct);
+            debutPasse = passe.Error is null
+                && (passe.EmployeIds is null || passe.EmployeIds.Contains(demande.EmployeId));
+        }
+
         var result = await _mediator.Send(new ModifierCongeCommand(
             id,
             request.DateDebut,
@@ -619,7 +713,8 @@ public class CongesController : ControllerBase
             actorId.Value,
             User.GetAuthRole(),
             User.GetEmail(),
-            KyntusAdminClaims.IsSuperAdmin(User)), ct);
+            KyntusAdminClaims.IsSuperAdmin(User),
+            debutPasse), ct);
         return Ok(result);
     }
 
@@ -683,7 +778,48 @@ public class CongesController : ControllerBase
             employeId = access.CanonicalId;
         }
 
+        // v198 — Exception « valide lui-même ses congés » : il annule aussi son congé déjà validé (non terminé).
+        if (await AnnulerSonCongeValideAsync(id, actorId.Value, ct) is { } annule)
+            return annule;
+
         await _mediator.Send(new AnnulerCongeCommand(id, employeId), ct);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// v198 — GET /api/conges/mon-exception : le compte connecté valide-t-il lui-même ses congés ?
+    /// (l'écran « Mes congés » propose alors « Annuler » aussi sur ses congés validés).
+    /// </summary>
+    [HttpGet("mon-exception")]
+    public async Task<IActionResult> MonException(CancellationToken ct)
+    {
+        var actorId = RequireActorId();
+        var exceptions = HttpContext.RequestServices.GetService<IExceptionCongeRepository>();
+        if (actorId is null || exceptions is null) return Ok(new { valideSesConges = false });
+        var snap = await _employeRepo.GetByEmployeIdOrEmailAsync(actorId.Value, User.GetEmail(), ct);
+        var e = await exceptions.GetAsync(snap?.EmployeId ?? actorId.Value, ct);
+        return Ok(new { valideSesConges = e?.ValideSesConges == true });
+    }
+
+    /// <summary>
+    /// v198 — Son propre congé validé (ou suspendu), pas encore terminé, avec l'exception « valide lui-même ses
+    /// congés » : annulé comme le ferait un responsable (solde rendu, planning mis à jour). Sinon null.
+    /// </summary>
+    private async Task<IActionResult?> AnnulerSonCongeValideAsync(Guid demandeId, Guid actorId, CancellationToken ct)
+    {
+        var exceptions = HttpContext.RequestServices.GetService<IExceptionCongeRepository>();
+        if (exceptions is null) return null;
+        var demande = await _demandeRepo.GetByIdAsync(demandeId, ct);
+        if (demande is null || demande.Statut is not (StatutDemande.Validee or StatutDemande.Suspendue)) return null;
+        var actorSnap = await _employeRepo.GetByEmployeIdOrEmailAsync(actorId, User.GetEmail(), ct);
+        if (!FileValidation.EstSaPropreDemande(demande.EmployeId, actorId, actorSnap?.EmployeId)) return null;
+        if ((await exceptions.GetAsync(demande.EmployeId, ct))?.ValideSesConges != true) return null;
+        if (demande.DateFin.Date < DateTime.Today)
+            return BadRequest(new { message = "Ce congé est terminé : il ne peut plus être annulé." });
+
+        await _mediator.Send(new ChangerStatutCongeCommand(
+            demandeId, StatutDemande.Annulee, "Annulé par l'intéressé.", actorSnap?.EmployeId ?? demande.EmployeId,
+            User.GetAuthRole(), User.GetEmail(), KyntusAdminClaims.IsSuperAdmin(User)), ct);
         return NoContent();
     }
 
@@ -734,6 +870,34 @@ public class CongesController : ControllerBase
 
     private async Task<bool> DroitAccordeAsync(string action, CancellationToken ct) =>
         (await _policy.EvaluateAsync(new PolicyRequest(RequireActorId() ?? Guid.Empty, User.GetAuthRole() ?? "", action, "platform"), ct)).Allowed;
+
+    /// <summary>
+    /// v191 — Droit accordé au périmètre « Toute l'entreprise » (rôle ou compte) : il vaut pour n'importe quel
+    /// collaborateur (un identifiant quelconque n'est couvert que par ce périmètre). Admin et RH l'ont par défaut.
+    /// </summary>
+    private async Task<bool> PorteeEntrepriseAsync(string action, CancellationToken ct) =>
+        (await _policy.EvaluateAsync(new PolicyRequest(
+            RequireActorId() ?? Guid.Empty, User.GetAuthRole() ?? "", action, "employee", Guid.NewGuid().ToString()), ct)).Allowed;
+
+    /// <summary>
+    /// v191 — Étape RH du circuit (demandes « en attente RH ») : Admin, RH, ou « Valider les congés › Valider » au
+    /// périmètre « Toute l'entreprise » (par défaut : Admin et RH seulement, rien ne change à l'installation).
+    /// </summary>
+    private async Task<bool> PeutEtapeRhAsync(CancellationToken ct) =>
+        IsPrivilegedHrOrAdmin() || await ValideToutesLesDemandesAsync(ct);
+
+    /// <summary>
+    /// v215 — « Valider les congés » au périmètre « Toute l'entreprise » : jamais pour un chef de projet, un superviseur
+    /// ou un référent technique, limités à leur contrat ou à leurs pôles et cellules, même si le droit est réglé plus large.
+    /// </summary>
+    private async Task<bool> ValideToutesLesDemandesAsync(CancellationToken ct)
+    {
+        var role = User.GetAuthRole();
+        if (KyntusRoleNames.IsChefDeProjet(role) || KyntusRoleNames.IsSuperviseur(role)
+            || KyntusRoleNames.IsSupportManager(role) || KyntusRoleNames.IsReferentTechnique(role))
+            return false;
+        return await PorteeEntrepriseAsync("conges.validation.Validate", ct);
+    }
 
     private async Task<IActionResult?> EnsureLeaveValidationIamAsync(CancellationToken ct)
     {
@@ -846,6 +1010,30 @@ public class CongesController : ControllerBase
     /// v166 — Personne ne valide sa propre demande (l'Annuaire autorise « agir sur soi-même ») ; l'Admin seul le peut.
     /// L'identité du jeton et celle de l'annuaire ne sont pas toujours le même Guid : les deux sont comparées.
     /// </summary>
+    /// <summary>
+    /// v194 — Si l'acteur valide sa propre demande et qu'il a l'exception « valide lui-même ses congés », la
+    /// demande est validée (décision finale, sans étape RH) ; sinon null et le contrôle habituel s'applique.
+    /// </summary>
+    private async Task<IActionResult?> ValiderSaPropreDemandeAsync(Guid demandeId, Guid actorId, string? commentaire, CancellationToken ct)
+    {
+        var exceptions = HttpContext.RequestServices.GetService<IExceptionCongeRepository>();
+        if (exceptions is null) return null;
+        var demande = await _demandeRepo.GetByIdAsync(demandeId, ct);
+        if (demande is null) return null;
+        var actorSnap = await _employeRepo.GetByEmployeIdOrEmailAsync(actorId, User.GetEmail(), ct);
+        if (!FileValidation.EstSaPropreDemande(demande.EmployeId, actorId, actorSnap?.EmployeId)) return null;
+        if ((await exceptions.GetAsync(demande.EmployeId, ct))?.ValideSesConges != true) return null;
+
+        var acteur = actorSnap?.EmployeId ?? demande.EmployeId;
+        if (demande.Statut == StatutDemande.EnAttente)
+            await _mediator.Send(new ValiderCongeSuperviseurCommand(demandeId, acteur, commentaire, SansEtapeRh: true), ct);
+        else if (demande.Statut == StatutDemande.EnAttenteRh)
+            await _mediator.Send(new ValiderCongeRhCommand(demandeId, acteur, commentaire), ct);
+        else
+            return null; // déjà décidée : message habituel
+        return NoContent();
+    }
+
     private async Task<IActionResult?> RefuserSaPropreDemandeAsync(Guid demandeId, Guid actorId, CancellationToken ct)
     {
         var demande = await _demandeRepo.GetByIdAsync(demandeId, ct);
@@ -873,14 +1061,26 @@ public class CongesController : ControllerBase
         if (demande is null)
             return NotFound();
 
+        // v191 — Validation accordée au périmètre « Toute l'entreprise » : toute demande.
+        if (await ValideToutesLesDemandesAsync(ct))
+            return null;
+
         if (_rebac is null)
             return Forbid();
 
         try
         {
-            var allowed = await _rebac.CanActOnAsync(actorId, demande.EmployeId, ct);
-            if (!allowed)
-                return Forbid();
+            // v215 : même périmètre que la file affichée (l'identité du jeton et celle de l'annuaire peuvent différer).
+            var actorSnap = await _employeRepo.GetByEmployeIdOrEmailAsync(actorId, User.GetEmail(), ct);
+            var employeeId = actorSnap?.EmployeId ?? actorId;
+            var perimetre = (await _rebac.GetManagedEmployeeIdsCongesAsync(employeeId, ct)).ToHashSet();
+            if (employeeId != actorId && !perimetre.Contains(demande.EmployeId))
+                perimetre.UnionWith(await _rebac.GetManagedEmployeeIdsCongesAsync(actorId, ct));
+            if (!perimetre.Contains(demande.EmployeId))
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = "Cette demande n'est pas dans votre périmètre (votre contrat, ou vos pôles et cellules).",
+                });
         }
         catch
         {
@@ -900,6 +1100,13 @@ public record ModifierCongeRequest(DateTime DateDebut, DateTime? DateFin, string
 
 /// <summary>v111 — nouveau statut d'un congé validé ou suspendu.</summary>
 public record ChangerStatutCongeRequest(StatutDemande Statut, string? Commentaire);
+/// <summary>v194 — Exception aux règles de congés d'un collaborateur.</summary>
+public record ExceptionCongeRequest(bool SansPeriodesInterdites, bool SansQuota, bool ValideSesConges, string? Motif, string? Email = null);
+
+public record ExceptionCongeDto(
+    Guid EmployeId, string? Nom, string? Email,
+    bool SansPeriodesInterdites, bool SansQuota, bool ValideSesConges, string? Motif, DateTime UpdatedAt);
+
 public record UpdatePeriodesInterditesRequest(
     IReadOnlyList<int>? Mois,
     Guid? UpdatedBy = null,

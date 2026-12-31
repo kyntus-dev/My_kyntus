@@ -3,6 +3,15 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import type { PaieValidationDto, PresenceAgentDto, PresenceGrilleDto, PresenceSaisieRequest } from '../models/presence.models';
 
+/** v202 — Date d'intégration en production : automatique (case « En formation » décochée) et saisie à la main. */
+export interface IntegrationProductionDto {
+  enFormation: boolean;
+  aEteEnFormation: boolean;
+  dateAutomatique: string | null;
+  dateSaisie: string | null;
+  dateEntree: string | null;
+}
+
 /** Tableau des présences : lecture du périmètre et saisies des responsables. */
 @Injectable({ providedIn: 'root' })
 export class PresenceService {
@@ -19,6 +28,16 @@ export class PresenceService {
   /** Enregistre une journée (ou une période) et renvoie la ligne de l'agent recalculée. */
   saisir(body: PresenceSaisieRequest, du: string, au: string): Observable<PresenceAgentDto> {
     return this.http.put<PresenceAgentDto>(`${this.base}/jour`, body, { params: new HttpParams().set('du', du).set('au', au) });
+  }
+
+  /** v202 — Date d'intégration en production d'un agent (Admin / RH). */
+  integration(guid: string): Observable<IntegrationProductionDto> {
+    return this.http.get<IntegrationProductionDto>(`${this.base}/integration/${guid}`);
+  }
+
+  /** v202 — Saisit la date d'intégration en production ; null : retour à la date automatique. */
+  definirIntegration(guid: string, date: string | null): Observable<IntegrationProductionDto> {
+    return this.http.put<IntegrationProductionDto>(`${this.base}/integration/${guid}`, { date });
   }
 
   // v58 — Validation du tableau de paie : lecture ouverte, écriture réservée au RH (le serveur

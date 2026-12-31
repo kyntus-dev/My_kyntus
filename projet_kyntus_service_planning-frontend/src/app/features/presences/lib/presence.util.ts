@@ -72,6 +72,10 @@ export function raisonCaseVide(
   if (jour.statut === STATUT_HORS_CONTRAT) {
     return { marque: '', raison: "Hors contrat : avant la date d'entrée ou après la date de sortie. Aucune présence ni absence." };
   }
+  // v213 : la personne devait travailler, rien n'a été pointé ni saisi.
+  if (jour.motifManquant) {
+    return { marque: '!', raison: 'Jour vide : la personne devait travailler. Aucun pointage ni motif : cliquez pour saisir le motif.' };
+  }
   if (jour.statut === 'AVenir') return { marque: '', raison: 'Jour à venir.' };
   if (jour.statut === 'EnCours') return { marque: '', raison: 'Journée en cours.' };
   if (jour.statut === 'SansPlanning') {
@@ -225,9 +229,13 @@ export function correspondFormation(choix: FiltresPresence['formation'], a: Pres
   return !!a.enFormation && normaliserTypeFormation(a.typeFormation) === choix;
 }
 
-/** Un agent « à traiter » : absence non qualifiée, retard non autorisé ou pointage manquant. */
+/** v213 — Jours passés où la personne devait travailler, restés vides (calcul serveur) : motif à saisir. */
+export const joursSansMotif = (a: Pick<PresenceAgentDto, 'jours'>): string[] =>
+  a.jours.filter((j) => j.motifManquant).map((j) => j.jour.slice(0, 10));
+
+/** Un agent « à traiter » : jour vide sans motif, absence non qualifiée, retard non autorisé ou pointage manquant. */
 export function aTraiter(a: PresenceAgentDto): boolean {
-  return a.totaux.absencesNonQualifiees > 0 || a.totaux.retardRetenuMinutes > 0 || a.totaux.manquesPointage > 0;
+  return joursSansMotif(a).length > 0 || a.totaux.absencesNonQualifiees > 0 || a.totaux.retardRetenuMinutes > 0 || a.totaux.manquesPointage > 0;
 }
 
 export function filtrerAgents(

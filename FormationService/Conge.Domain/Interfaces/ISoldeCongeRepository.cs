@@ -18,8 +18,12 @@ public interface ISoldeCongeRepository
         Task.FromResult<CompteurCongesEtat?>(null);
 }
 
-/// <summary>v105 — État du compteur cumulé : départ, mois acquis, jours acquis, pris et restants.</summary>
-public sealed record CompteurCongesEtat(DateOnly Depart, int Mois, double Acquis, double Pris)
+/// <summary>
+/// v105 — État du compteur cumulé : départ, mois acquis, jours acquis, pris et restants.
+/// v186 — <see cref="AvantDepart"/> : jours pris dans l'année du départ mais AVANT la date de départ (période
+/// soldée) : ils ne sont plus retirés du compteur (déjà exclus de <see cref="Pris"/>).
+/// </summary>
+public sealed record CompteurCongesEtat(DateOnly Depart, int Mois, double Acquis, double Pris, double AvantDepart = 0)
 {
     public double Restant => Math.Round(Acquis - Pris, 2);
 }

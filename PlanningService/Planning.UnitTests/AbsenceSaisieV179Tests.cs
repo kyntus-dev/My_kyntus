@@ -21,7 +21,6 @@ public class AbsenceSaisieV179Tests
     [InlineData("ABS N")]
     public void Ignore_le_week_end_non_planifie_et_les_feries(string code)
     {
-        Assert.True(PresenceRegles.AbsenceHorsDecompte(code, Samedi, jourPlanifie: false, pointe: false));
         Assert.True(PresenceRegles.AbsenceHorsDecompte(code, Dimanche, jourPlanifie: false, pointe: false));
         Assert.True(PresenceRegles.AbsenceHorsDecompte(code, Ferie, jourPlanifie: true, pointe: false));
     }
@@ -41,5 +40,23 @@ public class AbsenceSaisieV179Tests
         Assert.False(PresenceRegles.AbsenceHorsDecompte("FOR", Samedi, jourPlanifie: false, pointe: false));
         Assert.False(PresenceRegles.AbsenceHorsDecompte(null, Samedi, jourPlanifie: false, pointe: false));
         Assert.False(PresenceRegles.AbsenceHorsDecompte("AM", Samedi, jourPlanifie: false, pointe: true));
+    }
+
+    /// <summary>v205 — Le motif d'absence non payée saisi un samedi par le responsable est gardé, planifié ou non.</summary>
+    [Theory]
+    [InlineData("AM", false)]
+    [InlineData("ABS", false)]
+    [InlineData("ABS N", false)]
+    [InlineData("CSS", false)]
+    [InlineData("MAT", false)]
+    [InlineData("AR", false)]
+    [InlineData("CP", true)]
+    [InlineData("AT", true)]
+    [InlineData("DF", true)]
+    public void V205_samedi_non_planifie(string code, bool ignore)
+    {
+        Assert.Equal(ignore, PresenceRegles.AbsenceHorsDecompte(code, Samedi, jourPlanifie: false, pointe: false));
+        // Samedi férié (15/08/2026) : toujours ignoré.
+        Assert.True(PresenceRegles.AbsenceHorsDecompte(code, new DateOnly(2026, 8, 15), jourPlanifie: false, pointe: false));
     }
 }

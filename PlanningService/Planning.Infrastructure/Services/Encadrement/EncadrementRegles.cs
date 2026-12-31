@@ -42,6 +42,40 @@ public static class EncadrementRegles
     };
 
     /// <summary>
+    /// v211 — Activité d'une personne quand aucune n'est choisie dans « Membres » : « Superviseurs » pour un superviseur
+    /// si cette activité existe, sinon celle dont le nom, ou une partie (« Tickets qualité »), se retrouve dans sa
+    /// cellule ; la correspondance la plus précise d'abord. Null si rien ne correspond. Rien n'est enregistré.
+    /// </summary>
+    public static string? ActiviteDeduite(string? role, string? cellule, IEnumerable<string> activites)
+    {
+        var liste = activites.ToList();
+        if (Cle(role) is "superviseur" or "manager" && liste.FirstOrDefault(a => Mots(a).StartsWith("superviseur", StringComparison.Ordinal)) is { } sup)
+            return sup;
+        var c = Mots(cellule);
+        if (c.Length < 5) return null;
+        return liste
+            .Select(a => (Activite: a, Score: Mots(a) == c ? int.MaxValue : a.Split('(', ')', '&', '+', '/').Select(Mots)
+                .Where(p => p.Length >= 5 && (c.Contains(p, StringComparison.Ordinal) || p.Contains(c, StringComparison.Ordinal)))
+                .Select(p => Math.Min(p.Length, c.Length)).DefaultIfEmpty(0).Max()))
+            .Where(x => x.Score > 0)
+            .OrderByDescending(x => x.Score)
+            .Select(x => x.Activite)
+            .FirstOrDefault();
+    }
+
+    /// <summary>Texte sans accents ni ponctuation, en minuscules, mots séparés par une espace.</summary>
+    private static string Mots(string? texte)
+    {
+        var sb = new StringBuilder();
+        foreach (var c in (texte ?? string.Empty).Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
+            sb.Append(char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ');
+        }
+        return string.Join(' ', sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>
     /// v101 — Horaire principal d'une personne dans la semaine : celui qu'elle tient le plus souvent du
     /// lundi au vendredi (à égalité, le premier dans la semaine). Null si elle n'a travaillé sur aucun horaire.
     /// </summary>
@@ -78,7 +112,8 @@ public static class EncadrementRegles
     /// </summary>
     public static Bilan Controler(DateOnly lundi, IReadOnlyList<G.Horaire> horaires, IReadOnlyList<G.Case> cases)
     {
-        var (ouverture, fin) = G.Extremes(horaires);
+        // v204 : une ouverture et une fin de service par activité.
+        var (ouvertures, fins) = G.ExtremesParActivite(horaires);
         var alertes = new List<G.Alerte>();
         foreach (var jour in G.Jours(lundi))
         {
@@ -91,11 +126,10 @@ public static class EncadrementRegles
                 if (effectif < min) alertes.Add(new G.Alerte(jour, h.Id, min, effectif));
             }
         }
-        Dictionary<int, int> Compte(int? id) => id is null
-            ? new Dictionary<int, int>()
-            : cases.Where(c => c.HoraireId == id && c.Statut == EncadrementStatuts.Travail)
+        Dictionary<int, int> Compte(HashSet<int> ids) =>
+            cases.Where(c => c.HoraireId is int h && ids.Contains(h) && c.Statut == EncadrementStatuts.Travail)
                 .GroupBy(c => c.UserId).ToDictionary(g => g.Key, g => g.Count());
-        return new Bilan(alertes, Compte(ouverture), Compte(fin));
+        return new Bilan(alertes, Compte(ouvertures), Compte(fins));
     }
 
     /// <summary>Lundi de la semaine d'un jour.</summary>

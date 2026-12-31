@@ -39,6 +39,7 @@ public class AppDbContext : DbContext
     public DbSet<PlanningAutoGenerateSettings> PlanningAutoGenerateSettings { get; set; } = null!;
     public DbSet<PlanningChangeRequest> PlanningChangeRequests { get; set; } = null!;
     public DbSet<PlanningExceptionalRequest> PlanningExceptionalRequests { get; set; } = null!;
+    public DbSet<AgentHoraireFixe> AgentsHorairesFixes { get; set; } = null!;
     public DbSet<PlanningReinforcementRequest> PlanningReinforcementRequests { get; set; } = null!;
     public DbSet<PlanningReinforcementVolunteer> PlanningReinforcementVolunteers { get; set; } = null!;
     public DbSet<Reclamation> Reclamations { get; set; } = null!;
@@ -392,10 +393,20 @@ public class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
+        // v219 — table créée par PlanningSchemaPatches.EnsureAgentsHorairesFixesAsync.
+        modelBuilder.Entity<AgentHoraireFixe>(entity =>
+        {
+            entity.ToTable("AgentsHorairesFixes");
+            entity.HasKey(e => e.UserId);
+            entity.Property(e => e.UserId).ValueGeneratedNever();
+            entity.HasIndex(e => e.SubServiceId);
+        });
+
         modelBuilder.Entity<PlanningExceptionalRequest>(entity =>
         {
             entity.Property(e => e.WeekCode).IsRequired().HasMaxLength(16);
             entity.Property(e => e.Reason).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.LibelleDemande).HasMaxLength(200);
             entity.Property(e => e.RejectionReason).HasMaxLength(1000);
             entity.Property(e => e.JustificationFileName).HasMaxLength(260);
             entity.Property(e => e.JustificationContentType).HasMaxLength(128);
@@ -644,6 +655,8 @@ public class AppDbContext : DbContext
             e.Property(x => x.NomBioTime).HasMaxLength(200);
             e.HasIndex(x => new { x.EmpCode, x.PunchTime });
             e.HasIndex(x => x.PunchTime);
+            // v216 : supprimé dans ZKBio Time = invisible partout (écrans, présences, heures sup., paie).
+            e.HasQueryFilter(x => x.RetireLe == null);
         });
 
         modelBuilder.Entity<PointageCorrespondance>(e =>
@@ -777,6 +790,7 @@ public class AppDbContext : DbContext
             e.HasKey(x => x.Id);
             e.Property(x => x.Type).HasMaxLength(60).IsRequired();
             e.Property(x => x.Montant).HasPrecision(12, 2);
+            e.Property(x => x.Heures).HasPrecision(6, 2);
             e.Property(x => x.Commentaire).HasMaxLength(1000).IsRequired();
             e.Property(x => x.CreatedByNom).HasMaxLength(120);
             e.HasIndex(x => new { x.UserId, x.Date });
@@ -870,6 +884,7 @@ public class AppDbContext : DbContext
             e.ToTable("EncadrementHoraires");
             e.HasKey(x => x.Id);
             e.Property(x => x.Libelle).HasMaxLength(60).IsRequired();
+            e.Property(x => x.Activite).HasMaxLength(80);
             e.HasIndex(x => x.FloorId);
         });
 
@@ -878,6 +893,7 @@ public class AppDbContext : DbContext
             e.ToTable("EncadrementMembres");
             e.HasKey(x => new { x.FloorId, x.UserId });
             e.Property(x => x.ModeSamedi).HasMaxLength(20).IsRequired();
+            e.Property(x => x.ActivitePlanning).HasMaxLength(80);
         });
 
         // v116 — Responsables des plannings Formation / Qualité (PlanningSchemaPatches.EnsurePlanningManagerialV116Async).

@@ -49,6 +49,13 @@ describe('conge-modification.util (v64.2)', () => {
     expect(controlerModification(d, '2026-12-22', '2026-12-21', '2026-11-23')).toContain('postérieure');
   });
 
+  it('v199 : début dans le passé accepté avec le droit, les autres contrôles restent', () => {
+    const d = { ...annuel(), dateDebut: '2026-12-28', dateFin: '2027-01-08' };
+    expect(controlerModification(d, '2026-12-21', '2026-12-31', '2026-12-28')).toContain('passé');
+    expect(controlerModification(d, '2026-12-21', '2026-12-31', '2026-12-28', true)).toBeNull();
+    expect(controlerModification(d, '2026-12-22', '2026-12-21', '2026-12-28', true)).toContain('postérieure');
+  });
+
   it('accepte de raccourcir un congé validé déjà commencé (début inchangé)', () => {
     const d = { ...annuel(), dateDebut: '2026-11-16', dateFin: '2026-11-27' };
     expect(controlerModification(d, '2026-11-16', '2026-11-20', '2026-11-23')).toBeNull();

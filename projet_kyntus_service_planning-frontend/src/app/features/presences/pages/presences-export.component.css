@@ -91,3 +91,6 @@
 /* v157 : les listes à choix multiple (styles internes dans app-choix-multiple) gardent la taille des anciens menus. */
 .pz-filtres--grille app-choix-multiple { flex: 1 1 170px; min-width: 160px; max-width: 260px; }
 @media (max-width: 720px) { .pz-filtres--grille app-choix-multiple { flex: 1 1 100%; max-width: none; } }
+
+/* v213 : présence automatique (jour pas encore arrivé). */
+.pze-table .pze-auto, .pze-legende .pze-auto { opacity: 0.55; font-style: italic; border-style: dashed; }

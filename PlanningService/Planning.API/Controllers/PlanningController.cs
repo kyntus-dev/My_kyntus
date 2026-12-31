@@ -317,6 +317,32 @@ public class PlanningController(
         return result == null ? NotFound() : Ok(result);
     }
 
+    // GET api/planning/config/horaires-fixes/3 — v219 : horaires fixes par agent
+    [HttpGet("config/horaires-fixes/{subServiceId:int}")]
+    public async Task<IActionResult> GetHorairesFixes(
+        int subServiceId, [FromServices] Planning.Infrastructure.Services.HorairesFixesAgentsService horairesFixes, CancellationToken ct)
+    {
+        if (await ForbidLectureHorsPerimetreAsync(subServiceId, ct) is { } refus) return refus;
+        return Ok(await horairesFixes.LireAsync(subServiceId, ct));
+    }
+
+    // PUT api/planning/config/horaires-fixes/3 — même droit que l'enregistrement du modèle
+    [HttpPut("config/horaires-fixes/{subServiceId:int}")]
+    public async Task<IActionResult> SaveHorairesFixes(
+        int subServiceId, [FromBody] SaveHorairesFixesDto dto, [FromServices] Planning.Infrastructure.Services.HorairesFixesAgentsService horairesFixes, CancellationToken ct)
+    {
+        if (await ForbidUnlessAsync(CapShiftConfigure, ct) is { } denied) return denied;
+        if (await ForbidOutsidePerimeterAsync(subServiceId, CapShiftConfigure) is { } outside) return outside;
+        try
+        {
+            return Ok(await horairesFixes.EnregistrerAsync(subServiceId, dto, await ResolvePlanningUserIdAsync(), ct));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     // GET api/planning/config/3/2026-W10 — snapshot semaine
     [HttpGet("config/{subServiceId:int}/{weekCode}")]
     public async Task<IActionResult> GetShiftConfig(int subServiceId, string weekCode)

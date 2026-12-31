@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Planning.Application.DTOs.Planning;
 using Planning.Domain.Entities;
+using Planning.Domain.Enums;
 using Planning.Infrastructure.Hubs;
 using Planning.Infrastructure.Persistence;
 using Planning.Infrastructure.Services;
@@ -118,6 +119,78 @@ public class PlanningGenerationErreurTests
         var apres = await db.WeeklyPlannings.AsNoTracking().SingleAsync(p => p.Id == planningId);
         Assert.Null(apres.GenerationErreur);
         Assert.Null(apres.GenerationErreurLe);
+    }
+
+    [Fact]
+    public async Task Demande_approuvee_dont_l_horaire_a_ete_retire_ne_bloque_plus_la_generation_v212()
+    {
+        var (db, svc, planningId) = await PreparerAsync();
+        await using var _ = db;
+        var agent = await db.Users.OrderBy(u => u.Id).FirstAsync();
+        var mardi = new DateOnly(2026, 7, 21);
+        db.PlanningExceptionalRequests.Add(new PlanningExceptionalRequest
+        {
+            WeekCode = "2026-W30",
+            RequestedDate = mardi,
+            RequesterUserId = agent.Id,
+            SubServiceId = 1,
+            RequestedShiftTemplateId = null,
+            Reason = "Rendez-vous",
+            Status = PlanningExceptionalRequestStatus.Approved,
+        });
+        await db.SaveChangesAsync();
+
+        var resultat = await svc.GeneratePlanningFromConfigAsync(new GeneratePlanningFromConfigDto
+        {
+            SubServiceId = 1,
+            WeekCode = "2026-W30",
+            WeeklyPlanningId = planningId,
+        });
+
+        Assert.Null(resultat.GenerationErreur);
+        var jour = await db.ShiftAssignments.AsNoTracking().SingleAsync(a => a.UserId == agent.Id && a.AssignedDate == mardi);
+        Assert.NotNull(jour.SubServiceShiftConfigId);
+        Assert.False(jour.IsExceptionalRequest);
+    }
+
+    [Fact]
+    public async Task Demande_approuvee_appliquee_meme_si_son_horaire_est_retire_ensuite_v218()
+    {
+        var (db, svc, planningId) = await PreparerAsync();
+        await using var _ = db;
+        var agent = await db.Users.OrderBy(u => u.Id).FirstAsync();
+        var mardi = new DateOnly(2026, 7, 21);
+        var dixHeures = await db.SubServiceShiftConfigs.SingleAsync(c => c.IsTemplate && c.Label == "10h");
+        db.PlanningExceptionalRequests.Add(new PlanningExceptionalRequest
+        {
+            WeekCode = "2026-W30",
+            RequestedDate = mardi,
+            RequesterUserId = agent.Id,
+            SubServiceId = 1,
+            RequestedShiftTemplateId = dixHeures.Id,
+            HeureDemandee = dixHeures.StartTime,
+            LibelleDemande = dixHeures.Label,
+            Reason = "Rendez-vous",
+            Status = PlanningExceptionalRequestStatus.Approved,
+        });
+        await db.SaveChangesAsync();
+
+        // La cellule passe à un seul horaire : celui de 10h est retiré après l'approbation.
+        await svc.SaveShiftTemplateAsync(new SaveShiftConfigDto
+        {
+            SubServiceId = 1,
+            Shifts = [new ShiftConfigItemDto { Label = "8h", StartTime = "08:00", WorkHours = 8, RequiredCount = 2, DisplayOrder = 1 }]
+        });
+        await svc.GeneratePlanningFromConfigAsync(new GeneratePlanningFromConfigDto
+        {
+            SubServiceId = 1,
+            WeekCode = "2026-W30",
+            WeeklyPlanningId = planningId,
+        });
+
+        var jour = await db.ShiftAssignments.AsNoTracking().SingleAsync(a => a.UserId == agent.Id && a.AssignedDate == mardi);
+        Assert.True(jour.IsExceptionalRequest);
+        Assert.Equal(new TimeOnly(10, 0), jour.HeureDebutManuelle);
     }
 
     private sealed class FakePlanningHubContext : IHubContext<PlanningHub>

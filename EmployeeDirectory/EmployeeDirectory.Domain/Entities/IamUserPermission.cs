@@ -11,6 +11,8 @@ public class IamUserPermission
     public Guid SubjectId { get; set; }
     public string Action { get; set; } = string.Empty;
     public bool IsAllowed { get; set; }
+    /// <summary>v190 — Périmètre d'un droit accordé (Global, Pole, Cellule, Service, Subtree, Self) ; null = Self.</summary>
+    public string? Scope { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public string? UpdatedBy { get; set; }
 }

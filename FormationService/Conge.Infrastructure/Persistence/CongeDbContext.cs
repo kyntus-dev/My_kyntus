@@ -18,6 +18,7 @@ public class CongeDbContext : DbContext, IUnitOfWork
     public DbSet<QuotaCongeService> QuotasCongeService => Set<QuotaCongeService>();
     public DbSet<OrgNodeConge> OrgNodesConge => Set<OrgNodeConge>();
     public DbSet<CongeWorkflowConfig> CongeWorkflowConfigs => Set<CongeWorkflowConfig>();
+    public DbSet<ExceptionCongeEmploye> ExceptionsConge => Set<ExceptionCongeEmploye>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

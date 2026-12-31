@@ -36,6 +36,7 @@ builder.Services.AddScoped<IDemandeCongeRepository, DemandeCongeRepository>();
 builder.Services.AddScoped<ISoldeCongeRepository, SoldeCongeRepository>();
 builder.Services.AddScoped<IEmployeSnapshotRepository, EmployeSnapshotRepository>();
 builder.Services.AddScoped<IPeriodeInterditeRepository, PeriodeInterditeRepository>();
+builder.Services.AddScoped<IExceptionCongeRepository, ExceptionCongeRepository>(); // v194
 builder.Services.AddScoped<IQuotaCongeServiceRepository, QuotaCongeServiceRepository>();
 builder.Services.AddScoped<IOrgNodeCongeRepository, OrgNodeCongeRepository>();
 builder.Services.AddScoped<ICongeWorkflowConfigRepository, CongeWorkflowConfigRepository>();

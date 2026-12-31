@@ -53,10 +53,11 @@ public static class DroitsAccordes
         ("*", "/api/proposition/*/evaluer", "qualite.admin"),
         ("*", "/api/proposition/*/assigner", "qualite.admin"),
         ("*", "/api/proposition/*/prioriser", "qualite.admin"),
-        // Étape RH du circuit des congés, synchronisation des pointeuses : liste écrite en dur conservée.
+        // Étape RH du circuit des congés : contrôlée dans le service (v191 : Admin, RH ou validation « Toute l'entreprise »).
         ("*", "/api/conges/*/valider-rh", null),
-        ("*", "/api/planning/pointage/etat", null),
-        ("*", "/api/planning/pointage/synchroniser", null),
+        // v191 — Pointeuses : « Correspondance pointeuses » seulement (pas « Pointages de l'équipe », plus large).
+        ("*", "/api/planning/pointage/etat", "pointage.correspondances:View"),
+        ("*", "/api/planning/pointage/synchroniser", "pointage.correspondances:Act"),
         // Prime / parrainage : journaux d'audit = rubriques de l'Audit ; écrans d'administration Prime : inchangés.
         ("GET", "/api/audit", "audit.dashboard"),
         ("GET", "/api/prime/admin/audit-logs", "audit.journal"),
@@ -126,6 +127,32 @@ public static class DroitsAccordes
         if (provider is null) return false;
         var droits = await provider.GetAsync(http.User, ct);
         return cles.Any(droits.Contains);
+    }
+
+    /// <summary>
+    /// v191 — La rubrique est-elle accordée à l'appelant (rôle ou compte) pour cette requête ? Lecture : n'importe
+    /// quel verbe de la rubrique ; écriture : Modifier, Valider ou Configurer. Pour les contrôles écrits en code
+    /// (politiques « RequireAssertion ») : strictement additif, comme <see cref="DroitAccordeAuthorizationHandler"/>.
+    /// </summary>
+    public static async Task<bool> RubriqueAccordeeAsync(HttpContext? http, string ecran, CancellationToken ct = default)
+    {
+        if (http?.User?.Identity?.IsAuthenticated != true || KyntusAdminClaims.SubjectId(http.User) is null) return false;
+        if (EcransExclus.Contains(ecran)) return false;
+        var provider = http.RequestServices.GetService<IDroitsAccordesProvider>();
+        if (provider is null) return false;
+        IReadOnlySet<string> droits;
+        try
+        {
+            droits = await provider.GetAsync(http.User, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return false;
+        }
+        var lecture = HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method);
+        return lecture
+            ? droits.Any(d => d.StartsWith(ecran + ".", StringComparison.Ordinal))
+            : droits.Contains($"{ecran}.Act") || droits.Contains($"{ecran}.Validate") || droits.Contains($"{ecran}.Configure");
     }
 
     /// <summary>« écran.Verbe:Périmètre » → « écran.Verbe » ; le joker « * » est ignoré.</summary>

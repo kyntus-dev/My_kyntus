@@ -38,8 +38,9 @@ export class CongeService {
   }
 
   /** Congés de l'équipe du responsable connecté (périmètre de l'organisation RH). */
-  getCongesEquipe(annee: number): Observable<EquipeCongesDto> {
-    return this.http.get<EquipeCongesDto>(`${this.base}/equipe?annee=${annee}`);
+  /** v215 — `validation` : seulement les personnes dont on valide les congés (contrat, ou pôles et cellules). */
+  getCongesEquipe(annee: number, validation = false): Observable<EquipeCongesDto> {
+    return this.http.get<EquipeCongesDto>(`${this.base}/equipe?annee=${annee}${validation ? '&validation=true' : ''}`);
   }
 
   getHistoriqueRh(annee: number): Observable<DemandeCongeDto[]> {
@@ -123,6 +124,26 @@ export class CongeService {
     });
   }
 
+  /** v197 — Comptes (e-mails) qui ne voient que leur ligne dans le tableau des présences (service Planning). */
+  getVuePersonnellePresence(): Observable<string[]> {
+    return this.http.get<string[]>('/api/planning/presences/vue-personnelle');
+  }
+
+  /** v197 — Active ou retire « Tableau de présence : sa ligne seulement » pour un compte. */
+  putVuePersonnellePresence(email: string, actif: boolean): Observable<void> {
+    return this.http.put<void>('/api/planning/presences/vue-personnelle', { email, actif });
+  }
+
+  /** v194 — Collaborateurs en exception aux règles de congés. */
+  getExceptionsConge(): Observable<ExceptionCongeDto[]> {
+    return this.http.get<ExceptionCongeDto[]>(`${this.base}/config/exceptions`);
+  }
+
+  /** v194 — Règle l'exception d'un collaborateur (aucune case cochée : supprimée). */
+  putExceptionConge(employeId: string, regle: ExceptionCongeRegle, email?: string): Observable<void> {
+    return this.http.put<void>(`${this.base}/config/exceptions/${employeId}`, { ...regle, email: email ?? null });
+  }
+
   getQuotasService(superviseurId: string): Observable<QuotaCongeServiceDto[]> {
     return this.http.get<QuotaCongeServiceDto[]>(
       `${this.base}/config/quotas-service?superviseurId=${superviseurId}`
@@ -143,8 +164,14 @@ export class CongeService {
     });
   }
 
-  demanderConge(cmd: DemanderCongeCommand): Observable<{ id: string }> {
-    return this.http.post<{ id: string }>(this.base, cmd);
+  /** v197 : valideeDirectement = demande validée dès l'envoi (exception « valide lui-même ses congés »). */
+  demanderConge(cmd: DemanderCongeCommand): Observable<{ id: string; valideeDirectement?: boolean }> {
+    return this.http.post<{ id: string; valideeDirectement?: boolean }>(this.base, cmd);
+  }
+
+  /** v198 — Le compte connecté valide-t-il lui-même ses congés (exception) ? */
+  getMonException(): Observable<{ valideSesConges: boolean }> {
+    return this.http.get<{ valideSesConges: boolean }>(`${this.base}/mon-exception`);
   }
 
   annulerConge(demandeId: string, employeId: string): Observable<void> {
@@ -181,4 +208,19 @@ export class CongeService {
   refuserConge(demandeId: string, req: RefuserCongeRequest): Observable<void> {
     return this.http.put<void>(`${this.base}/${demandeId}/refuser`, req);
   }
+}
+
+/** v194 — Exception aux règles de congés d'un collaborateur. */
+export interface ExceptionCongeRegle {
+  sansPeriodesInterdites: boolean;
+  sansQuota: boolean;
+  valideSesConges: boolean;
+  motif?: string | null;
+}
+
+export interface ExceptionCongeDto extends ExceptionCongeRegle {
+  employeId: string;
+  nom?: string | null;
+  email?: string | null;
+  updatedAt: string;
 }

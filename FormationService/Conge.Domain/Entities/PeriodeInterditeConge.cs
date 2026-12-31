@@ -88,6 +88,16 @@ public class PeriodeInterditeConge
         };
     }
 
+    /// <summary>v194 — Aucun mois interdit (collaborateur en exception). Jamais enregistrée.</summary>
+    public static PeriodeInterditeConge SansRestriction() => new()
+    {
+        Id = Guid.Empty,
+        ScopeKind = PeriodeInterditeScopeKinds.General,
+        ScopeId = string.Empty,
+        MoisInterditsJson = "[]",
+        UpdatedAt = DateTime.UtcNow
+    };
+
     public static PeriodeInterditeConge CreerPourScope(
         string scopeKind,
         string? scopeId,

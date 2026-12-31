@@ -63,7 +63,8 @@ export class AdminOverviewComponent implements OnInit {
 
   /** v31 : chaque carte suit sa rubrique de « Accès par rôle » (rien d'affiché sans le droit). */
   readonly cards = [
-    { title: 'Accès par rôle', text: 'Quelles interfaces chaque rôle peut voir et quelles actions il peut faire.', section: 'access' as const, capability: 'admin.access' },
+    { title: 'Accès par rôle', text: 'Quelles interfaces chaque rôle peut voir et quelles actions il peut faire.', section: 'access' as const, capability: 'admin.access', superAdmin: true },
+    { title: 'Accès par compte', text: 'Droits ajoutés à un compte : niveau, « Configurer » et périmètre.', section: 'comptes' as const, capability: 'admin.comptes', comptes: true },
     { title: 'Utilisateurs', text: 'Fiches employés, rôles JWT, import et champs personnalisés.', route: '/users', capability: 'admin.users' },
     { title: 'Organisation', text: 'Contrats, pôles, cellules et services.', route: '/organisation/administrative', capability: 'admin.organisation' },
     { title: 'Synchro organisation', text: 'Santé du miroir Planning ↔ Directory et actions de réconciliation.', section: 'sync' as const, capability: 'admin.sync' },
@@ -73,7 +74,10 @@ export class AdminOverviewComponent implements OnInit {
 
   cartesVisibles() {
     this.access.permissionKeys();
-    return this.cards.filter((c) => this.access.canView(c.capability));
+    return this.cards.filter((c) =>
+      ('superAdmin' in c && c.superAdmin) ? this.access.superAdmin()
+        : ('comptes' in c && c.comptes) ? this.access.canViewAccesParCompte()
+        : this.access.canView(c.capability));
   }
 
   ngOnInit(): void {

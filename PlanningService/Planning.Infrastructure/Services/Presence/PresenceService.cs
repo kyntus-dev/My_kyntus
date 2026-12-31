@@ -63,6 +63,14 @@ public sealed class PresenceService(
         if (me is null && !viewer.Global)
             return null;
 
+        // v197 — Compte réglé « sa ligne seulement » (quel que soit son rôle) : sa propre ligne, en lecture.
+        if (me is not null && await PresenceVuePersonnelle.ActiveAsync(db, me.Email, ct))
+        {
+            var seul = (await ConstruireAsync([me.Id], du, au, ct)).Select(a => a with { Modifiable = false }).ToList();
+            return new PresenceGrilleDto("Votre ligne", du, au, options.CurrentValue.ToleranceMinutes,
+                await DerniereSynchroAsync(ct), false, PresenceCodes.Tous, seul, PeutAutoriserRetard: false);
+        }
+
         // v37 : la grille (et donc l'export paie) montre aussi au responsable ses agents en formation,
         // en lecture : la saisie de leurs présences reste à l'équipe formation.
         // v156 : les agents désactivés restent visibles pour les périodes où ils étaient encore là (sortie ≥ début).
@@ -370,8 +378,28 @@ public sealed class PresenceService(
                 Role = u.Role != null ? u.Role.Name : null,
                 u.Guid,
                 u.HireDate,
+                u.SubServiceId,
+                u.SaturdayWorkMode,
+                u.Level,
             })
             .ToDictionaryAsync(u => u.Id, ct);
+        // v213 : groupe du samedi (G1 / G2), pour signaler un samedi à travailler resté vide.
+        var groupesSamedi = (await db.SaturdayGroups.AsNoTracking()
+                .Where(g => ids.Contains(g.UserId))
+                .Select(g => new { g.UserId, g.GroupNumber })
+                .ToListAsync(ct))
+            .GroupBy(g => g.UserId)
+            .ToDictionary(g => g.Key, g => g.First().GroupNumber);
+        // v214 : planning envoyé ou enregistré, semaines entières (le samedi se lit avec le reste de sa semaine).
+        var (plDu, plAu) = (du.AddDays(-6), au.AddDays(6));
+        var planningParAgent = (await db.ShiftAssignments.AsNoTracking()
+                .Where(a => ids.Contains(a.UserId) && a.AssignedDate >= plDu && a.AssignedDate <= plAu && !a.IsHoliday
+                            && (a.WeeklyPlanning.Status == PlanningStatus.Published
+                                || (a.WeeklyPlanning.EnregistreLe != null && a.WeeklyPlanning.Status != PlanningStatus.Archived)))
+                .Select(a => new { a.UserId, a.AssignedDate, Horaire = a.SubServiceShiftConfigId != null || a.ShiftId != null || a.HeureDebutManuelle != null })
+                .ToListAsync(ct))
+            .ToLookup(a => a.UserId, a => (a.AssignedDate, a.Horaire));
+        var aujourdhui = DateOnly.FromDateTime(DateTime.UtcNow);
         var profils = await db.UserHrProfiles.AsNoTracking()
             .Where(p => ids.Contains(p.UserId))
             .ToDictionaryAsync(p => p.UserId, ct);
@@ -446,7 +474,9 @@ public sealed class PresenceService(
                 // où l'agent n'était pas planifié, ou un jour férié : il ne compte pas (même règle que les congés).
                 var saisieHorsDecompte = PresenceRegles.AbsenceHorsDecompte(saisie?.Code, j.Jour, jBrut.JourPlanifie, j.Pointages.Count > 0);
                 var code = saisieHorsDecompte ? codeAuto : saisie?.Code ?? codeAuto;
-                var entreeOk = saisie?.RetardAutorise ?? false;
+                // v195 : une absence partielle (arrivée tardive justifiée) vaut autorisation du retard d'arrivée.
+                var partielle = saisie?.AbsencePartielle ?? false;
+                var entreeOk = PresenceRegles.ArriveeJustifiee(saisie?.RetardAutorise ?? false, partielle);
                 var pauseOk = saisie?.RetardPauseAutorise ?? false;
                 var hs = PresenceRegles.HeuresSupplementaires(
                     j.Jour, j.Statut, code, j.Planning, j.PauseAutoriseeMinutes, j.ProductionPrevueMinutes, j.Pointages);
@@ -467,7 +497,7 @@ public sealed class PresenceService(
                     retardPauseBrut,
                     entreeOk,
                     pauseOk,
-                    saisie?.MotifAutorisation,
+                    saisie?.MotifAutorisation ?? (partielle && retardEntreeBrut > 0 ? "Absence partielle" : null),
                     PresenceRegles.RetardRetenu(code, retardEntreeBrut, retardPauseBrut, entreeOk, pauseOk),
                     PresenceRegles.RetardAutorise(code, retardEntreeBrut, retardPauseBrut, entreeOk, pauseOk),
                     j.Statut == PointageJourStatuts.PointageManquant,
@@ -480,6 +510,20 @@ public sealed class PresenceService(
                     hs.Apres21Minutes,
                     hs.DimancheFerieMinutes);
             }).ToList();
+
+            // v213 — Jours vides où la personne devait travailler : signalés, jamais remplis.
+            if (org is not null && s.IdsPointeuse.Count > 0)
+            {
+                var samedisDuGroupe = CalendrierSamediAgent.Calculer(org.Role, org.SubServiceId, org.SaturdayWorkMode, org.Level,
+                    groupesSamedi.TryGetValue(s.UserId, out var groupe) ? groupe : null, du, au).Samedis.Select(x => x.Samedi).ToHashSet();
+                var samedis = JoursSansMotif.SamedisATravailler(du, au, planningParAgent[s.UserId], samedisDuGroupe);
+                var sansMotif = JoursSansMotif.Trouver(
+                    jours.Select(j => new JoursSansMotif.Jour(j.Jour, j.Code, j.Pointages.Count > 0,
+                        !contrat.Couvre(j.Jour) || EnFormation(profil, j.Jour))),
+                    KyntusRoleNames.IsPilote(org.Role), samedis, aujourdhui);
+                if (sansMotif.Count > 0)
+                    jours = jours.Select(j => sansMotif.Contains(j.Jour) ? j with { MotifManquant = true } : j).ToList();
+            }
 
             result.Add(new PresenceAgentDto(
                 s.UserId,
@@ -519,12 +563,16 @@ public sealed class PresenceService(
     private static PresenceTotauxDto Totaux(IReadOnlyList<PresenceJourDto> jours)
     {
         // v63.3 : un jour férié n'est pas une absence (il ne doit plus gonfler la colonne « Abs. »).
+        // v195 : une absence partielle pointée n'est pas une absence d'une journée : elle compte comme présence.
+        bool partiel(PresenceJourDto j) => PresenceRegles.PresentPartiellement(j.AbsencePartielle, j.Pointages.Count);
         var absences = jours
-            .Where(j => j.Code is not null and not PresenceCodes.Present and not PresenceCodes.Formation and not PresenceCodes.Ferie)
+            .Where(j => j.Code is not null and not PresenceCodes.Present and not PresenceCodes.Formation and not PresenceCodes.Ferie
+                        && !partiel(j))
             .GroupBy(j => j.Code!)
             .ToDictionary(g => g.Key, g => g.Count());
         return new PresenceTotauxDto(
-            jours.Count(j => j.Code == PresenceCodes.Present),
+            jours.Count(j => j.Code == PresenceCodes.Present
+                             || (partiel(j) && j.Code is not PresenceCodes.Formation and not PresenceCodes.Ferie)),
             jours.Count(j => j.Code == PresenceCodes.Formation),
             absences,
             jours.Sum(j => j.RetardRetenuMinutes),

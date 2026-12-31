@@ -16,7 +16,9 @@ public record ModifierCongeCommand(
     string? ActeurRole,
     string? ActeurEmail = null,
     // v67 — Action du Super Admin : pas d'inscription au journal d'actions.
-    bool ActeurSuperAdmin = false
+    bool ActeurSuperAdmin = false,
+    // v199 — Droit « Modifier un congé à une date passée » (Admin / RH par défaut ; par rôle et par compte).
+    bool DebutPasseAutorise = false
 ) : IRequest<ModifierCongeResult>;
 
 public record ModifierCongeResult(

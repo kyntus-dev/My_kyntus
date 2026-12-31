@@ -3,6 +3,7 @@ using EmployeeDirectory.Domain.Entities;
 using EmployeeDirectory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Kyntus.Iam;
 
 namespace EmployeeDirectory.Infrastructure.Services;
 
@@ -18,16 +19,21 @@ public sealed class DirectoryIamUserAccessService(DirectoryDbContext db, ILogger
     {
         var r = PlatformAccessCatalog.NormalizeRole(role ?? string.Empty);
         var admin = string.Equals(r, "Admin", StringComparison.OrdinalIgnoreCase);
-        var duRole = (await db.IamPermissions.AsNoTracking()
-                .Where(p => p.Role == r && p.IsAllowed)
-                .Select(p => p.Action)
-                .ToListAsync(ct))
-            .ToHashSet(StringComparer.Ordinal);
+        var lignesRole = await db.IamPermissions.AsNoTracking()
+            .Where(p => p.Role == r && p.IsAllowed)
+            .Select(p => new { p.Action, p.Scope })
+            .ToListAsync(ct);
+        var duRole = lignesRole.Select(p => p.Action).ToHashSet(StringComparer.Ordinal);
+        // v190 : périmètre du rôle pour chaque action (le plus large s'il y en a plusieurs).
+        var porteeRole = lignesRole
+            .GroupBy(p => p.Action, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(p => IamScopes.Normaliser(p.Scope)).OrderBy(s => Array.IndexOf(IamScopes.Tous, s)).First(), StringComparer.Ordinal);
         var joker = admin || duRole.Contains("*");
         var exceptions = await db.IamUserPermissions.AsNoTracking()
             .Where(p => p.SubjectId == subjectId)
             .ToListAsync(ct);
         var parAction = exceptions.ToDictionary(e => e.Action, e => e.IsAllowed, StringComparer.Ordinal);
+        var porteeCompte = exceptions.Where(e => e.IsAllowed).ToDictionary(e => e.Action, e => IamScopes.Normaliser(e.Scope), StringComparer.Ordinal);
 
         var ecrans = PlatformAccessCatalog.Screens
             .Select(s => new UserAccessScreenDto(
@@ -42,7 +48,9 @@ public sealed class DirectoryIamUserAccessService(DirectoryDbContext db, ILogger
                         var deRole = joker || duRole.Contains(action);
                         bool? exception = parAction.TryGetValue(action, out var e) ? e : null;
                         var effectif = admin || (exception ?? deRole);
-                        return new UserAccessVerbDto(v, deRole, exception, effectif);
+                        return new UserAccessVerbDto(v, deRole, exception, effectif,
+                            joker ? "Global" : porteeRole.GetValueOrDefault(action),
+                            porteeCompte.GetValueOrDefault(action));
                     })
                     .ToList()))
             .Where(s => s.Verbs.Count > 0)
@@ -87,13 +95,15 @@ public sealed class DirectoryIamUserAccessService(DirectoryDbContext db, ILogger
                         existantes.Add(ligne);
                     }
                     ligne.IsAllowed = etat == "accorde";
+                    // v190 : périmètre du droit accordé (Self par défaut) ; un retrait n'en a pas.
+                    ligne.Scope = etat == "accorde" ? IamScopes.Normaliser(change.Scope) : null;
                     ligne.UpdatedAt = maintenant;
                     ligne.UpdatedBy = Tronquer(auteur, 160);
                     break;
                 default:
                     throw new ArgumentException($"État inconnu : « {change.Etat} » (herite, accorde ou retire).");
             }
-            logger.LogInformation("IAM compte {SubjectId} : {Action} → {Etat} par {Auteur}", subjectId, action, etat, auteur);
+            logger.LogInformation("IAM compte {SubjectId} : {Action} → {Etat} ({Scope}) par {Auteur}", subjectId, action, etat, ligne?.Scope, auteur);
         }
 
         await db.SaveChangesAsync(ct);

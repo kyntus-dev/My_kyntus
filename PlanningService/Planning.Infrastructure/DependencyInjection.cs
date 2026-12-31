@@ -36,6 +36,8 @@ public static class DependencyInjection
         // v109 : auteur des notifications (personne connectée qui déclenche l'action).
         services.AddSingleton<Planning.Infrastructure.Services.Notifications.AuteurNotificationsInterceptor>();
         services.AddScoped<IJournalActionsService, JournalActionsService>();
+        // v191 — Super Admin invisible pour les autres comptes.
+        services.AddScoped<ISuperAdminsConnus, SuperAdminsConnus>();
         // v87 : historique personnel des indicateurs de l'accueil.
         services.AddScoped<IAccueilIndicateursService, AccueilIndicateursService>();
         if (isTesting)
@@ -76,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<MailKitPlanningEmailSender>();
         services.AddScoped<IPlanningEmailSender>(sp => sp.GetRequiredService<MailKitPlanningEmailSender>());
         services.AddScoped<IPlanningEmailReadiness>(sp => sp.GetRequiredService<MailKitPlanningEmailSender>());
+        services.AddScoped<Planning.Infrastructure.Services.HorairesFixesAgentsService>();
         services.AddScoped<IPilotPlanningPersonalEmailService, PilotPlanningPersonalEmailService>();
         // E-mails des plannings et des notifications : file d'envoi + boucle d'envoi à cadence limitée.
         services.Configure<NotificationEmailOptions>(configuration.GetSection(NotificationEmailOptions.SectionName));
@@ -177,7 +180,10 @@ public static class DependencyInjection
         services.AddHostedService<WeeklyPlanningAutoGeneratorHostedService>();
         // v61 — Plannings alignés sur les agents réels (sortis retirés, arrivés ajoutés).
         services.AddHostedService<PlanningEffectifSyncHostedService>();
+        // v193 — Plannings déjà générés : 1er janvier d'une semaine commencée en décembre → Férié.
+        services.AddHostedService<CorrectionFerieNouvelAnHostedService>();
         services.AddHostedService<PendingRequestsReminderHostedService>();
+        services.AddHostedService<Planning.Infrastructure.Services.Presence.AlerteJoursSansMotifHostedService>(); // v213
         services.AddScoped<IPlanningOrgMirrorService, PlanningOrgMirrorService>();
         services.AddScoped<IDirectoryOrgWriteClient, DirectoryOrgWriteClient>();
 

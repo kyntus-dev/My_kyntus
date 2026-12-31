@@ -25,6 +25,8 @@
   <div class="ku-kpis">
     <div class="ku-kpi"><span class="ku-kpi-label">Éléments</span><span class="ku-kpi-value">{{ synthese().total }}</span>
       <span class="ku-kpi-sub">{{ synthese().agents }} agent(s) · du {{ dateFr(dates().du) }} au {{ dateFr(dates().au) }}</span></div>
+    <div class="ku-kpi" [class.ku-kpi--warn]="synthese().aPreciser > 0"><span class="ku-kpi-label">Heures supp. saisies</span><span class="ku-kpi-value">{{ synthese().heures }} h</span>
+      <span class="ku-kpi-sub">{{ synthese().aPreciser ? synthese().aPreciser + ' saisie(s) sans nombre d’heures' : 'toutes les saisies affichées' }}</span></div>
     <div class="ku-kpi ku-kpi--ok"><span class="ku-kpi-label">Gains</span><span class="ku-kpi-value">{{ montantFr(synthese().gains) }}</span>
       <span class="ku-kpi-sub">primes, indemnités, rappels</span></div>
     <div class="ku-kpi ku-kpi--danger"><span class="ku-kpi-label">Retenues</span><span class="ku-kpi-value">{{ montantFr(synthese().retenues) }}</span>
@@ -63,7 +65,7 @@
       <div class="ku-table-wrap">
         <table class="ku-table ky-table pz-liste">
           <thead>
-            <tr><th>Date</th><th>Agent</th><th>Type</th><th style="text-align:right">Montant</th><th>Commentaire</th><th>Saisi par</th><th></th></tr>
+            <tr><th>Date</th><th>Agent</th><th>Type</th><th style="text-align:right">Heures</th><th style="text-align:right">Montant</th><th>Commentaire</th><th>Saisi par</th><th></th></tr>
           </thead>
           <tbody>
             @for (e of filtrees(); track e.id) {
@@ -71,6 +73,7 @@
                 <td class="ku-mono">{{ dateFr(e.date) }}</td>
                 <td><b>{{ e.agent }}</b><small>{{ celluleDe().get(e.userId) || '—' }}</small></td>
                 <td>{{ e.type }}</td>
+                <td class="pz-montant">@if (heuresElement(e); as h) { {{ h }} h } @else if (estHeuresSupp(e.type) && !e.montant) { <span class="ku-neg" title="Nombre d’heures non précisé : cliquez sur Modifier">à préciser</span> }</td>
                 <td class="pz-montant" [class.pos]="e.montant > 0" [class.neg]="e.montant < 0">{{ e.montant > 0 ? '+' : '' }}{{ montantFr(e.montant) }}</td>
                 <td class="pz-texte">{{ e.commentaire }}</td>
                 <td class="ku-muted">{{ e.auteur ?? '—' }}<small>{{ dateFr(e.createdAt) }}</small></td>
@@ -116,6 +119,12 @@
         </label>
       </div>
       <app-presences-types categorie="evp" [personnalises]="typesPerso()" (typesModifies)="appliquerCatalogues($event.catalogues, $event.cree)" />
+      @if (avecHeures(form().type)) {
+        <label class="ku-field"><span>Nombre d’heures{{ estHeuresSupp(form().type) ? '' : ' (facultatif)' }}</span>
+          <input class="ku-input" type="number" min="0" max="24" step="0.25" placeholder="Ex. 2 ou 1,5"
+                 [ngModel]="form().heures" (ngModelChange)="patch({ heures: $event })" [ngModelOptions]="{ standalone: true }" />
+        </label>
+      }
       <div class="ku-field"><span>Montant</span>
         <div class="pz-signe">
           <div class="ku-seg">
@@ -125,7 +134,7 @@
           <input class="ku-input" type="number" min="0" step="0.01" placeholder="0,00 (0 si à valoriser par la paie)"
                  [ngModel]="form().montant" (ngModelChange)="patch({ montant: $event })" [ngModelOptions]="{ standalone: true }" />
         </div>
-        @if (form().type.includes('à valoriser')) { <small>Type « à valoriser » : laissez 0, le service paie fixe le montant.</small> }
+        @if (form().type.includes('à valoriser')) { <small>Type « à valoriser » : laissez vide, le service paie fixe le montant.</small> }
       </div>
       <label class="ku-field"><span>Commentaire</span>
         <textarea class="ku-input" maxlength="1000" required placeholder="Ex. 4 h supp. le samedi 12, challenge qualité…"

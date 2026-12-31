@@ -59,6 +59,8 @@ public static class PlanningStartup
                 await TryPatch("break-slots", () => PlanningSchemaPatches.EnsureBreakSlotsAndCriticalCellAsync(db));
                 await TryPatch("planning-change-requests", () => PlanningSchemaPatches.EnsurePlanningChangeRequestsTableAsync(db));
                 await TryPatch("planning-exceptional-requests", () => PlanningSchemaPatches.EnsurePlanningExceptionalRequestsTableAsync(db));
+                await TryPatch("agents-horaires-fixes-v219", () => PlanningSchemaPatches.EnsureAgentsHorairesFixesAsync(db));
+                await TryPatch("demande-exceptionnelle-horaire-v218", () => PlanningSchemaPatches.EnsureDemandeExceptionnelleHoraireAsync(db));
                 await TryPatch("shift-assignment-exceptional", () => PlanningSchemaPatches.EnsureShiftAssignmentExceptionalFlagAsync(db));
                 await TryPatch("planning-reinforcement-requests", () => PlanningSchemaPatches.EnsurePlanningReinforcementRequestsTableAsync(db));
                 await TryPatch("pending-request-reminders", () => PlanningSchemaPatches.EnsurePendingRequestReminderColumnsAsync(db));
@@ -75,6 +77,7 @@ public static class PlanningStartup
                 await TryPatch("org-mirror-archive", () => PlanningSchemaPatches.EnsureOrgMirrorArchiveColumnsAsync(db));
                 await TryPatch("notification-emails", () => PlanningSchemaPatches.EnsureNotificationEmailTablesAsync(db));
                 await TryPatch("pointage-biotime", () => PlanningSchemaPatches.EnsurePointageTablesAsync(db));
+                await TryPatch("pointage-retraits-v216", () => PlanningSchemaPatches.EnsurePointageRetraitsAsync(db));
                 await TryPatch("regimes-horaires", () => PlanningSchemaPatches.EnsureRegimesHorairesAsync(db));
                 await TryPatch("heure-sortie-acces", () => PlanningSchemaPatches.EnsureHeureSortieAccesAsync(db));
                 await TryPatch("planning-it", () => PlanningSchemaPatches.EnsurePlanningItAsync(db));
@@ -82,9 +85,12 @@ public static class PlanningStartup
                 await TryPatch("planning-managerial-commun", () => PlanningSchemaPatches.EnsurePlanningManagerialCommunAsync(db));
                 await TryPatch("planning-managerial-v116", () => PlanningSchemaPatches.EnsurePlanningManagerialV116Async(db));
                 await TryPatch("planning-managerial-v147", () => PlanningSchemaPatches.EnsurePlanningManagerialV147Async(db));
+                await TryPatch("planning-managerial-v204", () => PlanningSchemaPatches.EnsurePlanningManagerialV204Async(db));
                 await TryPatch("samedi-horaires-manuels", () => PlanningSchemaPatches.EnsureHorairesManuelsAsync(db));
                 await TryPatch("planning-importe-v167", () => PlanningSchemaPatches.EnsurePlanningImporteAsync(db));
+                await TryPatch("presence-vue-personnelle-v197", () => Planning.Infrastructure.Services.Presence.PresenceVuePersonnelle.EnsureTableAsync(db));
                 await TryPatch("presences", () => PlanningSchemaPatches.EnsurePresencesAsync(db));
+                await TryPatch("evp-heures-v214", () => PlanningSchemaPatches.EnsureEvpHeuresAsync(db));
                 await TryPatch("reaffectations", () => PlanningSchemaPatches.EnsureReaffectationsAsync(db));
                 await TryPatch("formation-manquements", () => PlanningSchemaPatches.EnsureFormationEtManquementsAsync(db));
                 await TryPatch("fiches-reference", () => PlanningSchemaPatches.EnsureFichesReferenceAsync(db));

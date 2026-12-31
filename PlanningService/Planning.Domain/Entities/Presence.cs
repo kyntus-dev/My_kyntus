@@ -69,6 +69,8 @@ public class ElementVariablePaie
     public DateOnly Date { get; set; }
     public string Type { get; set; } = string.Empty;
     public decimal Montant { get; set; }
+    /// <summary>v214 — Nombre d'heures (heures supp., renforts, samedis). Null : non saisi (anciennes saisies).</summary>
+    public decimal? Heures { get; set; }
     public string Commentaire { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedBy { get; set; }

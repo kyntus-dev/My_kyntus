@@ -62,6 +62,32 @@ public sealed class PlanningManuelController(IPlanningManuelService service, App
         catch (InvalidOperationException e) { return BadRequest(new { message = e.Message }); }
     }
 
+    /// <summary>
+    /// v196 — « Envoyer par e-mail » : chaque agent reçoit son planning des semaines non terminées du mois affiché
+    /// (notification, poste de travail et e-mail, comme « Envoyer les plannings »). « Enregistrer » n'envoie rien.
+    /// </summary>
+    [HttpPost("envoyer")]
+    public async Task<IActionResult> Envoyer([FromBody] PlanningManuelEnvoiRequest body, CancellationToken ct)
+    {
+        if (body is null || body.Annee is < 2000 or > 2100 || body.Mois is < 1 or > 12)
+            return BadRequest(new { message = "Mois invalide." });
+        try
+        {
+            var me = await MeAsync(ct);
+            var semaines = await service.SemainesAEnvoyerAsync(me, User.GetAuthRole(), body.EquipeId, body.Annee, body.Mois,
+                DateOnly.FromDateTime(DateTime.Now), ct, await ModifierAccordeAsync(ct), await ModifierRetireAsync(ct));
+            if (semaines.Count == 0)
+                return BadRequest(new { message = "Rien à envoyer pour ce mois : semaines terminées ou planning vide." });
+            var planning = HttpContext.RequestServices.GetRequiredService<Planning.Application.Abstractions.IPlanningService>();
+            foreach (var s in semaines)
+                await planning.EnvoyerPlanningAsync(s.PlanningId, me ?? 0);
+            return Ok(semaines);
+        }
+        catch (UnauthorizedAccessException e) { return StatusCode(StatusCodes.Status403Forbidden, new { message = e.Message }); }
+        catch (KeyNotFoundException e) { return NotFound(new { message = e.Message }); }
+        catch (InvalidOperationException e) { return BadRequest(new { message = e.Message }); }
+    }
+
     /// <summary>Identifiant Planning du lecteur (lien Auth, puis identifiant employé, puis e-mail).</summary>
     private async Task<int?> MeAsync(CancellationToken ct)
     {

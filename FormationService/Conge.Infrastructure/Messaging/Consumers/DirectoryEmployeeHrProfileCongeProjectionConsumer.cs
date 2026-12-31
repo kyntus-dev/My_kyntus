@@ -15,7 +15,8 @@ public sealed class DirectoryEmployeeHrProfileCongeProjectionConsumer(
     IEmployeSnapshotRepository employeRepo,
     IUnitOfWork unitOfWork,
     ISoldeCongeRepository? soldeRepo = null,
-    ILogger<DirectoryEmployeeHrProfileCongeProjectionConsumer>? logger = null) : IConsumer<DirectoryEmployeeHrProfileChangedMessage>
+    ILogger<DirectoryEmployeeHrProfileCongeProjectionConsumer>? logger = null,
+    Conge.Application.Abstractions.IEmployeSnapshotEnsure? snapshotEnsure = null) : IConsumer<DirectoryEmployeeHrProfileChangedMessage>
 {
     public async Task Consume(ConsumeContext<DirectoryEmployeeHrProfileChangedMessage> context)
     {
@@ -25,6 +26,21 @@ public sealed class DirectoryEmployeeHrProfileCongeProjectionConsumer(
             return;
 
         var snapshot = await employeRepo.GetByEmployeIdAsync(msg.EmployeeId, ct);
+        // v188 — Fiche Congés pas encore créée : on la crée depuis l'annuaire, sinon la date d'ancienneté de la
+        // fiche RH était perdue et le compteur partait de la date du compte.
+        if (snapshot is null && snapshotEnsure is not null)
+        {
+            try
+            {
+                snapshot = await snapshotEnsure.EnsureAsync(new(msg.EmployeeId, null, null, null, false), ct);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning(ex, "CONGE fiche introuvable pour {Id} : ancienneté non appliquée.", msg.EmployeeId);
+            }
+            if (snapshot is not null)
+                snapshot = await employeRepo.GetByEmployeIdAsync(msg.EmployeeId, ct) ?? snapshot;
+        }
         if (snapshot is null)
             return;
 
